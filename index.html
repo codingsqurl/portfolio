@@ -85,7 +85,7 @@
   </head>
 
   <!-- The <body> holds everything you SEE on the page. -->
-  <body>
+  <body class="ide">
     <!-- For keyboard users: the first Tab shows this, and Enter jumps past the nav. -->
     <a class="skip-link" href="#main">Skip to content</a>
 
@@ -171,28 +171,39 @@
       </div>
     </div>
 
-    <!-- A slim navigation bar that sticks to the top while you scroll. -->
-    <nav class="site-nav">
-      <div class="nav-inner">
-        <!-- href="#top" jumps back to the top of the page. -->
-        <a class="brand" href="#top">coding<em>_squrl</em></a>
-        <!-- The info bar: a live clock and this year's contribution count, filled in by
-             motion.js (empty, and hidden, without it). Decoration, so screen readers skip
-             them; the count is read out properly in the Activity section. -->
-        <span class="nav-meta nav-clock" aria-hidden="true"></span>
-        <span class="nav-meta nav-count" aria-hidden="true"></span>
-        <ul class="nav-links">
-          <!-- Each href="#something" jumps to the element with id="something". -->
-          <li><a href="#work">Work</a></li>
-          <li><a href="#contact">Contact</a></li>
-          <li><a href="#about">About</a></li>
-          <!-- A separate page (terminal.html). No # because it's a different address, and no
-               leading / so it also works on the GitHub Pages copy, which lives in /portfolio/. -->
-          <li><a href="terminal">Terminal</a></li>
-        </ul>
-        <span class="nav-status"><span class="status-dot" aria-hidden="true"></span>Open to work</span>
-      </div>
+    <!-- ===== THE NVIM SESSION =====
+         The page is laid out like an agentic coding session in Neovim:
+         - the tabline across the top: one buffer per section, so it's the nav
+         - the editor on the left: this portfolio, as a markdown file with line numbers
+         - the agent on the right: ask it about my work and it jumps the editor there
+         - the terminal along the bottom: a command runs for each section you reach
+         - the statusline at the very bottom: mode, branch, file, clock and how far down
+         Without the script you still get the editor, the tabs and a still transcript;
+         on phones the agent and terminal open as sheets from the statusline. -->
+
+    <!-- The tabline (bufferline): each "buffer" is a section of the page. -->
+    <nav class="site-nav tabline" aria-label="Sections">
+      <a class="brand" href="#top">coding<em>_squrl</em></a>
+      <ul class="nav-links">
+        <!-- Each href="#something" jumps to the element with id="something". -->
+        <li><a href="#top">README.md</a></li>
+        <li><a href="#strengths">strengths.md</a></li>
+        <li><a href="#work">work.md</a></li>
+        <li><a href="#activity">activity.md</a></li>
+        <li><a href="#contact">contact.md</a></li>
+        <li><a href="#about">about.md</a></li>
+      </ul>
+      <!-- A separate page (terminal.html). No # because it's a different address, and no
+           leading / so it also works on the GitHub Pages copy, which lives in /portfolio/. -->
+      <a class="tabline-out" href="terminal">:terminal</a>
     </nav>
+
+    <!-- The editor: everything from the hero to the footer is the open buffer. The gutter
+         of line numbers is drawn by motion.js (relative numbers, like :set rnu). -->
+    <div class="editor" id="editor">
+    <div class="gutter" aria-hidden="true"></div>
+    <div class="cursorline" aria-hidden="true"></div>
+
 
     <!-- The hero is the big, bold first screen of the page. -->
     <header class="hero" id="top">
@@ -213,7 +224,6 @@
       </div>
       <p class="hero-sub">I build real software for real small businesses, from the terminal to the web.</p>
       </div>
-      <div class="hero-scroll t-label" aria-hidden="true">Scroll</div>
     </header>
 
     <main id="main">
@@ -223,7 +233,6 @@
            and points at the proof, so it reads as evidence, not bragging. -->
       <section class="band band-grey" id="strengths">
         <div class="band-inner">
-          <p class="t-label">What I bring</p>
           <h2>What I bring.</h2>
           <p class="lead">Here's what my work shows.</p>
 
@@ -256,7 +265,6 @@
       <!-- ===== WORK: project cards ===== -->
       <section class="band band-dark" id="work">
         <div class="band-inner">
-          <p class="t-label">Work</p>
           <h2>Things I've built.</h2>
           <p class="lead lead-dark">Real projects, many of them for real clients.</p>
 
@@ -306,7 +314,6 @@
       <!-- ===== ACTIVITY: my GitHub contribution graph + skills ===== -->
       <section class="band band-grey" id="activity">
         <div class="band-inner">
-          <p class="t-label">Activity</p>
           <h2>What I've been up to.</h2>
           <p class="lead">Every day I pushed code this year.</p>
 
@@ -416,7 +423,6 @@
       <!-- ===== CONTACT ===== -->
       <section class="band band-white" id="contact">
         <div class="band-inner">
-          <p class="t-label">Contact</p>
           <h2>Let's build <span class="t-grad">something.</span></h2>
           <p class="lead">Got a project, or want a teammate? My code and my contact info live on GitHub.</p>
           <a class="button" href="https://github.com/codingsqurl">Say hi on GitHub</a>
@@ -427,7 +433,6 @@
            On wide screens they sit side by side; on phones the answer drops below. -->
       <section class="band band-grey" id="about">
         <div class="band-inner">
-          <p class="t-label">About</p>
           <h2>About me.</h2>
 
           <dl class="qa">
@@ -522,6 +527,56 @@
       <!-- Reopens the cookie banner. Hidden until consent.js runs, since it does nothing without it. -->
       <p><a href="#" data-cookie-settings hidden>Cookie settings</a></p>
     </footer>
+    </div>
+
+    <!-- The agent pane. The conversation below is the still version; motion.js replays it
+         and answers questions (from what's on this page, nothing made up). The suggestions
+         are plain links, so they jump to their section even without the script. -->
+    <aside class="agent" id="agent" aria-label="Agent">
+      <div class="pane-head"><span class="pane-title">agent</span><span class="pane-meta">reading README.md</span><button class="sheet-close" type="button" aria-label="Close the agent" hidden>✕</button></div>
+      <div class="agent-log" role="log" aria-live="polite">
+        <div class="msg-user">who is coding_squrl?</div>
+        <div class="msg-tool"><b>Read</b> README.md</div>
+        <div class="msg-agent">A self-taught developer who builds real software for real small businesses, from the terminal to the web. Open to work right now.</div>
+        <div class="msg-agent">Ask me about the work, the stack, or how to get in touch.</div>
+      </div>
+      <nav class="agent-asks" aria-label="Ask the agent">
+        <a href="#work" data-ask="work">show me the work</a>
+        <a href="#strengths" data-ask="strengths">what do you bring?</a>
+        <a href="#activity" data-ask="activity">how active are you?</a>
+        <a href="#contact" data-ask="contact">how do I reach you?</a>
+      </nav>
+      <form class="agent-input" hidden>
+        <label class="visually-hidden" for="agent-q">Ask the agent about my work</label>
+        <span class="agent-caret" aria-hidden="true">&gt;</span>
+        <input id="agent-q" type="text" autocomplete="off" spellcheck="false" maxlength="120" placeholder="ask about my work…">
+      </form>
+    </aside>
+
+    <!-- The terminal split under the editor. motion.js runs a command as you reach each
+         section; what they print is read from the page, so it's always true. -->
+    <section class="term-pane" id="term" aria-label="Terminal">
+      <div class="pane-head"><span class="pane-title">term://~/portfolio//zsh</span><button class="sheet-close" type="button" aria-label="Close the terminal" hidden>✕</button></div>
+      <div class="term-out" role="log" aria-live="off">
+        <p><span class="ps1"></span>git status</p>
+        <p class="out">On branch main · nothing to commit, working tree clean</p>
+        <p class="term-idle"><span class="ps1"></span><span class="term-cursor"></span></p>
+      </div>
+    </section>
+
+    <!-- The statusline (lualine). Mode, branch and file on the left; the open-to-work
+         light, a live clock and how far down you are on the right. On phones it also
+         holds the buttons that open the agent and the terminal. -->
+    <div class="lualine">
+      <span class="ll-mode" aria-hidden="true">NORMAL</span>
+      <span class="ll-branch" aria-hidden="true">main</span>
+      <span class="ll-file" aria-hidden="true">README.md</span>
+      <span class="ll-open" aria-hidden="true"><span class="status-dot"></span>open to work</span>
+      <span class="nav-clock" aria-hidden="true"></span>
+      <span class="ll-pos" aria-hidden="true">Top</span>
+      <button class="ll-sheet" type="button" data-sheet="agent" aria-controls="agent" aria-expanded="false">agent</button>
+      <button class="ll-sheet" type="button" data-sheet="term" aria-controls="term" aria-expanded="false">term</button>
+    </div>
 
   </body>
 </html>

@@ -98,6 +98,7 @@
 
   // The hero types in once: straight away, or when the cube intro uncovers it.
   var heroStarted = false;
+  var ideIntroWanted = false;
   var heroReady = null;
   function prepareHero() {
     if (!heroReady) heroReady = heroType(true);
@@ -107,6 +108,7 @@
     heroStarted = true;
     if (heroReady) heroReady.play();
     else heroType();
+    ideIntro();
   }
 
   // ===== Full motion, first: the cube intro =====
@@ -854,7 +856,7 @@
 
     // The rasta glow behind the page drifts as you scroll, each colour at its own depth,
     // so the background feels alive instead of painted on.
-    var glow = makeGlow();
+    var glow = isHome ? null : makeGlow();
     if (glow && ScrollTrigger) {
       glow.blobs.forEach(function (blob, i) {
         gsap.to(blob, {
@@ -1514,173 +1516,349 @@
     };
   }
 
-  // ===== The particle field behind the page =====
-  // A few thousand points of light drift through a slow noise field in green, gold and
-  // red, brightest where the noise bunches them into ribbons. They lean away from the
-  // cursor and slide a little as you scroll. It's one WebGL draw a frame, it pauses when
-  // the tab is hidden, and for less motion it paints one still frame instead.
-  // Without WebGL the CSS glow (body::before) is still there underneath.
-  (function particleField() {
-    if (isTerminal) return;
-    var canvas = document.createElement("canvas");
-    canvas.className = "gl-canvas";
-    canvas.setAttribute("aria-hidden", "true");
-    var gl = canvas.getContext("webgl", { antialias: false, alpha: true, premultipliedAlpha: true });
-    if (!gl) return;
+  // ===== The nvim session (home page) =====
+  // index.html lays the page out like an agentic coding session in Neovim. This draws
+  // the parts that need a script:
+  // - the gutter's relative line numbers, the cursorline and a thin scrollbar
+  // - the statusline: which buffer you're in, how far down, and the mode
+  // - the terminal: a command runs the first time you reach each section. What it prints
+  //   is read from the page, so it's always the same as what's on screen.
+  // - the agent: it replays its opening, then answers questions about the page and jumps
+  //   the editor to the answer. Its answers are also read from the page; nothing is made up.
+  // - on phones, the agent and terminal open as sheets from the statusline.
+  var ide = document.body.classList.contains("ide") ? (function () {
+    var editor = $("#editor");
+    var gutter = $(".gutter", editor);
+    var agent = $("#agent");
+    var log = $(".agent-log", agent);
+    var termOut = $("#term .term-out");
+    var mode = $(".ll-mode");
+    var fileEl = $(".ll-file");
+    var posEl = $(".ll-pos");
+    var metaEl = $(".pane-meta", agent);
+    var reduce = window.matchMedia(LESS_MOTION).matches;
+    var LINE = 24;
 
-    var NOISE = [
-      "vec3 m289(vec3 x){return x-floor(x*(1./289.))*289.;}",
-      "vec2 m289(vec2 x){return x-floor(x*(1./289.))*289.;}",
-      "vec3 perm(vec3 x){return m289(((x*34.)+1.)*x);}",
-      "float snoise(vec2 v){",
-      " const vec4 C=vec4(.211324865405187,.366025403784439,-.577350269189626,.024390243902439);",
-      " vec2 i=floor(v+dot(v,C.yy)); vec2 x0=v-i+dot(i,C.xx);",
-      " vec2 i1=(x0.x>x0.y)?vec2(1.,0.):vec2(0.,1.);",
-      " vec4 x12=x0.xyxy+C.xxzz; x12.xy-=i1; i=m289(i);",
-      " vec3 p=perm(perm(i.y+vec3(0.,i1.y,1.))+i.x+vec3(0.,i1.x,1.));",
-      " vec3 m=max(.5-vec3(dot(x0,x0),dot(x12.xy,x12.xy),dot(x12.zw,x12.zw)),0.); m=m*m; m=m*m;",
-      " vec3 x=2.*fract(p*C.www)-1.; vec3 h=abs(x)-.5; vec3 ox=floor(x+.5); vec3 a0=x-ox;",
-      " m*=1.79284291400159-.85373472095314*(a0*a0+h*h);",
-      " vec3 g; g.x=a0.x*x0.x+h.x*x0.y; g.yz=a0.yz*x12.xz+h.yz*x12.yw;",
-      " return 130.*dot(m,g);}"
-    ].join("\n");
+    var BUFFERS = [
+      { id: "top", file: "README.md" },
+      { id: "strengths", file: "strengths.md" },
+      { id: "work", file: "work.md" },
+      { id: "activity", file: "activity.md" },
+      { id: "contact", file: "contact.md" },
+      { id: "about", file: "about.md" }
+    ].filter(function (b) { return $("#" + b.id); });
 
-    var VERT = [
-      "attribute vec4 aSeed;",       // xy: start spot (-1..1), z: speed, w: size
-      "uniform float uTime; uniform float uAspect; uniform float uScroll; uniform float uDpr;",
-      "uniform vec2 uMouse; uniform float uHero;",
-      "varying vec3 vColor; varying float vAlpha;",
-      NOISE,
-      "void main(){",
-      " vec2 p=aSeed.xy; float t=uTime*.04;",
-      " p.x=mod(p.x+1.+uTime*.006*aSeed.z,2.)-1.;",   // a slow drift to the right, wrapping round
-      " p.y=mod(p.y+1.-uScroll*.18*aSeed.z,2.)-1.;",   // a little parallax as the page scrolls
-      " vec2 q=vec2(p.x*uAspect,p.y);",
-      " p+=.11*vec2(snoise(q*1.1+vec2(t,0.)),snoise(q*1.1+vec2(17.,t)));",
-      " vec2 away=vec2((p.x-uMouse.x)*uAspect,p.y-uMouse.y); float d=length(away);",
-      " p+=normalize(away+1e-4)*.09*smoothstep(.32,0.,d)/vec2(uAspect,1.);",
-      " float band=snoise(vec2(p.x*uAspect,p.y)*1.4+vec2(-t*.7,t*.4));",
-      " vAlpha=smoothstep(-.35,.7,band)*(.35+.65*aSeed.w);",
-      // About a third of the points also belong to a globe on the right of the hero. It
-      // turns slowly, and melts back into the field as the hero scrolls away (uHero).
-      " float kOff=0.;",
-      " float pick=fract(aSeed.x*43.17+aSeed.y*91.3);",
-      " if(pick<.38){",
-      "  float th=aSeed.y*3.14159+uTime*.12; float ph=acos(clamp(aSeed.x,-1.,1.));",
-      "  float r=(uAspect>1.?.52:.36)*(1.+.06*snoise(vec2(th*1.5,ph*2.)+t*2.));",
-      "  vec3 g=vec3(sin(ph)*cos(th),cos(ph),sin(ph)*sin(th))*r;",
-      "  float ct=cos(.35),st=sin(.35); g.yz=vec2(g.y*ct-g.z*st,g.y*st+g.z*ct);",
-      "  vec2 c=uAspect>1.?vec2(.62*uAspect,.02):vec2(.35*uAspect,.5);",
-      "  vec2 gp=vec2((c.x+g.x)/uAspect,c.y+g.y);",
-      "  float m=(1.-uHero)*(1.-uHero);",
-      "  p=mix(p,gp,m);",
-      "  vAlpha=mix(vAlpha,.35+.65*smoothstep(-r,r,g.z),m);",
-      "  kOff=m*(.5-.5*g.y/r-(p.x*.5+.5));",
-      " }",
-      " float k=clamp(p.x*.5+.5+.25*band+kOff,0.,1.);",
-      " vec3 green=vec3(.122,.725,.329), gold=vec3(.988,.82,.086), red=vec3(.91,.2,.235);",
-      " vColor=k<.5?mix(green,gold,k*2.):mix(gold,red,k*2.-1.);",
-      " gl_Position=vec4(p,0.,1.);",
-      " gl_PointSize=(1.3+aSeed.w*2.8)*uDpr;",
-      "}"
-    ].join("\n");
+    var text = function (el) { return el ? el.textContent.replace(/\s+/g, " ").trim() : ""; };
+    var texts = function (sel) { return $$(sel).map(text); };
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, reduce ? 0 : ms); }); };
 
-    var FRAG = [
-      "precision mediump float;",
-      "varying vec3 vColor; varying float vAlpha;",
-      "void main(){",
-      " float d=length(gl_PointCoord-.5)*2.;",
-      " float a=vAlpha*pow(max(1.-d,0.),1.6);",
-      " gl_FragColor=vec4(vColor*a,a);",
-      "}"
-    ].join("\n");
+    // ----- What the terminal runs, and what the agent says, for each section -----
+    var projects = function () { return texts("#work .card h3"); };
+    var tools = function () { return texts(".chips li"); };
+    var contribs = function () { return text($(".contrib figcaption")); };
+    var github = function () { var a = $("#contact .button"); return a ? a.href : "https://github.com/codingsqurl"; };
 
-    function shader(type, src) {
-      var sh = gl.createShader(type);
-      gl.shaderSource(sh, src);
-      gl.compileShader(sh);
-      return gl.getShaderParameter(sh, gl.COMPILE_STATUS) ? sh : null;
+    var COMMANDS = {
+      strengths: function () { return ["grep '^##' strengths.md", texts(".strength h3").map(function (t) { return "## " + t; })]; },
+      work: function () { return ["ls ~/projects", [{ text: projects().join("  "), cls: "out-blue" }]]; },
+      activity: function () { return ["gh contributions --year", [contribs()]]; },
+      tools: function () { return ["ls ~/tools", [tools().join("  ")]]; },
+      contact: function () { return ["./say-hi.sh", ["opening " + github()]]; },
+      about: function () { return ["whatis coding_squrl", ["coding_squrl (1) - " + text($(".qa dd"))]]; }
+    };
+
+    var firstSentence = function (t) { var m = t.match(/^.*?[.!?](\s|$)/); return m ? m[0].trim() : t; };
+    var ANSWERS = {
+      work: function () {
+        var p = projects();
+        return p.length + " projects in ~/projects: " + p.join(", ") + ". Each one links to its code; they're in work.md.";
+      },
+      strengths: function () {
+        return "Four things, all in strengths.md: " + texts(".strength h3").join(" ");
+      },
+      tools: function () {
+        var t = tools();
+        return "The stack: " + t.slice(0, 8).join(", ") + (t.length > 8 ? ", and " + (t.length - 8) + " more" : "") + ". The full list is under activity.md.";
+      },
+      activity: function () {
+        return contribs() + ". The graph is in activity.md, drawn from GitHub.";
+      },
+      contact: function () {
+        var url = github();
+        return 'GitHub is the way in: <a href="' + url + '">' + url.replace(/^https?:\/\//, "") + "</a>. LinkedIn, Discord and Buy Me a Coffee are on the links card at the bottom.";
+      },
+      about: function () {
+        var dd = texts(".qa dd");
+        return (dd[0] || "") + (dd[2] ? " Getting better at: " + firstSentence(dd[2]).toLowerCase() : "");
+      }
+    };
+    var JUMP = { work: "work", strengths: "strengths", tools: "activity", activity: "activity", contact: "contact", about: "about" };
+    var ROUTES = [
+      ["contact", /contact|reach|email|hire|talk|message|discord|linkedin|\bhi\b|hello/],
+      ["work", /work|project|built|build|portfolio|repo|ship|client/],
+      ["tools", /tool|stack|language|tech|skill|rust|java|\bgo\b|typescript|react|next|python/],
+      ["activity", /activ|contrib|commit|graph|github|busy|code/],
+      ["strengths", /bring|strength|good at|why|best/],
+      ["about", /about|who|you|yourself|learn|better|squrl/]
+    ];
+
+    // ----- Mode, in the statusline -----
+    var busy = 0;
+    function setMode(name) {
+      if (!mode) return;
+      mode.textContent = name;
+      mode.setAttribute("data-mode", name);
     }
-    var vs = shader(gl.VERTEX_SHADER, "precision highp float;\n" + VERT);
-    var fs = shader(gl.FRAGMENT_SHADER, FRAG);
-    if (!vs || !fs) return;
-    var prog = gl.createProgram();
-    gl.attachShader(prog, vs);
-    gl.attachShader(prog, fs);
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
-    gl.useProgram(prog);
+    function work(name) { busy++; setMode(name); }
+    function done() { busy = Math.max(0, busy - 1); if (!busy) setMode("NORMAL"); }
 
-    var small = window.matchMedia("(max-width: 700px)").matches;
-    var COUNT = small ? 5000 : 14000;
-    var seeds = new Float32Array(COUNT * 4);
-    for (var i = 0; i < COUNT; i++) {
-      seeds[i * 4] = Math.random() * 2 - 1;
-      seeds[i * 4 + 1] = Math.random() * 2 - 1;
-      seeds[i * 4 + 2] = 0.4 + Math.random() * 0.9;
-      seeds[i * 4 + 3] = Math.pow(Math.random(), 2.2);
-    }
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, seeds, gl.STATIC_DRAW);
-    var aSeed = gl.getAttribLocation(prog, "aSeed");
-    gl.enableVertexAttribArray(aSeed);
-    gl.vertexAttribPointer(aSeed, 4, gl.FLOAT, false, 0, 0);
-
-    var u = {};
-    ["uTime", "uAspect", "uScroll", "uDpr", "uMouse", "uHero"].forEach(function (n) { u[n] = gl.getUniformLocation(prog, n); });
-
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE);   // light adds up where the points overlap
-    gl.clearColor(0, 0, 0, 0);
-
-    var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    function size() {
-      canvas.width = Math.round(window.innerWidth * dpr);
-      canvas.height = Math.round(window.innerHeight * dpr);
-      gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.uniform1f(u.uAspect, window.innerWidth / window.innerHeight);
-      gl.uniform1f(u.uDpr, dpr);
-    }
-    size();
-    document.body.insertBefore(canvas, document.body.firstChild);
-
-    var mouse = { x: 9, y: 9 }, eased = { x: 9, y: 9 };
-    var still = window.matchMedia(LESS_MOTION).matches;
-    var t0 = performance.now(), raf = 0;
-
-    function draw(now) {
-      eased.x += (mouse.x - eased.x) * 0.06;
-      eased.y += (mouse.y - eased.y) * 0.06;
-      var max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      gl.uniform1f(u.uTime, still ? 40 : (now - t0) / 1000 + 40);
-      gl.uniform1f(u.uScroll, window.scrollY / max);
-      gl.uniform1f(u.uHero, isHome ? Math.min(1, window.scrollY / (window.innerHeight * 0.9)) : 1);
-      gl.uniform2f(u.uMouse, eased.x, eased.y);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.drawArrays(gl.POINTS, 0, COUNT);
-    }
-    function loop(now) {
-      draw(now);
-      raf = requestAnimationFrame(loop);
+    // ----- Terminal -----
+    var queue = Promise.resolve();
+    var ran = {};
+    function ps1() { var s = document.createElement("span"); s.className = "ps1"; return s; }
+    function run(key) {
+      if (!termOut || ran[key] || !COMMANDS[key]) return;
+      ran[key] = true;
+      queue = queue.then(function () {
+        var spec = COMMANDS[key]();
+        var idle = $(".term-idle", termOut);
+        var line = document.createElement("p");
+        var cmd = document.createElement("span");
+        line.appendChild(ps1());
+        line.appendChild(cmd);
+        termOut.insertBefore(line, idle);
+        work("TERMINAL");
+        var typed = Promise.resolve();
+        if (reduce) cmd.textContent = spec[0];
+        else {
+          cmd.classList.add("is-typing");
+          spec[0].split("").forEach(function (ch) {
+            typed = typed.then(function () { cmd.textContent += ch; termOut.scrollTop = termOut.scrollHeight; return wait(32); });
+          });
+        }
+        return typed.then(function () { return wait(250); }).then(function () {
+          cmd.classList.remove("is-typing");
+          spec[1].forEach(function (o) {
+            var p = document.createElement("p");
+            p.className = "out" + (o.cls ? " " + o.cls : "");
+            p.textContent = o.text !== undefined ? o.text : o;
+            termOut.insertBefore(p, idle);
+          });
+          // Keep the last 60 lines, like a scrollback limit.
+          while (termOut.children.length > 60) termOut.removeChild(termOut.firstChild);
+          termOut.scrollTop = termOut.scrollHeight;
+          done();
+          return wait(300);
+        });
+      });
     }
 
-    window.addEventListener("resize", function () { size(); if (still) draw(performance.now()); });
-    if (still) {
-      draw(performance.now());
-      return;
+    // ----- Agent -----
+    function add(cls, html) {
+      var el = document.createElement("div");
+      el.className = cls;
+      if (html !== undefined) el.innerHTML = html;
+      log.appendChild(el);
+      log.scrollTop = log.scrollHeight;
+      return el;
     }
-    if (window.matchMedia(MOUSE).matches) {
-      window.addEventListener("pointermove", function (e) {
-        mouse.x = e.clientX / window.innerWidth * 2 - 1;
-        mouse.y = 1 - e.clientY / window.innerHeight * 2;
-        if (eased.x > 5) { eased.x = mouse.x; eased.y = mouse.y; }
-      }, { passive: true });
+    // Writes text in a word at a time, like a model streaming its answer.
+    function stream(el, html) {
+      if (reduce) { el.innerHTML = html; return Promise.resolve(); }
+      var holder = document.createElement("div");
+      holder.innerHTML = html;
+      var plain = holder.textContent;
+      var words = plain.split(/(\s+)/);
+      var p = Promise.resolve();
+      var shown = "";
+      words.forEach(function (w) {
+        p = p.then(function () { shown += w; el.textContent = shown; log.scrollTop = log.scrollHeight; return wait(/\s/.test(w) ? 0 : 28); });
+      });
+      // The links go back in once it's all written.
+      return p.then(function () { el.innerHTML = html; log.scrollTop = log.scrollHeight; });
     }
-    document.addEventListener("visibilitychange", function () {
-      cancelAnimationFrame(raf);
-      if (!document.hidden) raf = requestAnimationFrame(loop);
+    function think() {
+      var el = add("msg-think", "");
+      if (reduce) return { stop: function () { el.remove(); } };
+      var frames = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
+      var i = 0;
+      var timer = setInterval(function () { el.textContent = frames[i++ % frames.length] + " thinking"; }, 80);
+      return { stop: function () { clearInterval(timer); el.remove(); } };
+    }
+
+    var talking = Promise.resolve();
+    function ask(topic, question) {
+      talking = talking.then(function () {
+        work("AGENT");
+        add("msg-user").textContent = question;
+        var t = think();
+        return wait(650).then(function () {
+          t.stop();
+          if (!topic) {
+            return stream(add("msg-agent"), "I only know what's on this page. Try asking about the work, the stack, the activity graph, or how to get in touch.");
+          }
+          var target = JUMP[topic];
+          var buf = BUFFERS.filter(function (b) { return b.id === target; })[0];
+          add("msg-tool", "<b>Jump</b> " + (buf ? buf.file : target));
+          closeSheets();
+          var section = $("#" + target);
+          if (topic === "tools") section = $(".chips") || section;
+          if (section) section.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+          run(topic);
+          return wait(350).then(function () { return stream(add("msg-agent"), ANSWERS[topic]()); });
+        }).then(done);
+      });
+    }
+
+    // The suggestions are links to their sections; with the script, they ask instead.
+    $$(".agent-asks a", agent).forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        ask(a.getAttribute("data-ask"), a.textContent);
+      });
     });
-    raf = requestAnimationFrame(loop);
-  })();
+    var form = $(".agent-input", agent);
+    if (form) {
+      form.hidden = false;
+      var input = $("input", form);
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var q = input.value.trim().slice(0, 120);
+        if (!q) return;
+        input.value = "";
+        var lower = q.toLowerCase();
+        var hit = ROUTES.filter(function (r) { return r[1].test(lower); })[0];
+        ask(hit ? hit[0] : null, q);
+      });
+    }
+
+    // ----- Phones: the agent and terminal as sheets -----
+    var sheetButtons = $$(".ll-sheet");
+    function closeSheets() {
+      sheetButtons.forEach(function (b) {
+        b.setAttribute("aria-expanded", "false");
+        var pane = document.getElementById(b.getAttribute("aria-controls"));
+        if (pane) pane.classList.remove("is-open");
+      });
+    }
+    sheetButtons.forEach(function (b) {
+      b.addEventListener("click", function () {
+        var open = b.getAttribute("aria-expanded") !== "true";
+        closeSheets();
+        if (!open) return;
+        b.setAttribute("aria-expanded", "true");
+        var pane = document.getElementById(b.getAttribute("aria-controls"));
+        if (pane) {
+          pane.classList.add("is-open");
+          if (pane === agent) { log.scrollTop = log.scrollHeight; }
+          else if (termOut) termOut.scrollTop = termOut.scrollHeight;
+        }
+      });
+    });
+    $$(".sheet-close").forEach(function (b) {
+      b.hidden = false;
+      b.addEventListener("click", closeSheets);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") closeSheets();
+    });
+
+    // ----- Gutter, cursorline, scrollbar and statusline, as you scroll -----
+    var thumb = document.createElement("div");
+    thumb.className = "scrollthumb";
+    thumb.setAttribute("aria-hidden", "true");
+    document.body.appendChild(thumb);
+    document.documentElement.classList.add("has-gutter");
+
+    var lastLine = -1;
+    var lastBuf = null;
+    var tabH = function () { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tab-h")) || 34; };
+    function paneBottom() {
+      var term = $("#term");
+      var ll = $(".lualine");
+      var bottom = ll ? ll.offsetHeight : 0;
+      if (term && getComputedStyle(term).position === "fixed" && getComputedStyle(term).display !== "none" && window.innerWidth >= 900) bottom += term.offsetHeight;
+      return bottom;
+    }
+    function update() {
+      var y = window.scrollY;
+      var top = editor.getBoundingClientRect().top + y;
+      var lines = Math.ceil(editor.offsetHeight / LINE);
+      var cursorY = tabH() + window.innerHeight * 0.33;
+      var cur = Math.max(1, Math.min(lines, Math.floor((y + cursorY - top) / LINE) + 1));
+      if (cur !== lastLine && gutter) {
+        lastLine = cur;
+        var out = [];
+        for (var i = 1; i <= lines; i++) out.push(i === cur ? "<b>" + i + "</b>" : String(Math.abs(i - cur)));
+        gutter.innerHTML = out.join("\n");
+      }
+
+      // Which buffer: the last section whose top is above the cursorline.
+      var buf = BUFFERS[0];
+      BUFFERS.forEach(function (b) {
+        if ($("#" + b.id).getBoundingClientRect().top <= cursorY) buf = b;
+      });
+      if (buf !== lastBuf) {
+        lastBuf = buf;
+        if (fileEl) fileEl.textContent = buf.file;
+        if (metaEl) metaEl.textContent = "reading " + buf.file;
+        if (heroStarted || !isHome || !window.matchMedia(MOTION_OK).matches) run(buf.id);
+      }
+      var chips = $(".chips");
+      if (chips && chips.getBoundingClientRect().top <= cursorY) run("tools");
+
+      var max = document.documentElement.scrollHeight - window.innerHeight;
+      var pct = max > 0 ? Math.round(y / max * 100) : 0;
+      if (posEl) posEl.textContent = (y <= 2 ? "Top" : y >= max - 2 ? "Bot" : pct + "%") + "  " + cur + ":1";
+
+      // The scrollbar: its size is how much of the page you can see.
+      var area = window.innerHeight - tabH() - paneBottom();
+      var h = Math.max(24, area * window.innerHeight / document.documentElement.scrollHeight);
+      thumb.style.height = h + "px";
+      thumb.style.top = (tabH() + (max > 0 ? y / max : 0) * (area - h)) + "px";
+    }
+    var queued = false;
+    function onScroll() {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () { queued = false; update(); });
+    }
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", function () { lastLine = -1; onScroll(); });
+    // The graph and fonts settle the page's height after load.
+    window.addEventListener("load", function () { lastLine = -1; update(); });
+    update();
+
+    // ----- The agent's opening, replayed once the page shows -----
+    var introDone = false;
+    function intro() {
+      if (introDone || reduce) return;
+      introDone = true;
+      var still = $$(".agent-log > *", agent).map(function (el) { return { cls: el.className, html: el.innerHTML, text: el.textContent }; });
+      log.innerHTML = "";
+      talking = talking.then(function () {
+        work("AGENT");
+        var p = wait(500);
+        still.forEach(function (m) {
+          p = p.then(function () {
+            if (m.cls === "msg-user") { add(m.cls).textContent = m.text; return wait(500); }
+            if (m.cls === "msg-tool") { add(m.cls, m.html); return wait(300); }
+            var t = think();
+            return wait(700).then(function () { t.stop(); return stream(add(m.cls), m.html); }).then(function () { return wait(250); });
+          });
+        });
+        return p.then(done);
+      });
+    }
+
+    return { intro: intro };
+  })() : null;
+
+  // The hero can start before this part of the file has run; then the intro waits here.
+  if (ideIntroWanted) ideIntro();
+  function ideIntro() {
+    if (ide) ide.intro();
+    else ideIntroWanted = true;
+  }
 
 })();

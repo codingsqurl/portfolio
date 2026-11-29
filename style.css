@@ -2596,17 +2596,6 @@ body {
   overflow-x: clip;
 }
 
-/* The WebGL particle field. It sits with the glow, behind every section. */
-.gl-canvas {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100vh;
-  height: 100dvh;
-  z-index: -1;
-  pointer-events: none;
-}
-
 /* ----- Type ----- */
 h1, h2, h3 {
   font-family: var(--font-sans);
@@ -3093,4 +3082,762 @@ h3 {
   .strength,
   .button { transition: none; }
   .strength:hover { transform: none; }
+}
+
+
+/* =====================================================================
+   Nvim session (2026-11-28)
+   The home page is an agentic coding session in Neovim: the tabline (one buffer per
+   section) across the top, the portfolio as the open buffer on the left with relative
+   line numbers, the agent pane on the right, a terminal split along the bottom, and a
+   lualine-style statusline under everything. (Cup is VS Code; this is a terminal
+   editor.) The particle field and glow are gone from this page.
+   The editor is the page itself, so the browser still does the scrolling (links,
+   keyboard and the scroll-driven animations all keep working); the other panes are
+   pinned around it. It sits last so it wins over the looks above.
+   ===================================================================== */
+
+:root {
+  --tab-h: 34px;
+  --ll-h: 26px;
+  --agent-w: clamp(300px, 27vw, 420px);
+  --term-h: clamp(130px, 21vh, 210px);
+  --line-h: 24px;      /* one row of the gutter */
+  --gutter-w: 5ch;
+
+  /* The colour scheme: near-black panes, faint split lines, rasta accents. */
+  --nv-bg: #0b0c0d;
+  --nv-pane: #101214;
+  --nv-float: #15181b;
+  --nv-split: #2a2e33;
+  --nv-dim: #8b9199;   /* 5.5:1 or better on every pane */
+  --nv-blue: #58a6ff;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* One typeface for everything, like a terminal. Plex Mono ships in one weight, so
+   nothing is faked bold: emphasis comes from colour instead. */
+.ide,
+.ide h1, .ide h2, .ide h3,
+.ide .hero-sub, .ide .lead, .ide .qa dt, .ide .qa dd,
+.ide button, .ide input {
+  font-family: var(--font-mono);
+  font-synthesis: none;
+}
+.ide h1, .ide h2, .ide h3, .ide .brand, .ide .qa dt {
+  font-weight: 400;
+}
+.ide h2 {
+  letter-spacing: -0.04em;
+}
+
+/* No glow behind this page: it's an editor. */
+.ide {
+  background: var(--nv-bg);
+}
+body.ide::before {
+  content: none;
+}
+
+/* ----- The frame ----- */
+.ide {
+  padding-top: var(--tab-h);
+  padding-bottom: var(--ll-h);
+}
+.editor {
+  position: relative;
+  padding-left: var(--gutter-w);
+}
+@media (min-width: 900px) {
+  .ide {
+    padding-right: var(--agent-w);
+    padding-bottom: calc(var(--term-h) + var(--ll-h));
+  }
+  /* The page scrolls, but its scrollbar would sit on the far side of the agent pane;
+     the editor draws its own thin one instead. */
+  html:has(body.ide) {
+    scrollbar-width: none;
+  }
+  html:has(body.ide)::-webkit-scrollbar {
+    display: none;
+  }
+}
+/* Section links land below the tabline. */
+.ide [id] {
+  scroll-margin-top: var(--tab-h);
+}
+
+/* ----- Tabline ----- */
+.tabline {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 15;
+  height: var(--tab-h);
+  display: flex;
+  align-items: stretch;
+  background: var(--nv-pane);
+  border-bottom: 1px solid var(--nv-split);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+@media (min-width: 900px) {
+  .tabline { right: var(--agent-w); }
+}
+.tabline .brand {
+  display: flex;
+  align-items: center;
+  padding: 0 1.5ch;
+  font-size: 0.82rem;
+  letter-spacing: 0;
+  white-space: nowrap;
+  border-right: 1px solid var(--nv-split);
+}
+.tabline .nav-links {
+  display: flex;
+  gap: 0;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0;
+}
+.tabline .nav-links::-webkit-scrollbar {
+  display: none;
+}
+.tabline .nav-links li {
+  display: flex;
+}
+.tabline .nav-links li a {
+  display: flex;
+  align-items: center;
+  padding: 0 1.6ch;
+  font-size: 0.78rem;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  color: var(--nv-dim);
+  border-right: 1px solid var(--nv-split);
+}
+.tabline .nav-links li a:hover {
+  color: var(--c-ink);
+  text-decoration: none;
+}
+/* The buffer you're reading: lit, with a green bar on top like bufferline's indicator. */
+.tabline .nav-links li a[aria-current] {
+  color: var(--c-ink);
+  background: var(--nv-bg);
+  box-shadow: inset 0 2px 0 var(--c-green);
+}
+.tabline .nav-pill,
+.tabline .scroll-progress {
+  display: none;
+}
+.tabline-out {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  padding: 0 1.5ch;
+  font-size: 0.78rem;
+  color: var(--nv-dim);
+  white-space: nowrap;
+}
+.tabline-out:hover {
+  color: var(--c-gold);
+  text-decoration: none;
+}
+@media (max-width: 560px) {
+  .tabline .brand,
+  .tabline-out { display: none; }
+}
+
+/* ----- Gutter, cursorline and scrollbar (drawn by motion.js) ----- */
+.gutter {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: var(--gutter-w);
+  padding-right: 1ch;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: var(--line-h);
+  text-align: right;
+  white-space: pre;
+  color: #3d4248;
+  border-right: 1px solid rgba(255, 255, 255, 0.04);
+  pointer-events: none;
+  user-select: none;
+}
+.gutter b {
+  font-weight: 400;
+  color: var(--c-gold);
+}
+/* The cursor's line: a faint band across the editor, a third of the way down. */
+.cursorline {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: calc(var(--tab-h) + 33vh);
+  height: var(--line-h);
+  background: rgba(255, 255, 255, 0.028);
+  pointer-events: none;
+  z-index: 1;
+  display: none;
+}
+.has-gutter .cursorline {
+  display: block;
+}
+@media (min-width: 900px) {
+  .cursorline { right: var(--agent-w); }
+}
+.scrollthumb {
+  position: fixed;
+  right: 0;
+  width: 4px;
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 14;
+}
+@media (min-width: 900px) {
+  .scrollthumb { right: calc(var(--agent-w) + 2px); }
+}
+
+/* ----- The buffer's text ----- */
+.ide .hero {
+  min-height: calc(100svh - var(--tab-h) - var(--ll-h));
+  padding-bottom: 3rem;
+}
+@media (min-width: 900px) {
+  .ide .hero {
+    min-height: calc(100svh - var(--tab-h) - var(--term-h) - var(--ll-h));
+  }
+}
+.ide .hero-name {
+  letter-spacing: -0.06em;
+  font-size: clamp(2rem, 9.5vw, 6.6rem);
+}
+@media (min-width: 960px) {
+  .ide .hero-name {
+    font-size: clamp(3rem, 6vw, 6.6rem);
+  }
+}
+.ide .hero-caret {
+  width: 0.55em;
+}
+.ide .hero-hi {
+  font-size: clamp(1rem, 1.6vw, 1.3rem);
+}
+.ide .hero-sub {
+  font-size: clamp(0.95rem, 1.2vw, 1.1rem);
+  max-width: 48ch;
+}
+.ide .hero-sub::before {
+  content: "> ";
+  color: var(--c-green);
+}
+.ide .t-label,
+.ide .hero-status,
+.ide .contrib figcaption {
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+.ide .contrib figcaption::before {
+  content: "<!-- ";
+  color: var(--nv-dim);
+}
+.ide .contrib figcaption::after {
+  content: " -->";
+  color: var(--nv-dim);
+}
+.ide .band {
+  padding-block: clamp(3.5rem, 9vh, 6rem);
+}
+/* Markdown, as it looks in the editor: the heading marks stay visible. */
+.ide .band h2::before {
+  content: "# ";
+  color: var(--c-green);
+}
+.ide .strength h3::before {
+  content: "## ";
+  color: var(--c-green);
+}
+.ide .strength .card-label::before { content: "<!-- "; }
+.ide .strength .card-label::after { content: " -->"; }
+.ide .strength .card-label {
+  color: var(--nv-dim);
+}
+
+/* Buttons: square, like a selected item in a menu. */
+.ide .button,
+.ide .hero .link-arrow {
+  border-radius: 2px;
+  letter-spacing: 0.06em;
+}
+.ide .button {
+  background: var(--c-green);
+  color: #000;
+}
+.ide .button:hover {
+  transform: none;
+  background: var(--c-gold);
+  box-shadow: none;
+}
+.ide .hero .link-arrow:hover {
+  box-shadow: none;
+}
+
+/* Panels: square splits with a hairline edge. */
+.ide .card-grid,
+.ide .github-panel,
+.ide .qa,
+.ide .strength {
+  background: var(--nv-pane);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-color: var(--nv-split);
+  border-radius: 0;
+}
+.ide .strengths-banner {
+  background: none;
+}
+.ide .strength:hover {
+  transform: none;
+  border-color: var(--c-green);
+}
+
+/* Projects as ls -l. */
+.ide #work .card-grid.is-list > .card {
+  grid-template-columns: 10.5ch minmax(9ch, 1fr) minmax(14ch, 1fr) minmax(0, 2.4fr) auto;
+  border-top-color: var(--nv-split);
+}
+.ide #work .card-grid.is-list > .card::before {
+  content: "drwxr-xr-x";
+  color: var(--nv-dim);
+  opacity: 1;
+}
+.ide #work .card-grid.is-list .card h3 {
+  color: var(--nv-blue);
+}
+.ide #work .card-grid.is-list .card h3::after {
+  content: "/";
+  color: var(--nv-dim);
+}
+.ide #work .card-grid.is-list > .card:hover {
+  background: rgba(31, 185, 84, 0.07);
+}
+@media (max-width: 719.98px) {
+  .ide #work .card-grid.is-list > .card {
+    grid-template-columns: 10.5ch minmax(0, 1fr);
+  }
+}
+@media (max-width: 480px) {
+  .ide #work .card-grid.is-list > .card {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "name" "label" "desc" "links";
+  }
+  .ide #work .card-grid.is-list > .card::before {
+    content: none;
+  }
+}
+.ide .view-toggle button::before {
+  content: "--";
+  color: var(--nv-dim);
+}
+.ide .view-toggle button[aria-pressed="true"] {
+  color: var(--c-green);
+  text-decoration: none;
+}
+
+/* Tools: plain words in columns; the light wave still runs, as colour only. */
+.ide .chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13ch, 1fr));
+  gap: 0.35rem 1.5rem;
+}
+.ide .chips li {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 0.9rem;
+  letter-spacing: 0;
+  color: var(--c-ink-dim);
+}
+.ide .chips li::before {
+  content: "- ";
+  color: var(--nv-dim);
+}
+.ide .skills-title::before {
+  content: "## ";
+  color: var(--c-green);
+}
+@keyframes chip-light {
+  0%, 30%, 100% { color: var(--c-ink-dim); text-shadow: none; }
+  12% { color: var(--bulb); text-shadow: 0 0 10px var(--bulb); }
+}
+
+/* About, like a man page. */
+.ide .qa dt {
+  color: var(--c-gold);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.84rem;
+}
+.ide .qa dd {
+  font-size: clamp(0.95rem, 1.3vw, 1.05rem);
+  color: var(--c-ink);
+}
+
+.ide .site-footer {
+  border-top-color: var(--nv-split);
+}
+
+/* ----- Shared pane parts ----- */
+.pane-head {
+  display: flex;
+  align-items: center;
+  gap: 1.5ch;
+  flex: none;
+  height: var(--tab-h);
+  padding: 0 1.5ch;
+  border-bottom: 1px solid var(--nv-split);
+  font-size: 0.76rem;
+  color: var(--nv-dim);
+  white-space: nowrap;
+}
+.pane-title {
+  color: var(--c-ink);
+}
+.pane-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sheet-close {
+  margin-left: auto;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: none;
+  color: var(--c-ink-dim);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+/* ----- The agent pane ----- */
+.agent {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: var(--ll-h);
+  width: var(--agent-w);
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  background: var(--nv-pane);
+  border-left: 1px solid var(--nv-split);
+  font-size: 0.84rem;
+  line-height: 1.6;
+}
+.agent-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1.1rem 1.5ch 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--nv-split) transparent;
+}
+.msg-user {
+  align-self: stretch;
+  padding: 0.5rem 1.2ch;
+  background: var(--nv-float);
+  border-left: 2px solid var(--c-gold);
+  color: var(--c-ink);
+}
+.msg-user::before {
+  content: "> ";
+  color: var(--c-gold);
+}
+.msg-tool {
+  color: var(--nv-dim);
+  font-size: 0.78rem;
+}
+.msg-tool::before {
+  content: "● ";
+  color: var(--c-green);
+}
+.msg-tool b {
+  font-weight: 400;
+  color: var(--c-ink);
+}
+.msg-agent {
+  color: var(--c-ink-dim);
+}
+.msg-agent a {
+  color: var(--nv-blue);
+}
+/* While the agent "thinks": a spinner where its answer will go. */
+.msg-think {
+  color: var(--c-gold);
+  font-size: 0.78rem;
+}
+.agent-asks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0.6rem 1.5ch;
+  border-top: 1px solid var(--nv-split);
+}
+.agent-asks a {
+  padding: 4px 1ch;
+  border: 1px solid var(--nv-split);
+  border-radius: 2px;
+  font-size: 0.76rem;
+  color: var(--c-ink-dim);
+  white-space: nowrap;
+}
+.agent-asks a:hover {
+  color: var(--c-ink);
+  border-color: var(--c-green);
+  text-decoration: none;
+}
+.agent-input {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+  margin: 0 1.5ch 0.8rem;
+  padding: 0 1.2ch;
+  border: 1px solid var(--nv-split);
+  background: var(--nv-bg);
+}
+.agent-input[hidden] {
+  display: none;
+}
+.agent-input:focus-within {
+  border-color: var(--c-green);
+}
+.agent-caret {
+  color: var(--c-green);
+}
+.agent-input input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--c-ink);
+  font-size: 0.84rem;
+}
+.agent-input input::placeholder {
+  color: var(--nv-dim);
+}
+
+/* ----- The terminal split ----- */
+.term-pane {
+  position: fixed;
+  left: 0;
+  right: var(--agent-w);
+  bottom: var(--ll-h);
+  height: var(--term-h);
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  background: var(--nv-bg);
+  border-top: 1px solid var(--nv-split);
+}
+.term-pane .pane-head {
+  height: 26px;
+  border-bottom: 0;
+}
+.term-out {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 1.5ch 0.6rem;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  scrollbar-width: thin;
+  scrollbar-color: var(--nv-split) transparent;
+}
+.term-out p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--c-ink);
+}
+.term-out .out {
+  color: var(--c-ink-dim);
+}
+.term-out .out-blue {
+  color: var(--nv-blue);
+}
+.ps1::before {
+  content: "squrl@web";
+  color: var(--c-green);
+}
+.ps1::after {
+  content: ":~/portfolio $\00a0";
+  color: var(--nv-blue);
+}
+.term-cursor,
+.term-out .is-typing::after {
+  content: "";
+  display: inline-block;
+  width: 0.6em;
+  height: 1.1em;
+  vertical-align: text-bottom;
+  background: var(--c-gold);
+}
+.term-cursor {
+  animation: term-blink 1.1s steps(1) infinite;
+}
+@keyframes term-blink {
+  50% { opacity: 0; }
+}
+
+/* ----- Statusline ----- */
+.lualine {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 16;
+  height: var(--ll-h);
+  display: flex;
+  align-items: stretch;
+  background: #16191c;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  white-space: nowrap;
+  color: var(--c-ink-dim);
+}
+.lualine > * {
+  display: flex;
+  align-items: center;
+  padding: 0 1.4ch;
+}
+.ll-mode {
+  background: var(--c-green);
+  color: #000;
+  letter-spacing: 0.04em;
+  transition: background-color 0.2s;
+}
+.ll-mode[data-mode="TERMINAL"] { background: var(--c-gold); }
+.ll-mode[data-mode="AGENT"] { background: var(--c-red); color: #fff; }
+.ll-branch {
+  background: #22262a;
+  color: var(--c-ink);
+}
+.ll-branch::before {
+  content: "\2387\00a0";   /* ⎇ */
+  color: var(--c-green);
+}
+.ll-file {
+  color: var(--c-ink);
+  overflow: hidden;
+}
+.ll-open {
+  margin-left: auto;
+  gap: 1ch;
+}
+.ll-pos {
+  background: #22262a;
+  color: var(--c-ink);
+  min-width: 6ch;
+  justify-content: center;
+}
+.lualine .nav-clock:empty {
+  display: none;
+}
+.ll-sheet {
+  display: none;
+  border: 0;
+  border-left: 1px solid #000;
+  background: #22262a;
+  color: var(--c-ink);
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+.ll-sheet[aria-expanded="true"] {
+  background: var(--c-gold);
+  color: #000;
+}
+
+/* ----- Phones and small tablets: the editor is the page; the agent and terminal
+   open as sheets from the statusline. ----- */
+@media (max-width: 899.98px) {
+  :root {
+    --gutter-w: 3.5ch;
+  }
+  .agent,
+  .term-pane {
+    display: none;
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: var(--ll-h);
+    width: auto;
+    height: min(62vh, 520px);
+    z-index: 17;
+    border: 0;
+    border-top: 1px solid var(--c-green);
+    box-shadow: 0 -20px 50px rgba(0, 0, 0, 0.6);
+  }
+  .agent.is-open,
+  .term-pane.is-open {
+    display: flex;
+  }
+  .term-pane .pane-head {
+    height: var(--tab-h);
+  }
+  .ll-sheet {
+    display: flex;
+  }
+  .ll-branch,
+  .ll-open,
+  .lualine .nav-clock {
+    display: none;
+  }
+  .ll-pos {
+    margin-left: auto;
+  }
+  .scrollthumb {
+    display: none;
+  }
+}
+
+/* The cookie banner floats over the editor, above the panes. */
+.ide .cookie-banner {
+  z-index: 18;
+  border-radius: 2px;
+  bottom: calc(var(--ll-h) + 12px);
+}
+@media (min-width: 900px) {
+  .ide .cookie-banner {
+    right: calc(var(--agent-w) + var(--gutter));
+    bottom: calc(var(--term-h) + var(--ll-h) + 12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .term-cursor { animation: none; }
+}
+@media (min-width: 900px) {
+  .sheet-close { display: none; }
 }

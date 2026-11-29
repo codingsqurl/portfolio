@@ -165,7 +165,7 @@ final class ServerTest {
         });
 
         test("the home page's nav links to the terminal page", () -> {
-            contains(Client.get("/").text(), "<a href=\"terminal\">Terminal</a>");
+            contains(Client.get("/").text(), "<a class=\"tabline-out\" href=\"terminal\">:terminal</a>");
         });
 
         test("robots.txt allows everything and points to the sitemap", () -> {
