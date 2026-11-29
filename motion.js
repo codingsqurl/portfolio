@@ -69,6 +69,13 @@
   var isHome = !!$(".hero");
   var isTerminal = document.body.classList.contains("term-page");
 
+  // On the terminal page the open buffer, :terminal, is the last tab; on a phone the tab
+  // bar scrolls, so start it scrolled to the end, where that tab is.
+  if (isTerminal) {
+    var termTabs = $(".tabline .nav-links");
+    if (termTabs) termTabs.scrollLeft = termTabs.scrollWidth;
+  }
+
   // Types the hero name in letter by letter (see "Full motion"). Each letter keeps its space
   // while hidden, so the centred headline never shifts; the caret is moved to just after
   // the newest letter.
@@ -911,7 +918,7 @@
 
     // The rasta glow behind the page drifts as you scroll, each colour at its own depth,
     // so the background feels alive instead of painted on.
-    var glow = isHome ? null : makeGlow();
+    var glow = isHome || isTerminal ? null : makeGlow(); // the editor pages have no glow
     if (glow && ScrollTrigger) {
       glow.blobs.forEach(function (blob, i) {
         gsap.to(blob, {
@@ -934,7 +941,7 @@
           y: 0, scale: 1, opacity: 1, filter: "blur(0px)",
           duration: 0.6, ease: ARRIVE, transformOrigin: "50% 100%", clearProps: "filter"
         });
-        terminalDots();
+        if ($(".term-dot-red")) terminalDots(); // only if the window has its dots
         terminalCleanup = playTerminal();
       });
     }
@@ -1199,7 +1206,7 @@
     // ---- nvim ----
     async function nvim(file, lines) {
       screen.textContent = "";
-      setTitle("squrl@127.0.0.1 — nvim " + file + " — 80×24");
+      setTitle("term://~/squrl//nvim " + file);
       var nv = make("div", "nv", null, screen);
       var buf = make("div", "nv-buf", null, nv);
       var rows = [];
