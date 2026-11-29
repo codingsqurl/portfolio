@@ -3390,3 +3390,135 @@ body.ide::before {
 @media (min-width: 900px) {
   .sheet-close { display: none; }
 }
+
+
+/* =====================================================================
+   Terminal page, nvim style (2026-11-29)
+   The terminal page (terminal.html, body.nv-page) dressed like the home page's nvim
+   session: the same tabline across the top and statusline along the bottom, the same
+   near-black editor and one monospace face, the heading in markdown (# ...), and the
+   session in a square term:// pane instead of a rounded window with traffic lights.
+   No glow behind it, no gradient text. It sits last so it wins over the older looks.
+   ===================================================================== */
+.nv-page {
+  background: var(--nv-bg);
+  padding-top: var(--tab-h);
+  padding-bottom: var(--ll-h);
+  font-family: var(--font-mono);
+  font-synthesis: none;
+}
+.nv-page::before {
+  content: none;
+}
+.nv-page .tabline {
+  right: 0;
+}
+.nv-page h1,
+.nv-page .term-sub,
+.nv-page .button,
+.nv-page .link-arrow {
+  font-family: var(--font-mono);
+  font-weight: 400;
+}
+
+.nv-page .term-main {
+  max-width: 920px;
+  min-height: calc(100svh - var(--tab-h) - var(--ll-h));
+  padding: clamp(28px, 6vh, 64px) var(--gutter);
+  align-items: stretch;
+  text-align: left;
+}
+
+/* The heading, as markdown in the editor. Solid colour: no gradient. */
+.nv-page .term-main h1 {
+  margin: 0 0 0.5rem;
+  font-size: clamp(1.7rem, 4.4vw, 3rem);
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  color: var(--c-ink);
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  -webkit-text-fill-color: currentColor;
+}
+.nv-page .term-main h1::before {
+  content: "# ";
+  color: var(--c-green);
+}
+/* The tagline, like the home page's "> I build real software..." line. */
+.nv-page .term-sub {
+  margin: 0 0 clamp(20px, 4vh, 36px);
+  font-size: clamp(0.9rem, 1.2vw, 1.05rem);
+  color: var(--c-ink-dim);
+}
+.nv-page .term-sub::before {
+  content: "> ";
+  color: var(--c-green);
+}
+
+/* The session: a square split with a hairline edge, like the home page's panes. */
+.nv-page .term-window {
+  border: 1px solid var(--nv-split);
+  border-radius: 0;
+  background: var(--nv-bg);
+  box-shadow: none;
+}
+.nv-page .term-window::after {
+  content: none;
+}
+.nv-page .term-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  height: auto;
+  padding: 8px 1.5ch;
+  background: var(--nv-pane);
+  border-bottom: 1px solid var(--nv-split);
+}
+.nv-page .term-title {
+  position: static;
+  transform: none;
+  margin: 0;
+  text-align: left;
+  font-size: 0.78rem;
+  color: var(--c-ink);
+}
+/* "Run it again", in the editor's colours rather than link blue. */
+.nv-page .term-actions .link-arrow {
+  color: var(--c-ink);
+}
+.nv-page .term-actions .link-arrow:hover {
+  color: var(--c-gold);
+}
+
+/* The buttons under it, square like the home page's. */
+.nv-page .term-actions {
+  justify-content: flex-start;
+}
+.nv-page .button,
+.nv-page .link-arrow {
+  border-radius: 2px;
+  letter-spacing: 0.06em;
+}
+.nv-page .button {
+  background: var(--c-green);
+  color: #000;
+  box-shadow: none;
+}
+.nv-page .button:hover {
+  transform: none;
+  background: var(--c-gold);
+  box-shadow: none;
+}
+
+/* Phones: the statusline keeps just the mode, the file and the position. */
+@media (max-width: 899.98px) {
+  .nv-page .ll-branch,
+  .nv-page .ll-open,
+  .nv-page .lualine .nav-clock {
+    display: none;
+  }
+  .nv-page .ll-pos {
+    margin-left: auto;
+  }
+}

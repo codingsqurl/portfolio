@@ -28,8 +28,9 @@
     <script src="consent.js" defer></script>
   </head>
 
-  <!-- term-page switches on the styles for this page (see "Terminal page" in style.css). -->
-  <body class="term-page">
+  <!-- term-page switches on the styles for this page (see "Terminal page" in style.css);
+       nv-page dresses it like the home page's nvim session ("Terminal page, nvim style"). -->
+  <body class="term-page nv-page">
 
     <!-- The intro: the squirrel at its desk in live ASCII, solving a Rubik's cube on its
          monitor; then the camera dives into the monitor, and the screen it lands on is
@@ -38,20 +39,34 @@
          screen readers skip it. -->
     <div class="ascii-intro" aria-hidden="true"></div>
 
+    <!-- The tabline, as on the home page: its buffers lead back there, and :terminal is
+         the one open now. -->
+    <nav class="site-nav tabline" aria-label="Sections">
+      <a class="brand" href="./">coding<em>_squrl</em></a>
+      <ul class="nav-links">
+        <li><a href="./#top">README.md</a></li>
+        <li><a href="./#strengths">strengths.md</a></li>
+        <li><a href="./#work">work.md</a></li>
+        <li><a href="./#activity">activity.md</a></li>
+        <li><a href="./#contact">contact.md</a></li>
+        <li><a href="./#about">about.md</a></li>
+        <li><a href="terminal" aria-current="page">:terminal</a></li>
+      </ul>
+    </nav>
+
     <main class="term-main">
-      <p class="eyebrow">~/localhost is the only place where the good coffee is</p>
       <h1>I basically live in the terminal.</h1>
+      <p class="term-sub">~/localhost is the only place where the good coffee is</p>
 
       <!-- Without JavaScript (or for people who've asked for less motion) this is the whole
            session, finished. With it, motion.js (playTerminal) clears the screen and plays it
            live: nvim opens codingsqurl.cpp, the code gets typed in, :wq, then it's compiled
            and run. The program's code is kept in motion.js too, so change both together. -->
       <div class="term-window">
+        <!-- The pane's title, like the home page's term:// split. motion.js changes it
+             to the open file while nvim runs. -->
         <div class="term-bar" aria-hidden="true">
-          <span class="term-dot term-dot-red"></span>
-          <span class="term-dot term-dot-gold"></span>
-          <span class="term-dot term-dot-green"></span>
-          <span class="term-title">squrl@127.0.0.1 — zsh — 80×24</span>
+          <span class="term-title">term://~/squrl//zsh</span>
         </div>
 
         <div class="term-screen">
@@ -91,6 +106,17 @@
         <a class="button" href="./">Back to the homepage</a>
       </p>
     </main>
+
+    <!-- The statusline, as on the home page: mode, branch, file, the open-to-work light
+         and a live clock. -->
+    <div class="lualine">
+      <span class="ll-mode" data-mode="TERMINAL" aria-hidden="true">TERMINAL</span>
+      <span class="ll-branch" aria-hidden="true">main</span>
+      <span class="ll-file" aria-hidden="true">codingsqurl.cpp</span>
+      <span class="ll-open" aria-hidden="true"><span class="status-dot"></span>open to work</span>
+      <span class="nav-clock" aria-hidden="true"></span>
+      <span class="ll-pos" aria-hidden="true">All</span>
+    </div>
 
   </body>
 </html>
