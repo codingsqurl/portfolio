@@ -76,8 +76,13 @@ public final class Server {
     // the Google domains below are the ones GA4 needs to load and send page views.
     static final String GA_SCRIPT = "https://www.googletagmanager.com";
     static final String GA_HOSTS = "https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com";
+    // The agent pane's AI (agent/worker.js on Cloudflare). The page may send typed questions
+    // there and nowhere else; it must match the agent-endpoint meta tag in index.html.
+    // Empty means no real agent: the pane uses its scripted answers.
+    static final String AGENT_ORIGIN = "";
     static final String CSP = "default-src 'self'; img-src 'self' data: " + GA_HOSTS + "; style-src 'self'; "
-            + "script-src 'self' " + GA_SCRIPT + "; connect-src 'self' " + GA_HOSTS + "; "
+            + "script-src 'self' " + GA_SCRIPT + "; connect-src 'self' " + GA_HOSTS
+            + (AGENT_ORIGIN.isEmpty() ? "" : " " + AGENT_ORIGIN) + "; "
             + "object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
     // The 404 page keeps its styles inside itself, so it also needs inline styles allowed.
     static final String CSP_404 = CSP.replace("style-src 'self'", "style-src 'self' 'unsafe-inline'");

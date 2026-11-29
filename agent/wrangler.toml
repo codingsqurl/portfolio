@@ -1,0 +1,19 @@
+# The agent's Cloudflare Worker (see worker.js). Deploy from this folder:
+#   npx wrangler login     (once, opens the browser)
+#   npx wrangler deploy
+name = "squrl-agent"
+main = "worker.js"
+compatibility_date = "2025-11-01"
+
+# Workers AI: the free model runs in my own Cloudflare account, so there's no API key.
+[ai]
+binding = "AI"
+
+# Each visitor (by IP address) gets 8 questions a minute.
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 8
+  period = 60

@@ -112,18 +112,20 @@
   }
 
   // ===== First: the ASCII intro =====
-  // The page opens on the squirrel at its desk, drawn in live ASCII (ascii.js). It
-  // resolves out of noise, then types; each burst of typing turns one layer of the
+  // The terminal page opens on the squirrel at its desk, drawn in live ASCII (ascii.js).
+  // It resolves out of noise, then types; each burst of typing turns one layer of the
   // scrambled Rubik's cube on its monitor. Solved, the cube turns its green side to you,
   // the squirrel sits back, and the camera dives into the monitor until the green fills
-  // the screen. A scan line then clears the green away and the editor is underneath.
+  // the screen. A scan line then clears the green away, and the screen it dove into is
+  // the terminal window, which then plays its session.
   //
-  // - The full show plays once per visit (per browser tab session). After that, a page
-  //   load gets a quick flash of glyphs that clears away.
+  // - The full show plays on every visit to the terminal page; it is the show.
   // - People who've asked for less motion get one still frame of the squirrel and the
   //   solved cube, which fades away by itself.
   // - Scrolling or a key press hurries it along; a click, Tab or Escape hurries it most.
-  // - It's skipped if you arrive at a #section link, or if anything it needs is missing.
+  // - It's skipped for any address with a # (like "Run it again", terminal#run), or if
+  //   anything it needs is missing.
+  // (The quick "flash" mode below is kept for a page that wants a short version.)
   var intro = $(".ascii-intro");
   var introPlaying = false;
   // Things that should wait until the intro has gone, so nothing plays unseen under it.
@@ -134,14 +136,11 @@
   }
   if (intro) {
     var lessMotion = window.matchMedia(LESS_MOTION).matches;
-    var seen = false;
-    try { seen = sessionStorage.getItem("squrl-intro") === "1"; } catch (e) { /* fine */ }
-    if (!window.Ascii || location.hash || (lessMotion && seen)) {
+    if (!window.Ascii || location.hash) {
       intro.remove();
     } else {
-      try { sessionStorage.setItem("squrl-intro", "1"); } catch (e) { /* fine */ }
-      introPlaying = !lessMotion;
-      playIntro(intro, lessMotion ? "still" : seen ? "flash" : "full");
+      introPlaying = true;
+      playIntro(intro, lessMotion ? "still" : "full");
     }
   }
 
@@ -151,15 +150,23 @@
     var canvas = document.createElement("canvas");
     canvas.className = "ascii-intro-canvas";
     intro.appendChild(canvas);
+    // A quiet hint in the corner that it can be skipped (it fades in after a moment).
+    if (mode !== "still") {
+      var hint = document.createElement("p");
+      hint.className = "ascii-intro-hint";
+      hint.textContent = "esc / click to skip";
+      intro.appendChild(hint);
+    }
     root.classList.add("ascii-intro-live", "ascii-intro-lock");
     // A reload starts at the top too, instead of jumping back down the page.
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
     window.scrollTo({ top: 0, behavior: "instant" });
 
     var phone = window.matchMedia("(max-width: 640px)").matches;
-    // Smaller characters on bigger screens, so the squirrel keeps its detail; phones get
-    // a coarser grid, which is also less work for them.
-    var grid = A.Grid(canvas, function (W) { return W < 640 ? 8 : W < 1100 ? 10 : 11; }, phone ? 1.5 : 2);
+    // Small (7px) characters, so there are enough of them for the squirrel's detail (about
+    // 200 across the picture on a laptop).
+    var grid = A.Grid(canvas, function (W) { return 7; }, phone ? 1.5 : 2);
+    grid.bloom = 0.6; // a soft CRT glow round the characters
     var FIT = phone ? 1 : 0.94; // how much of the screen's short side the picture fills
     // Where the camera starts: a little in, on the head and the monitor (the desk's
     // bottom edge is cut). Phones are tall and narrow, so they frame the monitor and the head.
@@ -172,16 +179,16 @@
     var st = { boot: 0, face: 0, zoom: 0, lean: 0, wipe: 0, wiping: false };
 
     // The timings, in seconds.
-    var BOOT = 1.1;        // resolving out of the noise
+    var BOOT = 0.9;        // resolving out of the noise
     var TYPE_AT = 0.7;     // the first keystroke
-    var MOVES = 12;        // quarter turns in the scramble, so also in the solve
+    var MOVES = 10;        // quarter turns in the scramble, so also in the solve
     var MOVES_AT = 1.35;   // the first turn
-    var TURN = 0.2, GAP = 0.08;
+    var TURN = 0.18, GAP = 0.06;
     var SOLVED = MOVES_AT + MOVES * (TURN + GAP);
     var FACE = 0.6;        // turning the green side to you
-    var HOLD = 0.25;       // a beat to admire it
-    var ZOOM = 1.7;        // the dive into the monitor
-    var WIPE = 0.75;       // the scan line clearing the green
+    var HOLD = 0.45;       // a beat to admire it
+    var ZOOM = 1.5;        // the dive into the monitor
+    var WIPE = 0.6;        // the scan line clearing the green
     var ZOOM_AT = SOLVED + FACE + HOLD;
 
     // When each key is pressed: quick runs with the odd pause, until it's solved. Even
@@ -207,9 +214,13 @@
       return 0;
     }
 
-    function render() {
-      var t = master ? master.time() : 0;
+    // About 30 frames a second: smooth for ASCII, and half the work of every frame.
+    var lastDraw = -1;
+    function render(force) {
       var now = gsap.ticker.time;
+      if (force !== true && now - lastDraw < 1 / 31) return;
+      lastDraw = now;
+      var t = master ? master.time() : 0;
       var pL = 0, pR = 0;
       if (master && t < SOLVED) { pL = pressed(t, 0); pR = pressed(t, 1); }
 
@@ -254,7 +265,7 @@
 
     function onResize() {
       grid.resize();
-      if (!master || master.paused()) render();
+      if (!master || master.paused()) render(true);
     }
     window.addEventListener("resize", onResize);
 
@@ -310,7 +321,7 @@
       A.loadSquirrel().then(function (s) { sq = s; }, function () { /* the cube alone */ })
         .then(function () {
           if (done) return;
-          render();
+          render(true);
           gsap.to(intro, { opacity: 0, duration: 0.5, delay: 1.6, ease: "none", onComplete: finish });
         });
     } else {
@@ -463,6 +474,24 @@
   }
 
   var yearFigure = $(".github-panel .contrib:not(.overview):not(.activity)");
+
+  // ===== Everyone: the GitHub cube behind the hero =====
+  // A faint ASCII cube, turning slowly, whose faces are this year's contribution squares
+  // (ascii.js, heroCube). The days are read from the graph on this page, so it always
+  // matches. It's decoration, so screen readers skip it; less motion gets it standing still.
+  var heroEl = $(".hero");
+  if (heroEl && yearFigure && window.Ascii) {
+    var dayLevels = $$("svg rect", yearFigure).map(function (r) {
+      return Number(((r.getAttribute("class") || "").match(/contrib-l(\d)/) || [0, 0])[1]);
+    });
+    if (dayLevels.length) {
+      var cubeCanvas = document.createElement("canvas");
+      cubeCanvas.className = "hero-cube";
+      cubeCanvas.setAttribute("aria-hidden", "true");
+      heroEl.appendChild(cubeCanvas); // under the name and buttons
+      window.Ascii.heroCube(cubeCanvas, dayLevels);
+    }
+  }
   var sky = yearFigure && skyline(yearFigure);
   if (sky) {
     viewToggle("graph", function (view) {
@@ -603,7 +632,7 @@
       });
 
       if (ascii) {
-        if (!grid) grid = window.Ascii.Grid(canvas, function (w) { return w < 640 ? 6 : 8; }, 2);
+        if (!grid) { grid = window.Ascii.Grid(canvas, function (w) { return w < 640 ? 6 : 7; }, 2); grid.bloom = 0.45; }
         grid.resize();
         asciiData = grid.sample(function (c, w, h) { c.drawImage(off, 0, 0, w, h); });
         grid.paint(asciiData, { boot: asciiBoot });
@@ -825,13 +854,19 @@
     }
 
     if (isTerminal) {
-      // The window opens like an app: it grows up from below and comes into focus.
-      gsap.from(".term-window", {
-        y: 40, scale: 0.92, opacity: 0, filter: "blur(8px)",
-        duration: 0.6, ease: ARRIVE, transformOrigin: "50% 100%", clearProps: "filter"
+      // Once the ASCII intro has cleared (straight away if there isn't one), the window
+      // opens like an app: it grows up from below and comes into focus, then the session
+      // plays. Until then the window waits, hidden, so it doesn't start unseen.
+      var termWindow = $(".term-window");
+      if (introPlaying && termWindow) gsap.set(termWindow, { opacity: 0 });
+      afterIntro(function () {
+        gsap.fromTo(".term-window", { y: 40, scale: 0.92, opacity: 0, filter: "blur(8px)" }, {
+          y: 0, scale: 1, opacity: 1, filter: "blur(0px)",
+          duration: 0.6, ease: ARRIVE, transformOrigin: "50% 100%", clearProps: "filter"
+        });
+        terminalDots();
+        terminalCleanup = playTerminal();
       });
-      terminalDots();
-      terminalCleanup = playTerminal();
     }
 
     return function () {
@@ -1206,8 +1241,7 @@
 
     (async function () {
       try {
-        await wait(250);              // the window is still opening
-        await boot();
+        await boot();                 // starts at once, so the finished session never shows
         showShell();
         await wait(250);
         await run("nvim codingsqurl.cpp");
@@ -1568,7 +1602,7 @@
       },
       contact: function () {
         var url = github();
-        return 'GitHub is the way in: <a href="' + url + '">' + url.replace(/^https?:\/\//, "") + "</a>. LinkedIn, Discord and Buy Me a Coffee are on the links card at the bottom.";
+        return 'GitHub is the way in: <a href="' + url + '">' + url.replace(/^https?:\/\//, "") + "</a>. LinkedIn, Discord and Buy Me a Coffee are in the links pane (on a phone, tap links in the statusline).";
       },
       about: function () {
         var dd = texts(".qa dd");
@@ -1669,6 +1703,33 @@
       return { stop: function () { clearInterval(timer); el.remove(); } };
     }
 
+    // Moves the editor to a topic's section and runs its terminal command.
+    function jump(topic) {
+      var target = JUMP[topic];
+      var buf = BUFFERS.filter(function (b) { return b.id === target; })[0];
+      add("msg-tool", "<b>Jump</b> " + (buf ? buf.file : target));
+      closeSheets();
+      var section = $("#" + target);
+      if (topic === "tools") section = $(".chips") || section;
+      if (section) section.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+      run(topic);
+    }
+
+    // The scripted answer for a topic, built from the page (no AI needed).
+    function scripted(topic) {
+      if (!topic) {
+        return stream(add("msg-agent"), "I only know what's on this page. Try asking about the work, the stack, the activity graph, or how to get in touch.");
+      }
+      jump(topic);
+      return wait(350).then(function () { return stream(add("msg-agent"), ANSWERS[topic]()); });
+    }
+
+    function route(text) {
+      var lower = text.toLowerCase();
+      var hit = ROUTES.filter(function (r) { return r[1].test(lower); })[0];
+      return hit ? hit[0] : null;
+    }
+
     var talking = Promise.resolve();
     function ask(topic, question) {
       talking = talking.then(function () {
@@ -1677,18 +1738,65 @@
         var t = think();
         return wait(650).then(function () {
           t.stop();
-          if (!topic) {
-            return stream(add("msg-agent"), "I only know what's on this page. Try asking about the work, the stack, the activity graph, or how to get in touch.");
-          }
-          var target = JUMP[topic];
-          var buf = BUFFERS.filter(function (b) { return b.id === target; })[0];
-          add("msg-tool", "<b>Jump</b> " + (buf ? buf.file : target));
-          closeSheets();
-          var section = $("#" + target);
-          if (topic === "tools") section = $(".chips") || section;
-          if (section) section.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-          run(topic);
-          return wait(350).then(function () { return stream(add("msg-agent"), ANSWERS[topic]()); });
+          return scripted(topic);
+        }).then(done);
+      });
+    }
+
+    // ----- The real agent -----
+    // Typed questions go to a free AI model (agent/worker.js, on Cloudflare), which answers
+    // only from this page's text. Its address is in the page's agent-endpoint meta tag; with
+    // no address, or if it's down, out of its free allowance or slow, the scripted answers
+    // above take over. Its words are shown as plain text (never as HTML), and only links to
+    // my own profiles are made clickable.
+    var endpointTag = $('meta[name="agent-endpoint"]');
+    var ENDPOINT = endpointTag ? endpointTag.getAttribute("content") : "";
+    var turns = []; // the last few questions and answers, for follow-ups
+    var SAFE_LINK = /https:\/\/(?:github\.com\/codingsqurl[\w\/-]*|www\.linkedin\.com\/in\/[\w-]+\/?|discord\.com\/users\/\d+|buymeacoffee\.com\/coding_squrl)/g;
+    function escapeHtml(s) {
+      return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+    function linkify(s) {
+      return escapeHtml(s).replace(SAFE_LINK, function (url) { return '<a href="' + url + '">' + url.replace(/^https:\/\//, "") + "</a>"; });
+    }
+
+    function fetchAnswer(question) {
+      var controller = window.AbortController ? new AbortController() : null;
+      var timer = setTimeout(function () { if (controller) controller.abort(); }, 15000);
+      return fetch(ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: question, history: turns }),
+        signal: controller ? controller.signal : undefined
+      }).then(function (res) {
+        clearTimeout(timer);
+        if (!res.ok) throw new Error("agent " + res.status);
+        return res.json();
+      }, function (err) {
+        clearTimeout(timer);
+        throw err;
+      });
+    }
+
+    function askAgent(question) {
+      talking = talking.then(function () {
+        work("AGENT");
+        add("msg-user").textContent = question;
+        var t = think();
+        return fetchAnswer(question).then(function (data) {
+          t.stop();
+          var answer = String(data.answer || "").trim();
+          if (!answer) throw new Error("empty");
+          turns.push({ q: question, a: answer });
+          if (turns.length > 3) turns.shift();
+          add("msg-tool", "<b>Ask</b> " + escapeHtml(String(data.model || "model")));
+          var topic = route(question) || route(answer);
+          if (topic) jump(topic);
+          return wait(250).then(function () { return stream(add("msg-agent"), linkify(answer)); });
+        }, function () {
+          t.stop();
+          add("msg-tool", "<b>Offline</b> answering from the page");
+          return scripted(route(question));
         }).then(done);
       });
     }
@@ -1703,15 +1811,16 @@
     var form = $(".agent-input", agent);
     if (form) {
       form.hidden = false;
+      var note = $(".agent-note", agent);
+      if (note && ENDPOINT) note.hidden = false;
       var input = $("input", form);
       form.addEventListener("submit", function (e) {
         e.preventDefault();
-        var q = input.value.trim().slice(0, 120);
+        var q = input.value.trim().slice(0, 200);
         if (!q) return;
         input.value = "";
-        var lower = q.toLowerCase();
-        var hit = ROUTES.filter(function (r) { return r[1].test(lower); })[0];
-        ask(hit ? hit[0] : null, q);
+        if (ENDPOINT) askAgent(q);
+        else ask(route(q), q);
       });
     }
 

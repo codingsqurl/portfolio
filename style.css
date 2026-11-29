@@ -954,550 +954,6 @@ a:hover {
   margin: 0;
 }
 
-/* ----- Links card -----
-   From Uiverse.io by craig_8499 - https://uiverse.io/craig_8499/nice-parrot-39
-   MIT License, Copyright (c) craig_8499 (Cosmodo)
-
-   The footer's links (index.html): a black slab that says LINKS. Pointing at it, or
-   tabbing into it, lifts it off its stack of grey slabs and flips it to a grid of logos.
-   Every class sits under .links-card so its generic names can't clash with the rest
-   of the site. JetBrains Mono isn't loaded (no outside fonts), so the system monospace
-   font stands in. */
-.links-card {
-  position: relative;
-  width: 300px;
-  height: 110px;
-  cursor: pointer;
-}
-
-.links-card .concrete-block {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: #000;
-  border: 8px solid #000;
-  transition: all 0.6s cubic-bezier(0.19, 1, 0.22, 1);
-  overflow: hidden;
-}
-
-.links-card:is(:hover, :focus-within) .concrete-block {
-  transform: translate(-12px, -12px) rotate(-2deg);
-  box-shadow:
-    12px 12px 0 #333,
-    24px 24px 0 #666,
-    36px 36px 0 #999;
-}
-
-.links-card .concrete-texture {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: repeating-linear-gradient(
-      45deg,
-      #000 0px,
-      #000 2px,
-      #111 2px,
-      #111 4px
-    ),
-    repeating-linear-gradient(
-      -45deg,
-      transparent 0px,
-      transparent 8px,
-      rgba(255, 255, 255, 0.05) 8px,
-      rgba(255, 255, 255, 0.05) 10px
-    );
-  opacity: 0.3;
-}
-
-.links-card .main-content {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 2;
-}
-
-.links-card .title-text {
-  color: #fff;
-  font-size: 32px;
-  font-weight: 400;
-  letter-spacing: 6px;
-  text-transform: uppercase;
-  transition: all 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
-  text-shadow:
-    2px 2px 0 #333,
-    4px 4px 0 #666;
-}
-
-.links-card:is(:hover, :focus-within) .title-text {
-  opacity: 0;
-  transform: translateY(-40px) rotateX(90deg) scale(0.3);
-  filter: blur(8px);
-}
-
-.links-card .social-grid {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  grid-template-rows: repeat(2, 1fr);
-  gap: 3px;
-  padding: 14px;
-  opacity: 0;
-  transform: translateY(40px) rotateX(-90deg) scale(1.3);
-  transition: all 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
-}
-
-.links-card:is(:hover, :focus-within) .social-grid {
-  opacity: 1;
-  transform: translateY(0) rotateX(0deg) scale(1);
-}
-
-.links-card .social-cell {
-  position: relative;
-  background: #fff;
-  border: 4px solid #000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
-  overflow: hidden;
-}
-
-.links-card .social-cell:nth-child(1) {
-  transition-delay: 0.1s;
-}
-.links-card .social-cell:nth-child(2) {
-  transition-delay: 0.1s;
-}
-.links-card .social-cell:nth-child(3) {
-  transition-delay: 0.1s;
-}
-.links-card .social-cell:nth-child(4) {
-  transition-delay: 0.1s;
-}
-
-.links-card .social-cell:hover {
-  background: #000;
-  transform: scale(1.1) rotate(5deg);
-  border-color: #fff;
-  z-index: 10;
-  box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.3);
-}
-
-.links-card .social-cell:hover .social-icon {
-  fill: #fff;
-  transform: scale(1.2) rotate(-5deg);
-}
-
-.links-card .social-icon {
-  width: 24px;
-  height: 24px;
-  fill: #000;
-  transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
-}
-
-.links-card .slab-bg {
-  position: absolute;
-  background: #ddd;
-  border: 4px solid #000;
-  z-index: -1;
-  transition: all 0.6s cubic-bezier(0.19, 1, 0.22, 1);
-}
-
-.links-card .slab-1 {
-  top: 18px;
-  left: 18px;
-  width: 264px;
-  height: 74px;
-}
-
-.links-card .slab-2 {
-  top: 36px;
-  left: 36px;
-  width: 228px;
-  height: 38px;
-}
-
-.links-card:is(:hover, :focus-within) .slab-1 {
-  transform: translate(20px, 20px) rotate(1deg);
-}
-
-.links-card:is(:hover, :focus-within) .slab-2 {
-  transform: translate(-10px, 30px) rotate(-1deg);
-}
-
-.links-card .corner-bracket {
-  position: absolute;
-  width: 20px;
-  height: 20px;
-  border: 4px solid #000;
-  background: #fff;
-  transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
-}
-
-.links-card .bracket-tl {
-  top: -10px;
-  left: -10px;
-  border-right: none;
-  border-bottom: none;
-}
-
-.links-card .bracket-tr {
-  top: -10px;
-  right: -10px;
-  border-left: none;
-  border-bottom: none;
-}
-
-.links-card .bracket-bl {
-  bottom: -10px;
-  left: -10px;
-  border-right: none;
-  border-top: none;
-}
-
-.links-card .bracket-br {
-  bottom: -10px;
-  right: -10px;
-  border-left: none;
-  border-top: none;
-}
-
-.links-card:is(:hover, :focus-within) .corner-bracket {
-  transform: scale(1.5);
-  background: #000;
-  border-color: #fff;
-}
-
-.links-card .type-accent {
-  position: absolute;
-  top: -30px;
-  left: 0;
-  font-family: "JetBrains Mono", monospace;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 2px;
-  color: #000;
-  transition: all 0.4s ease;
-  opacity: 0;
-}
-
-.links-card:is(:hover, :focus-within) .type-accent {
-  opacity: 1;
-  transform: translateY(5px);
-}
-
-.links-card .rivet {
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  background: #000;
-  border-radius: 50%;
-  border: 2px solid #333;
-  transition: all 0.3s ease;
-}
-
-.links-card .rivet:nth-child(1) {
-  top: 10px;
-  left: 10px;
-}
-.links-card .rivet:nth-child(2) {
-  top: 10px;
-  right: 10px;
-}
-.links-card .rivet:nth-child(3) {
-  bottom: 10px;
-  left: 10px;
-}
-.links-card .rivet:nth-child(4) {
-  bottom: 10px;
-  right: 10px;
-}
-
-.links-card:is(:hover, :focus-within) .rivet {
-  background: #fff;
-  transform: scale(1.5);
-}
-
-.links-card .scan-effect {
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 4px;
-  height: 100%;
-  background: linear-gradient(180deg, transparent, #fff, transparent);
-  transition: all 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-  opacity: 0.8;
-}
-
-.links-card:is(:hover, :focus-within) .scan-effect {
-  left: 100%;
-}
-
-.links-card .paper-texture {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: radial-gradient(
-      circle at 20% 50%,
-      transparent 20%,
-      rgba(255, 255, 255, 0.3) 21%,
-      rgba(255, 255, 255, 0.3) 34%,
-      transparent 35%,
-      transparent
-    ),
-    linear-gradient(
-      0deg,
-      transparent 24%,
-      rgba(255, 255, 255, 0.05) 25%,
-      rgba(255, 255, 255, 0.05) 26%,
-      transparent 27%,
-      transparent 74%,
-      rgba(255, 255, 255, 0.05) 75%,
-      rgba(255, 255, 255, 0.05) 76%,
-      transparent 77%,
-      transparent
-    );
-  pointer-events: none;
-}
-
-/* Fitting it into the footer. */
-.links-card {
-  /* Room above for the SYS//SOCIAL_LINKS label, and below for the shadows it throws
-     when it lifts. */
-  margin: 56px auto 60px;
-  text-align: left;
-  font-size: 1rem;
-}
-
-/* The page is dark, so the label is light grey instead of black, or it would vanish. */
-.links-card .type-accent {
-  color: var(--text-muted);
-}
-
-/* The links can only be clicked once the grid is showing. Without this, a first tap on a
-   phone would land on a link you can't see yet. Now the first tap opens the card and the
-   next one picks a link. */
-.links-card .social-grid {
-  pointer-events: none;
-}
-
-.links-card:is(:hover, :focus-within) .social-grid {
-  pointer-events: auto;
-}
-
-/* Tabbing onto a logo looks the same as pointing at it. */
-.links-card .social-cell:focus-visible {
-  background: #000;
-  transform: scale(1.1) rotate(5deg);
-  border-color: #fff;
-  z-index: 10;
-  box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.3);
-}
-
-.links-card .social-cell:focus-visible .social-icon {
-  fill: #fff;
-  transform: scale(1.2) rotate(-5deg);
-}
-
-/* Which Discord link shows (see the comment by the card in index.html). Phones and
-   tablets, and anything unsure: the web link, which opens the app if it's installed. */
-.links-card .social-cell.discord-app {
-  display: none;
-}
-
-/* Very narrow phones: the card is 300px wide plus its corner brackets, so it shrinks a
-   little to fit between the page edges. */
-@media (max-width: 359px) {
-  .links-card {
-    scale: 0.88;
-  }
-}
-
-/* Less motion: the card still opens, but straight away, with no flips or swings. */
-@media (prefers-reduced-motion: reduce) {
-  .links-card,
-  .links-card * {
-    transition-duration: 0.01ms !important;
-    transition-delay: 0s !important;
-  }
-}
-
-/* ----- Links card: themed to match the rest of the page -----
-   Same shape and the same moves as the original, in this site's look: the dark panel
-   every section uses, the rasta colours from the hero, and the glass of the buttons.
-   These come after the original rules, so they win where both set something. */
-
-/* The slab is a panel like the others: GitHub's dark colours, rounded corners. */
-.links-card .concrete-block {
-  background: #0d1117;
-  border: 1px solid #30363d;
-  border-radius: 18px;
-}
-
-/* When it lifts, its stepped shadows are green, gold and red instead of greys. */
-.links-card:is(:hover, :focus-within) .concrete-block {
-  box-shadow:
-    12px 12px 0 rgba(31, 185, 84, 0.45),
-    24px 24px 0 rgba(252, 209, 22, 0.3),
-    36px 36px 0 rgba(232, 51, 60, 0.25);
-}
-
-/* The diagonal texture in the panel's own colours, and only the faint lines from the
-   paper texture (its big grey circle didn't belong on this page). */
-.links-card .concrete-texture {
-  background: repeating-linear-gradient(45deg, #0d1117 0 2px, #161b22 2px 4px);
-  opacity: 0.5;
-}
-
-.links-card .paper-texture {
-  background: linear-gradient(0deg,
-    transparent 24%, rgba(255, 255, 255, 0.04) 25%, rgba(255, 255, 255, 0.04) 26%,
-    transparent 27%, transparent 74%, rgba(255, 255, 255, 0.04) 75%,
-    rgba(255, 255, 255, 0.04) 76%, transparent 77%);
-}
-
-/* LINKS in the hero name's rasta gradient, flowing the same way. */
-.links-card .title-text {
-  font-weight: 700;
-  background: linear-gradient(90deg,
-    var(--rasta-green), var(--rasta-gold), var(--rasta-red),
-    var(--rasta-gold), var(--rasta-green)) 0 0 / 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  text-shadow: none;
-  animation: shimmer 8s linear infinite;
-}
-
-/* The slabs behind are smaller panels, edged in green and red. */
-.links-card .slab-bg {
-  background: #0d1117;
-  border: 1px solid #30363d;
-  border-radius: 14px;
-}
-
-.links-card .slab-1 { border-color: rgba(31, 185, 84, 0.6); }
-.links-card .slab-2 { border-color: rgba(232, 51, 60, 0.6); }
-
-/* The logo tiles are the site's liquid glass, tinted with each service's colour. */
-.links-card .social-grid {
-  gap: 8px;
-}
-
-.links-card .social-cell {
-  --tint: rgba(255, 255, 255, 0.1);
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 60%), var(--tint);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 12px;
-  box-shadow: var(--glass-edge);
-}
-
-.links-card .social-cell[href*="linkedin.com"] { --tint: rgba(10, 102, 194, 0.55); }
-.links-card .social-cell[href*="github.com"]   { --tint: rgba(36, 41, 47, 0.75); }
-.links-card .social-cell[href*="discord"]      { --tint: rgba(88, 101, 242, 0.55); }
-.links-card .social-cell[href*="buymeacoffee"] { --tint: rgba(255, 221, 0, 0.75); }
-
-.links-card .social-icon {
-  width: 22px;
-  height: 22px;
-  fill: #ffffff;
-}
-
-.links-card .social-cell[href*="buymeacoffee"] .social-icon {
-  fill: #000000;
-}
-
-/* Pointing at a tile (or tabbing to it) still grows and tilts it, and the glass catches
-   more light, instead of the tile turning black. */
-.links-card .social-cell:is(:hover, :focus-visible) {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 60%), var(--tint);
-  border-color: rgba(255, 255, 255, 0.35);
-  box-shadow: var(--glass-edge), 0 8px 24px rgba(0, 0, 0, 0.45);
-  filter: brightness(1.2);
-}
-
-.links-card .social-cell:is(:hover, :focus-visible) .social-icon {
-  fill: #ffffff;
-}
-
-.links-card .social-cell[href*="buymeacoffee"]:is(:hover, :focus-visible) .social-icon {
-  fill: #000000;
-}
-
-/* The corner brackets are thin rasta lines: green, gold, gold, red. They still grow
-   when the card opens, and keep their colour. */
-.links-card .corner-bracket {
-  background: transparent;
-  border-width: 2px;
-  border-color: var(--bracket);
-}
-
-.links-card .bracket-tl { --bracket: var(--rasta-green); border-top-left-radius: 6px; }
-.links-card .bracket-tr { --bracket: var(--rasta-gold);  border-top-right-radius: 6px; }
-.links-card .bracket-bl { --bracket: var(--rasta-gold);  border-bottom-left-radius: 6px; }
-.links-card .bracket-br { --bracket: var(--rasta-red);   border-bottom-right-radius: 6px; }
-
-.links-card:is(:hover, :focus-within) .corner-bracket {
-  background: transparent;
-  border-color: var(--bracket);
-}
-
-/* The label above reads like the terminal page's prompt, in rasta green. */
-.links-card .type-accent {
-  color: var(--rasta-green);
-}
-
-/* The sweep of light across the slab is a soft gold. */
-.links-card .scan-effect {
-  background: linear-gradient(180deg, transparent, var(--rasta-gold), transparent);
-  opacity: 0.6;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .links-card .title-text {
-    animation: none;
-  }
-}
-
-.discord-fallback {
-  display: none;
-}
-
-/* Computers with a mouse: the link that opens the Discord app, plus the browser fallback. */
-@media (hover: hover) and (pointer: fine) {
-  .links-card .social-cell.discord-web {
-    display: none;
-  }
-
-  .links-card .social-cell.discord-app {
-    display: flex;
-  }
-
-  .discord-fallback {
-    display: block;
-    margin: 0 0 16px;
-  }
-}
-
-.discord-fallback a {
-  color: var(--text-muted);
-  text-decoration: underline;
-}
-
-
 /* ---------- Lights ----------
    The few things that shimmer and glow. It's all CSS, with no script.
 
@@ -2113,6 +1569,25 @@ a:hover {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* "esc / click to skip", small in the bottom corner, fading in after a second. */
+.ascii-intro-hint {
+  position: absolute;
+  right: var(--gutter);
+  bottom: 18px;
+  margin: 0;
+  font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  font-size: 0.75rem;
+  color: #8b9199;
+  opacity: 0;
+  animation: ascii-hint-in 0.6s 1.2s ease-out forwards;
+}
+.ascii-intro.is-wiping .ascii-intro-hint {
+  display: none;
+}
+@keyframes ascii-hint-in {
+  to { opacity: 1; }
 }
 
 /* While it plays, the page underneath doesn't scroll. */
@@ -2990,6 +2465,7 @@ h3 {
   --ll-h: 26px;
   --agent-w: clamp(300px, 27vw, 420px);
   --term-h: clamp(130px, 21vh, 210px);
+  --links-w: clamp(220px, 18vw, 280px); /* the links split, beside the terminal */
   --line-h: 24px;      /* one row of the gutter */
   --gutter-w: 5ch;
 
@@ -3207,6 +2683,30 @@ body.ide::before {
 .ide .hero {
   min-height: calc(100svh - var(--tab-h) - var(--ll-h));
   padding-bottom: 3rem;
+}
+
+/* The GitHub cube: my contribution graph wrapped round a turning ASCII cube (motion.js,
+   ascii.js heroCube). It sits under the name and buttons, at full brightness, and
+   ignores the mouse. The hero stacks them: text on top, cube below. */
+.hero:has(.hero-cube) {
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+}
+.hero-cube {
+  display: block;
+  width: 100%;
+  height: clamp(280px, 44vh, 440px);
+  margin-top: 1.5rem;
+  pointer-events: none;
+}
+/* On computers the terminal pane takes the bottom of the screen, so the cube is shorter
+   to stay above it. */
+@media (min-width: 900px) {
+  .hero-cube {
+    height: clamp(300px, 44vh, 480px);
+    margin-top: 0.5rem;
+  }
 }
 @media (min-width: 900px) {
   .ide .hero {
@@ -3519,6 +3019,13 @@ body.ide::before {
 .agent-input:focus-within {
   border-color: var(--c-green);
 }
+/* The line under the input saying the answers come from an AI. */
+.agent-note {
+  margin: -0.4rem 1.5ch 0.8rem;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--nv-dim);
+}
 .agent-caret {
   color: var(--c-green);
 }
@@ -3540,7 +3047,7 @@ body.ide::before {
 .term-pane {
   position: fixed;
   left: 0;
-  right: var(--agent-w);
+  right: calc(var(--agent-w) + var(--links-w));
   bottom: var(--ll-h);
   height: var(--term-h);
   z-index: 15;
@@ -3597,6 +3104,140 @@ body.ide::before {
 }
 @keyframes term-blink {
   50% { opacity: 0; }
+}
+
+/* ----- The links split -----
+   Beside the terminal, between it and the agent: every link, with its name always
+   showing, so they're never more than one click away. Buy me a coffee is in gold. */
+.links-pane {
+  position: fixed;
+  right: var(--agent-w);
+  bottom: var(--ll-h);
+  width: var(--links-w);
+  height: var(--term-h);
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  background: var(--nv-pane);
+  border-top: 1px solid var(--nv-split);
+  border-left: 1px solid var(--nv-split);
+}
+/* The title is marked like the active tab: green, with a green line under it. */
+.links-pane .pane-head {
+  height: 26px;
+  border-bottom: 0;
+}
+.links-pane .pane-title {
+  color: var(--c-green);
+  box-shadow: inset 0 -2px 0 var(--c-green);
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+}
+.links-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 2px 8px 8px;
+  list-style: none;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 4px;
+  font-size: 0.9rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--nv-split) transparent;
+}
+.links-list li {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+/* Each link is a row you can't miss: full-brightness text on a raised strip. */
+.links-list a {
+  display: flex;
+  align-items: center;
+  gap: 1.2ch;
+  min-height: 30px;
+  padding: 0 1.2ch;
+  border: 1px solid var(--nv-split);
+  border-radius: 2px;
+  background: var(--nv-float);
+  color: var(--c-ink);
+  text-decoration: none;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+.links-list li > a:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.links-list svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  fill: currentColor;
+  color: var(--c-ink);
+  transition: color 0.15s;
+}
+.ln-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.links-list a:hover,
+.links-list a:focus-visible {
+  border-color: var(--c-green);
+  background: #1b2a20;
+}
+.links-list a:hover svg,
+.links-list a:focus-visible svg {
+  color: var(--c-green);
+}
+.links-list a:focus-visible {
+  outline: 2px solid var(--c-green);
+  outline-offset: 1px;
+}
+/* The small "web" link beside the Discord app link. */
+.links-list .ln-alt {
+  flex: none;
+  color: var(--nv-dim);
+  font-size: 0.72rem;
+}
+.links-list .ln-alt:hover,
+.links-list .ln-alt:focus-visible {
+  color: var(--c-ink);
+}
+/* Buy me a coffee: a solid gold button, since supporting me is one of the asks. */
+.links-list .ln-coffee a {
+  border-color: var(--c-gold);
+  background: var(--c-gold);
+  color: #000;
+  font-weight: 500;
+}
+.links-list .ln-coffee svg,
+.links-list .ln-coffee a:hover svg,
+.links-list .ln-coffee a:focus-visible svg {
+  color: #000;
+}
+.links-list .ln-coffee a:hover,
+.links-list .ln-coffee a:focus-visible {
+  border-color: #ffe25a;
+  background: #ffe25a;
+}
+
+/* Which Discord link shows: the web one on phones and tablets (it opens the app if
+   it's there), the app one on computers with a mouse. */
+.links-list .discord-app {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .links-list .discord-web {
+    display: none;
+  }
+  .links-list .discord-app {
+    display: flex;
+  }
 }
 
 /* ----- Statusline ----- */
@@ -3674,7 +3315,8 @@ body.ide::before {
     --gutter-w: 3.5ch;
   }
   .agent,
-  .term-pane {
+  .term-pane,
+  .links-pane {
     display: none;
     left: 0;
     right: 0;
@@ -3688,11 +3330,25 @@ body.ide::before {
     box-shadow: 0 -20px 50px rgba(0, 0, 0, 0.6);
   }
   .agent.is-open,
-  .term-pane.is-open {
+  .term-pane.is-open,
+  .links-pane.is-open {
     display: flex;
   }
-  .term-pane .pane-head {
+  .term-pane .pane-head,
+  .links-pane .pane-head {
     height: var(--tab-h);
+  }
+  /* As a sheet: just as tall as the links need, with rows big enough for a thumb. */
+  .links-pane {
+    height: auto;
+  }
+  .links-list {
+    justify-content: flex-start;
+    font-size: 0.9rem;
+  }
+  .links-list a {
+    min-height: 48px;
+    padding: 0 var(--gutter);
   }
   .ll-sheet {
     display: flex;

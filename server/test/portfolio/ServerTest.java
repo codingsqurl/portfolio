@@ -27,33 +27,47 @@ final class ServerTest {
             isTrue(home.text().matches("(?s).*href=\"style\\.css\\?v=[0-9a-f]{8}\".*"), "style.css?v=<8 hex>");
         });
 
-        test("the Discord button opens the app on computers, with a web link for phones and as a fallback", () -> {
+        test("the agent sends questions only to the address the security policy allows", () -> {
             String page = Client.get("/").text();
-            contains(page, "href=\"discord://-/users/557407919063433217\"");
-            contains(page, "class=\"social-cell discord-web\" href=\"https://discord.com/users/557407919063433217\"");
-            contains(page, "No Discord app? <a href=\"https://discord.com/users/557407919063433217\">");
-        });
-
-        test("the footer links to my LinkedIn, and Google is told it's mine", () -> {
-            String page = Client.get("/").text();
-            contains(page, "class=\"social-cell\" href=\"https://www.linkedin.com/in/coding-squrl-undefined-27789244a/\" aria-label=\"Connect on LinkedIn\"");
-            contains(page, "\"https://www.linkedin.com/in/coding-squrl-undefined-27789244a/\",");
-        });
-
-        test("every footer link is a logo with a name for screen readers", () -> {
-            String page = Client.get("/").text();
-            int start = page.indexOf("<nav class=\"links-card\"");
-            String footer = page.substring(start, page.indexOf("</nav>", start));
-            for (String name : new String[] {"Connect on LinkedIn", "Connect on GitHub", "Connect on Discord", "Buy me a coffee"}) {
-                contains(footer, "aria-label=\"" + name + "\"");
+            int at = page.indexOf("<meta name=\"agent-endpoint\" content=\"");
+            isTrue(at >= 0, "the home page has the agent-endpoint meta tag");
+            int from = at + "<meta name=\"agent-endpoint\" content=\"".length();
+            String endpoint = page.substring(from, page.indexOf('"', from));
+            if (endpoint.isEmpty()) {
+                equal("", Server.AGENT_ORIGIN);
+            } else {
+                isTrue(endpoint.startsWith(Server.AGENT_ORIGIN + "/") || endpoint.equals(Server.AGENT_ORIGIN),
+                        "the endpoint " + endpoint + " is on " + Server.AGENT_ORIGIN);
+                isTrue(Server.AGENT_ORIGIN.startsWith("https://"), "the agent is on https");
+                contains(Server.CSP, "connect-src 'self' " + Server.GA_HOSTS + " " + Server.AGENT_ORIGIN + ";");
             }
-            isTrue(footer.split("<svg ", -1).length - 1 == 5, "five logos (two for Discord)");
-            lacks(footer, "<script");
         });
 
-        test("the footer links to my GitHub", () -> {
-            contains(Client.get("/").text(),
-                    "class=\"social-cell\" href=\"https://github.com/codingsqurl\" aria-label=\"Connect on GitHub\"");
+        // The links pane, beside the terminal (on phones, a sheet from the statusline).
+        test("the Discord link opens the app on computers, with a web link for phones and as a fallback", () -> {
+            String links = links();
+            contains(links, "href=\"discord://-/users/557407919063433217\"");
+            contains(links, "<li class=\"discord-web\">\n          <a href=\"https://discord.com/users/557407919063433217\">");
+            contains(links, "<a class=\"ln-alt\" href=\"https://discord.com/users/557407919063433217\" aria-label=\"Discord in the browser\">web</a>");
+        });
+
+        test("the links pane links to my LinkedIn, and Google is told it's mine", () -> {
+            contains(links(), "<a href=\"https://www.linkedin.com/in/coding-squrl-undefined-27789244a/\">");
+            contains(Client.get("/").text(), "\"https://www.linkedin.com/in/coding-squrl-undefined-27789244a/\",");
+        });
+
+        test("every link in the links pane has a logo and a visible name", () -> {
+            String links = links();
+            for (String name : new String[] {"github", "linkedin", "discord", "buy me a coffee"}) {
+                contains(links, "<span class=\"ln-name\">" + name + "</span>");
+            }
+            isTrue(links.split("<svg ", -1).length - 1 == 5, "five logos (two for Discord)");
+            lacks(links, "<script");
+        });
+
+        test("the links pane links to my GitHub, and the statusline can open it on phones", () -> {
+            contains(links(), "<a href=\"https://github.com/codingsqurl\">");
+            contains(Client.get("/").text(), "data-sheet=\"links\" aria-controls=\"links\"");
         });
 
         test("the server sets request and response timeouts, so a slow bot can't tie it up", () -> {
@@ -156,11 +170,12 @@ final class ServerTest {
             contains(terminal.text(), "there's no place like 127.0.0.1");
             isTrue(terminal.text().matches("(?s).*href=\"style\\.css\\?v=[0-9a-f]{8}\".*"), "style.css?v=<8 hex>");
             equal(200, Client.get("/motion.js?v=whatever").status());
-            // The only scripts are the cookie banner and the animations, all from this site.
+            // The only scripts are the cookie banner, the animations and the ASCII intro, all from this site.
             isTrue(terminal.text().matches("(?s).*<script src=\"consent\\.js\\?v=[0-9a-f]{8}\" defer></script>.*"), "consent.js script");
             contains(terminal.text(), "<script src=\"gsap.min.js\" defer></script>");
             isTrue(terminal.text().matches("(?s).*<script src=\"motion\\.js\\?v=[0-9a-f]{8}\" defer></script>.*"), "motion.js script");
-            equal(3, terminal.text().split("<script", -1).length - 1);
+            isTrue(terminal.text().matches("(?s).*<script src=\"ascii\\.js\\?v=[0-9a-f]{8}\" defer></script>.*"), "ascii.js script");
+            equal(4, terminal.text().split("<script", -1).length - 1);
             lacks(terminal.text(), "<script src=\"http");
         });
 
@@ -220,5 +235,13 @@ final class ServerTest {
             equal(405, post.status());
             equal("GET, HEAD", post.header("Allow"));
         });
+    }
+
+    /** Just the links pane from the home page, from its opening tag to its closing one. */
+    private static String links() throws Exception {
+        String page = Client.get("/").text();
+        int start = page.indexOf("<nav class=\"links-pane\"");
+        isTrue(start >= 0, "the home page has the links pane");
+        return page.substring(start, page.indexOf("</nav>", start));
     }
 }

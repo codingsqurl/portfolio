@@ -19,8 +19,10 @@
     <meta property="og:image" content="https://codingsqurl.fly.dev/og-image.png">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="stylesheet" href="style.css">
-    <!-- Animations: GSAP, kept on this site, and motion.js, which says what moves. -->
+    <!-- Animations: GSAP, kept on this site, ascii.js, which draws the ASCII intro, and
+         motion.js, which says what moves. -->
     <script src="gsap.min.js" defer></script>
+    <script src="ascii.js" defer></script>
     <script src="motion.js" defer></script>
     <!-- Cookie banner + Google Analytics (only after the visitor accepts). -->
     <script src="consent.js" defer></script>
@@ -28,6 +30,13 @@
 
   <!-- term-page switches on the styles for this page (see "Terminal page" in style.css). -->
   <body class="term-page">
+
+    <!-- The intro: the squirrel at its desk in live ASCII, solving a Rubik's cube on its
+         monitor; then the camera dives into the monitor, and the screen it lands on is
+         the terminal below. motion.js and ascii.js draw it all on a canvas in here. It's
+         only there when scripts run (style.css, "ASCII intro"), and it's decoration, so
+         screen readers skip it. -->
+    <div class="ascii-intro" aria-hidden="true"></div>
 
     <main class="term-main">
       <p class="eyebrow">~/localhost is the only place where the good coffee is</p>
@@ -76,8 +85,9 @@
       </div>
 
       <p class="term-actions">
-        <!-- Loading the page again restarts the animation. -->
-        <a class="link-arrow" href="terminal">Run it again</a>
+        <!-- Loading the page again restarts the session. The #run skips the intro (a link
+             with a # always does), so it goes straight to the terminal. -->
+        <a class="link-arrow" href="terminal#run">Run it again</a>
         <a class="button" href="./">Back to the homepage</a>
       </p>
     </main>

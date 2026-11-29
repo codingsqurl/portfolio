@@ -58,12 +58,84 @@
   }
 
   // ---------- The grid: a canvas of character cells ----------
+  // Each cell is sampled as a small patch of brightness (2 across, 3 down), not as one
+  // number, and the character whose own shape best matches that patch is drawn. A cell
+  // that's only bright at the top left gets a "'", a diagonal edge gets "/" or "\", a
+  // bright bottom edge gets "_", a full cell gets "@". So outlines follow the picture,
+  // which is what makes it read as a drawing instead of a blur of dots.
+  var SX = 2, SY = 3;
+  // The characters it may use: shapes, not words. Letters with tails (g, j, p, q, y) and
+  // most others make the picture read like garbled text, so only the few that work as
+  // pure shapes (corners, rounds, crosses) are in, with punctuation for edges and fills.
+  var CHARSET = " .,:;'`\"^-_~=+*/\\|()[]{}!?ivxoOT7LJ#%@";
+  var glyphCache = {};
+
+  // How much ink each character puts in each part of its cell, measured by drawing it.
+  // The answers for every possible patch are remembered, so matching costs almost nothing.
+  function glyphTable(font, cw, ch) {
+    var key = font + "|" + cw.toFixed(2) + "|" + ch;
+    if (glyphCache[key]) return glyphCache[key];
+    var W = Math.max(1, Math.round(cw)), H = Math.max(1, Math.round(ch));
+    var c = document.createElement("canvas");
+    c.width = W;
+    c.height = H;
+    var x = c.getContext("2d", { willReadFrequently: true });
+    x.font = font;
+    x.textBaseline = "top";
+    x.fillStyle = "#fff";
+    var vecs = [], top = 0;
+    for (var i = 0; i < CHARSET.length; i++) {
+      x.clearRect(0, 0, W, H);
+      x.fillText(CHARSET[i], 0, 0);
+      var d = x.getImageData(0, 0, W, H).data;
+      var v = new Float32Array(SX * SY), n = new Float32Array(SX * SY);
+      for (var py = 0; py < H; py++) {
+        var q = Math.min(SY - 1, (py / H * SY) | 0);
+        for (var px = 0; px < W; px++) {
+          var k = q * SX + Math.min(SX - 1, (px / W * SX) | 0);
+          v[k] += d[(py * W + px) * 4 + 3] / 255;
+          n[k]++;
+        }
+      }
+      for (var j = 0; j < v.length; j++) {
+        v[j] /= n[j] || 1;
+        if (v[j] > top) top = v[j];
+      }
+      vecs.push(v);
+    }
+    // Scaled so the inkiest part of any character counts as full brightness.
+    vecs.forEach(function (v) { for (var j = 0; j < v.length; j++) v[j] /= top || 1; });
+    var table = new Int16Array(1 << (3 * SX * SY));
+    table.fill(-1);
+    glyphCache[key] = { vecs: vecs, table: table };
+    return glyphCache[key];
+  }
+
+  // The character closest in shape to a patch (its parts given as 0..7).
+  function nearest(t, q) {
+    var key = 0;
+    for (var k = 0; k < q.length; k++) key = (key << 3) | q[k];
+    var hit = t.table[key];
+    if (hit >= 0) return hit;
+    var best = 0, bestD = Infinity;
+    for (var i = 0; i < t.vecs.length; i++) {
+      var v = t.vecs[i], dist = 0;
+      for (var j = 0; j < q.length; j++) {
+        var e = v[j] - q[j] / 7;
+        dist += e * e;
+      }
+      if (dist < bestD) { bestD = dist; best = i; }
+    }
+    t.table[key] = best;
+    return best;
+  }
+
   // font(width, height) picks the character size for the canvas's size on screen.
   function Grid(canvas, font, maxDpr) {
     var ctx = canvas.getContext("2d");
     var small = document.createElement("canvas");
     var sctx = small.getContext("2d", { willReadFrequently: true });
-    var g = { canvas: canvas, ctx: ctx, cols: 0, rows: 0, cw: 0, ch: 0, W: 0, H: 0 };
+    var g = { canvas: canvas, ctx: ctx, cols: 0, rows: 0, cw: 0, ch: 0, W: 0, H: 0, glyphs: null };
 
     g.resize = function () {
       var W = canvas.clientWidth, H = canvas.clientHeight;
@@ -73,7 +145,8 @@
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.font = fs + "px " + FONT;
+      g.font = fs + "px " + FONT;
+      ctx.font = g.font;
       ctx.textBaseline = "top";
       g.cw = ctx.measureText("M").width;
       g.ch = Math.round(fs * 1.22 * 100) / 100;
@@ -81,20 +154,21 @@
       g.rows = Math.ceil(H / g.ch);
       g.W = W;
       g.H = H;
-      small.width = g.cols;
-      small.height = g.rows;
+      small.width = g.cols * SX;
+      small.height = g.rows * SY;
+      g.glyphs = glyphTable(g.font, g.cw, g.ch);
       return true;
     };
 
-    // Paints the scene at one pixel per cell and returns its pixels. draw() works in
-    // ordinary screen pixels; the scale here shrinks that down to the grid.
+    // Paints the scene at a few pixels per cell (the patch) and returns its pixels.
+    // draw() works in ordinary screen pixels; the scale shrinks that down to the grid.
     g.sample = function (draw) {
       sctx.setTransform(1, 0, 0, 1, 0, 0);
-      sctx.clearRect(0, 0, g.cols, g.rows);
-      sctx.setTransform(1 / g.cw, 0, 0, 1 / g.ch, 0, 0);
+      sctx.clearRect(0, 0, small.width, small.height);
+      sctx.setTransform(SX / g.cw, 0, 0, SY / g.ch, 0, 0);
       sctx.imageSmoothingQuality = "high";
       draw(sctx, g.W, g.H);
-      return sctx.getImageData(0, 0, g.cols, g.rows).data;
+      return sctx.getImageData(0, 0, small.width, small.height).data;
     };
 
     // Turns the pixels into characters. fx (all optional):
@@ -105,15 +179,19 @@
     //   wipe     0..1, the picture clearing away top to bottom with a bright scan line
     //   tint     [r, g, b]: draw everything in one colour instead of the scene's own
     //   bg       a colour to fill behind the characters (the part not wiped yet)
+    var sub = new Float32Array(SX * SY);
+    var q = new Int32Array(SX * SY);
     g.paint = function (data, fx) {
       fx = fx || {};
       var cols = g.cols, rows = g.rows, cw = g.cw, ch = g.ch;
+      var sw = cols * SX;
       var t = fx.t || 0;
       var tick = Math.floor(t * 12);
       var amb = fx.ambient || 0;
       var boot = fx.boot == null ? 1 : fx.boot;
       var wipeRow = fx.wipe == null ? -1 : fx.wipe * (rows + 10) - 4;
       var tint = fx.tint;
+      var glyphs = g.glyphs;
       var last = -1;
 
       ctx.clearRect(0, 0, g.W, g.H);
@@ -127,28 +205,40 @@
         if (y < wipeRow - 3) continue; // already wiped: the page shows through
         var py = y * ch;
         for (var x = 0; x < cols; x++) {
-          var i = (y * cols + x) * 4;
-          var a = data[i + 3] / 255;
-          var r = data[i] * a, gr = data[i + 1] * a, b = data[i + 2] * a;
-
-          // Where the scene is empty or see-through, the background noise shows.
-          if (amb && a < 1) {
+          // The background noise for this cell, where the scene is empty.
+          var n = 0;
+          if (amb) {
             var v = Math.sin(x * 0.11 + t * 0.7 + Math.sin(y * 0.17 - t * 0.45) * 2.2)
               + Math.sin(y * 0.23 + t * 0.35 + Math.sin(x * 0.05 + t * 0.2) * 1.7);
-            var n = clamp((v + 2) / 4, 0, 1);
-            n = n * n * n * amb * (1 - a);
-            r += 31 * n * 2.2;
-            gr += 185 * n * 1.1;
-            b += 84 * n * 1.4;
+            n = clamp((v + 2) / 4, 0, 1);
+            n = n * n * n * amb;
           }
 
-          var lum = (0.2126 * r + 0.7152 * gr + 0.0722 * b) / 255;
+          // The patch: brightness of each part, and the cell's overall colour.
+          var sr = 0, sg = 0, sb = 0, sl = 0, top = 0, low = 1;
+          for (var qy = 0; qy < SY; qy++) {
+            for (var qx = 0; qx < SX; qx++) {
+              var i = ((y * SY + qy) * sw + x * SX + qx) * 4;
+              var a = data[i + 3] / 255;
+              var r = data[i] * a, gr = data[i + 1] * a, b = data[i + 2] * a;
+              if (n && a < 1) {
+                var na = n * (1 - a);
+                r += 68 * na; gr += 204 * na; b += 118 * na;
+              }
+              var l = (0.2126 * r + 0.7152 * gr + 0.0722 * b) / 255;
+              sub[qy * SX + qx] = l;
+              sr += r; sg += gr; sb += b; sl += l;
+              if (l > top) top = l;
+              if (l < low) low = l;
+            }
+          }
+          var cells = SX * SY;
+          var lum = sl / cells;
+
           var chr, R, G, B;
           var edge = -1;
-
           if (y < wipeRow) {
-            // The scan line: bright code glyphs right where it is.
-            edge = 1;
+            edge = 1; // the scan line: bright code glyphs right where it is
           } else if (boot < 1) {
             var th = (y / rows) * 0.62 + hash(x, y, 7) * 0.38;
             if (boot < th) edge = th - boot < 0.05 ? 1 : 0;
@@ -162,32 +252,79 @@
             chr = NOISE[(hash(x, y, tick + 3) * NOISE.length) | 0];
             R = 22; G = 92; B = 52;
           } else {
-            if (lum < 0.05) continue;
-            var level = Math.pow(lum, 0.55);
-            var idx = Math.min(RL - 1, (level * RL) | 0);
-            if (fx.shimmer && hash(x, y, tick) > 0.985) idx = clamp(idx + (hash(y, x, tick) > 0.5 ? 2 : -2), 1, RL - 1);
-            chr = RAMP[idx];
+            if (top < 0.04) continue;
+            if (top > 0.12 && (top - low) / top > 0.55) {
+              // A real edge runs through this cell: pick the character shaped like it.
+              // The patch is stretched so the edge is crisp (the brightest part keeps
+              // its brightness and the rest fall away from it).
+              var peak = Math.pow(top, 0.8);
+              for (var k = 0; k < cells; k++) {
+                var s = sub[k] / top;
+                q[k] = Math.min(7, Math.round(peak * s * s * 7));
+              }
+              chr = CHARSET[nearest(glyphs, q)];
+            } else {
+              // Smooth shading: the brightness ramp, light characters for dim, heavy
+              // ones for bright.
+              var level = Math.pow(lum, 0.6);
+              var idx = Math.min(RL - 1, (level * RL) | 0);
+              if (fx.shimmer && hash(x, y, tick) > 0.985) idx = clamp(idx + (hash(y, x, tick) > 0.5 ? 2 : -2), 1, RL - 1);
+              chr = RAMP[idx];
+            }
             if (chr === " ") continue;
             // Brighten the colour so thin characters on black still carry it.
-            var k = (0.38 + 0.62 * Math.pow(lum, 0.55)) * 255;
+            var kk = (0.58 + 0.42 * Math.pow(lum, 0.45)) * 255;
             if (tint) {
-              R = tint[0] * k / 255; G = tint[1] * k / 255; B = tint[2] * k / 255;
+              R = tint[0] * kk / 255; G = tint[1] * kk / 255; B = tint[2] * kk / 255;
             } else {
-              var m = Math.max(r, gr, b, 1);
-              R = r * k / m; G = gr * k / m; B = b * k / m;
+              var m = Math.max(sr, sg, sb, 1);
+              R = sr * kk / m; G = sg * kk / m; B = sb * kk / m;
             }
           }
 
-          // Colours are rounded to steps, so the brush changes colour less often.
-          var key = ((R >> 4) << 8) | ((G >> 4) << 4) | (B >> 4);
+          // Colours are rounded to 32 steps a channel (smooth to the eye), so the brush
+          // changes colour less often.
+          R = R > 255 ? 255 : R; G = G > 255 ? 255 : G; B = B > 255 ? 255 : B;
+          var key = ((R >> 3) << 10) | ((G >> 3) << 5) | (B >> 3);
           if (key !== last) {
             last = key;
-            ctx.fillStyle = "rgb(" + ((R >> 4) * 17) + "," + ((G >> 4) * 17) + "," + ((B >> 4) * 17) + ")";
+            ctx.fillStyle = "rgb(" + ((R >> 3) * 8 + 4) + "," + ((G >> 3) * 8 + 4) + "," + ((B >> 3) * 8 + 4) + ")";
           }
           ctx.fillText(chr, x * cw, py);
         }
       }
+
+      if (g.bloom) glow();
     };
+
+    // Bloom: a soft glow round the characters, like light from a CRT screen. The frame
+    // is copied small, then laid back over itself blurred and added on. Working small
+    // keeps it cheap. Browsers that can't blur a canvas skip it.
+    var bloomCanvas = document.createElement("canvas");
+    var bctx = bloomCanvas.getContext("2d");
+    var canBlur = (function () {
+      var probe = document.createElement("canvas").getContext("2d");
+      probe.filter = "blur(2px)";
+      return probe.filter === "blur(2px)";
+    })();
+    g.bloom = 0; // 0 is off; around 0.5 is a gentle glow
+    function glow() {
+      if (!canBlur || !canvas.width) return;
+      var bw = Math.max(1, Math.round(canvas.width / 4)), bh = Math.max(1, Math.round(canvas.height / 4));
+      if (bloomCanvas.width !== bw || bloomCanvas.height !== bh) {
+        bloomCanvas.width = bw;
+        bloomCanvas.height = bh;
+      }
+      bctx.clearRect(0, 0, bw, bh);
+      bctx.drawImage(canvas, 0, 0, bw, bh);
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = g.bloom;
+      ctx.filter = "blur(3px)";
+      ctx.drawImage(bloomCanvas, 0, 0, canvas.width, canvas.height);
+      ctx.restore();
+    }
 
     g.resize();
     return g;
@@ -402,6 +539,27 @@
     }
     sx.putImageData(px, 0, 0);
 
+    // Then sharpened (an "unsharp mask"): a blurred copy is subtracted from the picture,
+    // which deepens every edge. The picture is small and soft, and the characters are
+    // chosen by the edges they find, so this is what gives the outlines their crispness.
+    // (Browsers that can't blur a canvas just skip this; it's only a nicety.)
+    var soft = document.createElement("canvas");
+    soft.width = soft.height = SIZE;
+    var fx = soft.getContext("2d", { willReadFrequently: true });
+    fx.filter = "blur(5px)";
+    fx.drawImage(src, 0, 0);
+    if (fx.filter && fx.filter !== "none") {
+      var blur = fx.getImageData(0, 0, SIZE, SIZE).data;
+      var sharp = sx.getImageData(0, 0, SIZE, SIZE);
+      var sd = sharp.data;
+      for (i = 0; i < sd.length; i += 4) {
+        sd[i] = clamp(sd[i] + (sd[i] - blur[i]) * 1.1, 0, 255);
+        sd[i + 1] = clamp(sd[i + 1] + (sd[i + 1] - blur[i + 1]) * 1.1, 0, 255);
+        sd[i + 2] = clamp(sd[i + 2] + (sd[i + 2] - blur[i + 2]) * 1.1, 0, 255);
+      }
+      sx.putImageData(sharp, 0, 0);
+    }
+
     function layer() {
       var c = document.createElement("canvas");
       c.width = c.height = SIZE;
@@ -563,6 +721,134 @@
     })(start);
   }
 
+  // ---------- The hero's GitHub cube ----------
+  // A slowly turning cube whose six faces are my real contribution graph: every day of
+  // the year is one square, in GitHub's greens, wrapped around the faces in order. It's
+  // drawn in ASCII and sits faintly behind the hero (style.css, ".hero-cube"). No GitHub
+  // logo: GitHub doesn't allow its logo to be altered or combined with other designs.
+  //
+  // levels: one number per day, 0 (no contributions) to 4 (busiest).
+  // Returns { stop } to end it. Less motion: one still frame.
+  // GitHub's greens, brightened for ASCII: quiet days are a dim slate so the cube still
+  // reads as a solid shape, and busy days glow.
+  var GH = [[130, 146, 165], [60, 190, 110], [50, 225, 115], [110, 250, 140], [190, 255, 200]];
+  function heroCube(canvas, levels) {
+    var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var N = Math.max(4, Math.ceil(Math.sqrt(levels.length / 6))); // squares along each edge
+    var faces = SIDES.map(function (side, f) {
+      var a = side.n[0] ? [0, 1, 0] : [1, 0, 0];
+      var b = [side.n[1] * a[2] - side.n[2] * a[1], side.n[2] * a[0] - side.n[0] * a[2], side.n[0] * a[1] - side.n[1] * a[0]];
+      return { n: side.n, a: a, b: b, cells: levels.slice(f * N * N, (f + 1) * N * N) };
+    });
+    var grid = Grid(canvas, function (W) { return 7; }, 2);
+    grid.bloom = 0.55;
+    var angle = { rx: -24, ry: 30 };
+    var running = false, visible = true, raf = 0, last = 0, start = 0;
+
+    function rgb(c, f) {
+      return "rgb(" + Math.round(c[0] * f) + "," + Math.round(c[1] * f) + "," + Math.round(c[2] * f) + ")";
+    }
+
+    function draw(ctx, W, H) {
+      var phone = W < 900;
+      // Computers: to the right of the text. Phones: in the space under the buttons,
+      // so it never sits behind words.
+      // It has its own box under the text now, so it's centred in it and fills it.
+      var size = Math.min(W * (phone ? 0.92 : 0.6), H * 1.0);
+      var cx = W * 0.5, cy = H * 0.5;
+      var u = size / 1.8; // half the cube is 0.5, so this keeps it inside "size"
+      var S = mul(rot(0, angle.rx), rot(1, angle.ry));
+      var F = 4.5;
+      function point(v) {
+        var p = apply(S, v);
+        var k = F / (F - p[2]);
+        return [cx + p[0] * k * u, cy + p[1] * k * u];
+      }
+      faces.forEach(function (face) {
+        var nv = apply(S, face.n);
+        if (nv[2] <= 0.02) return; // facing away (a cube needs no other sorting)
+        var light = 0.55 + 0.45 * Math.max(0, nv[0] * LIGHT[0] + nv[1] * LIGHT[1] + nv[2] * LIGHT[2]);
+        var c = [face.n[0] * 0.5, face.n[1] * 0.5, face.n[2] * 0.5];
+        function at(s, t) {
+          return point([c[0] + face.a[0] * s + face.b[0] * t, c[1] + face.a[1] * s + face.b[1] * t, c[2] + face.a[2] * s + face.b[2] * t]);
+        }
+        // The face itself, a little lighter than the page, so the cube has a body.
+        var q0 = at(-0.5, -0.5), q1 = at(0.5, -0.5), q2 = at(0.5, 0.5), q3 = at(-0.5, 0.5);
+        ctx.fillStyle = rgb([70, 82, 96], light);
+        ctx.beginPath();
+        ctx.moveTo(q0[0], q0[1]);
+        ctx.lineTo(q1[0], q1[1]);
+        ctx.lineTo(q2[0], q2[1]);
+        ctx.lineTo(q3[0], q3[1]);
+        ctx.closePath();
+        ctx.fill();
+        for (var j = 0; j < N; j++) {
+          for (var i = 0; i < N; i++) {
+            var lv = face.cells[j * N + i];
+            if (lv == null) continue;
+            var s0 = -0.5 + (i + 0.1) / N, s1 = -0.5 + (i + 0.9) / N;
+            var t0 = -0.5 + (j + 0.1) / N, t1 = -0.5 + (j + 0.9) / N;
+            var p0 = at(s0, t0), p1 = at(s1, t0), p2 = at(s1, t1), p3 = at(s0, t1);
+            ctx.fillStyle = rgb(GH[lv] || GH[0], light);
+            ctx.beginPath();
+            ctx.moveTo(p0[0], p0[1]);
+            ctx.lineTo(p1[0], p1[1]);
+            ctx.lineTo(p2[0], p2[1]);
+            ctx.lineTo(p3[0], p3[1]);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+      });
+    }
+
+    function paint(t) {
+      grid.paint(grid.sample(draw), { t: t, shimmer: !still });
+    }
+
+    function frame(now) {
+      raf = 0;
+      if (!running || !visible) return;
+      if (!start) start = now;
+      // About 20 frames a second: plenty for a slow turn, and light on the battery.
+      if (now - last >= 50) {
+        last = now;
+        var t = (now - start) / 1000;
+        angle.ry = 30 + t * 14;
+        angle.rx = -24 + Math.sin(t * 0.35) * 10;
+        paint(t);
+      }
+      raf = requestAnimationFrame(frame);
+    }
+
+    function resize() {
+      if (!grid.resize()) return;
+      paint(0);
+    }
+    window.addEventListener("resize", resize);
+
+    // It only turns while the hero is on screen.
+    if (!still && "IntersectionObserver" in window) {
+      new IntersectionObserver(function (entries) {
+        visible = entries[0].isIntersecting;
+        if (visible && running && !raf) raf = requestAnimationFrame(frame);
+      }).observe(canvas);
+    }
+
+    paint(0);
+    if (!still) {
+      running = true;
+      raf = requestAnimationFrame(frame);
+    }
+    return {
+      stop: function () {
+        running = false;
+        if (raf) cancelAnimationFrame(raf);
+        window.removeEventListener("resize", resize);
+      }
+    };
+  }
+
   // ---------- The 404 page ----------
   // The squirrel keeps typing at the cube, and every burst of typing turns a layer the
   // wrong way: it never gets solved, much like the page you were looking for. Between
@@ -632,7 +918,8 @@
     loadSquirrel().then(function (s) {
       sq = s;
       canvas.hidden = false;
-      grid = Grid(canvas, function (W) { return W < 420 ? 7 : 9; }, 2);
+      grid = Grid(canvas, function (W) { return W < 420 ? 6 : 7; }, 2);
+      grid.bloom = 0.55;
       window.addEventListener("resize", function () {
         grid.resize();
         if (still) grid.paint(grid.sample(function (ctx, W, H) { drawScene(ctx, W, H, sq, cube, scene(0)); }));
@@ -656,6 +943,7 @@
     Cube: Cube,
     loadSquirrel: loadSquirrel,
     drawScene: drawScene,
+    heroCube: heroCube,
     coverZoom: coverZoom,
     decode: decode,
     seeded: seeded,
