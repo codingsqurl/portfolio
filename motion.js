@@ -1145,8 +1145,13 @@
     var screen = $(".term-screen");
     var title = $(".term-title");
     if (!screen) return null;
+    // In the IDE layout the shell has its own pane (the term:// split) and nvim gets the
+    // editor; without it, both share the one screen.
+    var shellBox = $("#term .term-out");
 
     var fallback = screen.innerHTML;
+    var fileRows = screen.querySelectorAll("li").length || 18;
+    var shellFallback = shellBox ? shellBox.innerHTML : "";
     var shellTitle = title ? title.textContent : "";
     var STOP = {};
     var alive = true;
@@ -1155,9 +1160,38 @@
     // Screen readers get the finished session; the animation is hidden from them.
     var sr = document.createElement("div");
     sr.className = "term-sr";
-    sr.innerHTML = fallback;
+    sr.innerHTML = fallback + shellFallback;
     screen.parentNode.insertBefore(sr, screen);
     screen.setAttribute("aria-hidden", "true");
+    if (shellBox) shellBox.setAttribute("aria-hidden", "true");
+
+    // The statusline is nvim's, as on the home page: the mode, the file (with [+] while
+    // it's unsaved), the command line and the cursor's position.
+    var llMode = $(".ll-mode");
+    var llFile = $(".ll-file");
+    var llCmd = $(".ll-cmd");
+    var llPos = $(".ll-pos");
+    var fileFallback = llFile ? llFile.textContent : "";
+    var posFallback = llPos ? llPos.textContent : "";
+    function statusMode(name) {
+      if (!llMode) return;
+      llMode.textContent = name;
+      llMode.setAttribute("data-mode", name);
+    }
+    function statusCmd(text) { if (llCmd) llCmd.textContent = text; }
+    function statusPos(line, col) { if (llPos) llPos.textContent = "All  " + line + ":" + col; }
+    // The editor's cursorline and gutter follow the line being typed (see "The nvim
+    // session" below). Without the IDE layout there's no gutter, so this does nothing.
+    function cursorOn(el) { if (window.__ideCursor) window.__ideCursor(el); }
+
+    // On phones the terminal is a sheet: it opens for the shell parts so the output is
+    // seen, and closes again for nvim, which is in the editor behind it.
+    var termButton = $('.ll-sheet[data-sheet="term"]');
+    function termSheet(open) {
+      if (!shellBox || !termButton || !termButton.offsetParent) return;
+      if ((termButton.getAttribute("aria-expanded") === "true") !== open) termButton.click();
+    }
+    function scrollShell() { if (shellBox) shellBox.scrollTop = shellBox.scrollHeight; }
 
     function wait(ms) {
       return new Promise(function (resolve, reject) {
@@ -1174,87 +1208,77 @@
     function setTitle(text) { if (title) title.textContent = text; }
 
     // ---- zsh ----
+    // The same prompt as the home page's terminal: squrl@web, the folder, $.
     var shell = null;
     var cursor = null;
     function showShell() {
-      screen.textContent = "";
-      shell = make("ol", "term-lines", null, screen);
-      setTitle(shellTitle);
+      var box = shellBox || screen;
+      box.textContent = "";
+      shell = box;
+      if (!shellBox) setTitle(shellTitle);
     }
     function prompt() {
-      var li = make("li", "t-cmd", null, shell);
-      make("span", "t-prompt", "~ %", li);
-      li.appendChild(document.createTextNode(" "));
-      var typed = make("span", null, "", li);
-      cursor = make("span", "t-cursor", null, li);
+      var line = make("p", null, null, shell);
+      make("span", "ps1", null, line);
+      var typed = make("span", null, "", line);
+      cursor = make("span", "term-cursor", null, line);
+      scrollShell();
       return typed;
     }
     async function run(cmd) {
       var typed = prompt();
       await wait(600);
-      cursor.classList.add("is-typing");
+      cursor.classList.add("is-held");
       for (var i = 0; i < cmd.length; i++) {
         typed.textContent += cmd[i];
         await wait(40 + Math.random() * 60);
       }
-      cursor.classList.remove("is-typing");
+      cursor.classList.remove("is-held");
       await wait(380);
       cursor.remove();
     }
-    function say(text, cls) { make("li", cls, text, shell); }
+    function say(text, cls) { make("p", cls, text, shell); scrollShell(); }
 
     // ---- nvim ----
+    // The file is typed straight into the editor, one line per row of the gutter. No box,
+    // no second statusline: the page's own gutter, cursorline and statusline are nvim's.
     async function nvim(file, lines) {
       screen.textContent = "";
-      setTitle("term://~/squrl//nvim " + file);
+      if (!shellBox) setTitle("term://~/squrl//nvim " + file);
       var nv = make("div", "nv", null, screen);
-      var buf = make("div", "nv-buf", null, nv);
-      var rows = [];
-      for (var r = 0; r < 22; r++) {
-        var row = make("div", "nv-row is-empty", null, buf);
-        rows.push({ row: row, num: make("span", "nv-num", "~", row), text: make("span", null, "", row) });
-      }
-      var status = make("div", "nv-status", null, nv);
-      var mode = make("span", "nv-mode", "", status);
-      make("span", null, file, status);
-      var mod = make("span", "nv-mod", "", status);
-      var right = make("span", "nv-right", "cpp  utf-8  ", status);
-      var pos = make("span", null, "1:1", right);
-      var cmd = make("div", "nv-cmd", '"' + file + '" [New]', nv);
+      var buf = make("ol", "nv-buf", null, nv);
       var caret = make("span", "nv-caret");
-      var current = null;
+      var row = null;
 
       function setMode(name) {
-        mode.textContent = name;
         nv.setAttribute("data-mode", name.toLowerCase());
+        statusMode(name);
       }
-      function openLine(i) {
-        var r = rows[i];
-        r.row.classList.remove("is-empty");
-        r.num.textContent = ("   " + (i + 1)).slice(-3) + " ";
-        if (current) current.row.classList.remove("is-current");
-        r.row.classList.add("is-current");
-        r.text.appendChild(caret);
-        current = r;
+      function openLine() {
+        row = make("li", "nv-row", null, buf);
+        row.appendChild(caret);
+        cursorOn(row);
       }
 
       setMode("NORMAL");
-      openLine(0);
+      statusCmd('"' + file + '" [New]');
+      openLine();
+      statusPos(1, 1);
       await wait(1100);
 
       setMode("INSERT");              // i
-      cmd.textContent = "-- INSERT --";
+      statusCmd("");
       await wait(450);
 
       var bytes = 0;
       for (var i = 0; i < lines.length; i++) {
-        if (i > 0) { openLine(i); await wait(90 + Math.random() * 90); }
+        if (i > 0) { openLine(); statusPos(i + 1, 1); await wait(90 + Math.random() * 90); }
         var col = 0;
         var pieces = cppTokens(lines[i]);
         for (var p = 0; p < pieces.length; p++) {
           var piece = pieces[p];
-          var span = make("span", piece.cls ? "sx-" + piece.cls : null, "", rows[i].text);
-          rows[i].text.appendChild(caret);
+          var span = make("span", piece.cls ? "sx-" + piece.cls : null, "", row);
+          row.appendChild(caret);
           if (piece.indent) {
             span.textContent = piece.text;
             col += piece.text.length;
@@ -1264,8 +1288,8 @@
             var ch = piece.text[c];
             span.textContent += ch;
             col++;
-            pos.textContent = (i + 1) + ":" + (col + 1);
-            mod.textContent = "[+]";
+            statusPos(i + 1, col + 1);
+            if (llFile) llFile.textContent = file + " [+]";
             await wait((/[;{}]/.test(ch) ? 90 : 0) + 16 + Math.random() * 34);
           }
         }
@@ -1274,31 +1298,31 @@
       await wait(700);
 
       setMode("NORMAL");              // Esc
-      cmd.textContent = "";
       await wait(800);
 
       setMode("COMMAND");             // :wq
-      cmd.textContent = ":";
+      statusCmd(":");
       await wait(320);
       for (var k = 0; k < 2; k++) {
-        cmd.textContent += "wq"[k];
+        statusCmd(":" + "wq".slice(0, k + 1));
         await wait(170);
       }
       await wait(420);
       setMode("NORMAL");
-      mod.textContent = "";
-      cmd.textContent = '"' + file + '" [New] ' + lines.length + "L, " + bytes + "B written";
+      if (llFile) llFile.textContent = file;
+      statusCmd('"' + file + '" ' + lines.length + "L, " + bytes + "B written");
       await wait(800);
     }
 
     // ---- boot ----
-    // Before the shell, the screen fills with code glyphs that settle away top to bottom,
-    // the same noise the home page's intro resolves out of.
+    // Before the shell, the editor fills with code glyphs that settle away top to bottom,
+    // the same noise the home page's intro resolves out of. It's as tall as the file, on
+    // the same line grid, so nothing jumps when nvim opens.
     async function boot() {
       var GLYPHS = "01<>/\\|{}[]=+*#%$&?!;:";
       screen.textContent = "";
       var pre = make("pre", "term-boot", null, screen);
-      var COLS = 80, ROWS = 24, FRAMES = 24; // the window says 80x24
+      var COLS = 80, ROWS = fileRows, FRAMES = 24;
       var settle = [];
       for (var r = 0; r < ROWS; r++) settle.push(r / ROWS * 0.7 + Math.random() * 0.25);
       for (var f = 0; f <= FRAMES; f++) {
@@ -1314,24 +1338,35 @@
         pre.textContent = lines.join("\n");
         await wait(40);
       }
+      screen.textContent = "";
     }
 
     (async function () {
       try {
         await boot();                 // starts at once, so the finished session never shows
         showShell();
+        statusMode("TERMINAL");
+        termSheet(true);
         await wait(250);
         await run("nvim codingsqurl.cpp");
         await wait(350);
+        termSheet(false);
         await nvim("codingsqurl.cpp", CPP);
 
-        // nvim closes and the shell is back, as it was.
-        showShell();
-        var back = make("li", "t-cmd", null, shell);
-        make("span", "t-prompt", "~ %", back);
-        back.appendChild(document.createTextNode(" nvim codingsqurl.cpp"));
+        if (shellBox) {
+          // The file stays open in the editor; the shell carries on in its pane.
+          statusMode("TERMINAL");
+          termSheet(true);
+        } else {
+          // nvim closes and the shell is back, as it was.
+          showShell();
+          var back = make("p", null, null, shell);
+          make("span", "ps1", null, back);
+          back.appendChild(document.createTextNode("nvim codingsqurl.cpp"));
+        }
 
         await run("g++ -std=c++17 -o codingsqurl codingsqurl.cpp");
+        statusCmd("");
         await wait(900);              // compiling
         await run("./codingsqurl");
         await wait(250);
@@ -1351,13 +1386,19 @@
       if (stopConfetti) stopConfetti();
       screen.innerHTML = fallback;
       screen.removeAttribute("aria-hidden");
+      if (shellBox) { shellBox.innerHTML = shellFallback; shellBox.removeAttribute("aria-hidden"); }
       if (sr.parentNode) sr.parentNode.removeChild(sr);
       setTitle(shellTitle);
+      statusMode("NORMAL");
+      statusCmd("");
+      if (llFile) llFile.textContent = fileFallback;
+      if (llPos) llPos.textContent = posFallback;
+      cursorOn(null);
     };
   }
 
-  // Confetti in the rasta colours, fired from the two top corners of the screen to fill
-  // the page, then drifting slowly down. It's drawn on a canvas laid over the page
+  // Confetti in the rasta colours, shot up from the two bottom corners of the screen,
+  // falling back down through the page. It's drawn on a canvas laid over the page
   // that clicks pass straight through, and the canvas is removed once the last piece
   // has fallen away. Returns a function that stops it early.
   function confetti() {
@@ -1400,14 +1441,13 @@
       }
     }
 
-    // Eight volleys from each top corner over two seconds, fanned from a little upward to
-    // steeply down. Between them they cover the whole page, top to bottom, side to side.
-    var volleys = [0, 1, 2, 3, 4, 5, 6, 7].map(function (n) {
-      return setTimeout(function () {
-        fire(0, 0, 90, 30, 80, 26);
-        fire(W, 0, 90, 150, 80, 26);
-      }, n * 250);
-    });
+    // Two shots, one from each bottom corner, fired up and in towards the middle like
+    // confetti cannons. The pieces fly up the page, slow at the top, then tumble back
+    // down. (Upward is a negative angle, since the canvas measures y downwards.)
+    var volleys = [setTimeout(function () {
+      fire(0, H + 10, 220, -64, 34, 36);
+      fire(W, H + 10, 220, -116, 34, 36);
+    }, 0)];
 
     var raf = 0;
     var last = performance.now();
@@ -1696,6 +1736,34 @@
       ["about", /about|who|you|yourself|learn|better|squrl/]
     ];
 
+    // The terminal page has its own topics, and no sections to jump to or commands to
+    // run as you scroll (its terminal plays the session instead). The answers come from
+    // the program itself (CPP) and the page.
+    if (isTerminal) {
+      COMMANDS = {};
+      JUMP = {};
+      ANSWERS = {
+        program: function () {
+          return "codingsqurl.cpp is " + CPP.length + " lines of C++: eat(), sleep() and dead(), and a main() that prints \"coffee && code\" when the first two are true and the last isn't. Then it says there's no place like 127.0.0.1.";
+        },
+        setup: function () {
+          return "zsh, nvim and g++ (C++17), on 127.0.0.1. Everything in the editor and the terminal is typed out live, one key at a time.";
+        },
+        again: function () { return "Running it again from the top."; },
+        contact: ANSWERS.contact,
+        home: function () {
+          return 'The rest is on the home page: <a href="./">README.md</a>, with the projects in <a href="./#work">work.md</a>.';
+        }
+      };
+      ROUTES = [
+        ["again", /again|replay|rerun|restart|repeat/],
+        ["contact", /contact|reach|email|hire|talk|message|discord|linkedin|\bhi\b|hello/],
+        ["setup", /setup|set up|tool|stack|n?vim|zsh|shell|editor|compil|g\+\+|terminal|machine/],
+        ["home", /home|work|project|portfolio|back|other/],
+        ["program", /program|code|cpp|c\+\+|do|does|what|function|main|print|output/]
+      ];
+    }
+
     // ----- Mode, in the statusline -----
     var busy = 0;
     function setMode(name) {
@@ -1783,6 +1851,7 @@
     // Moves the editor to a topic's section and runs its terminal command.
     function jump(topic) {
       var target = JUMP[topic];
+      if (!target) return; // nothing to jump to (the terminal page has no sections)
       var buf = BUFFERS.filter(function (b) { return b.id === target; })[0];
       add("msg-tool", "<b>Jump</b> " + (buf ? buf.file : target));
       closeSheets();
@@ -1882,7 +1951,13 @@
     $$(".agent-asks a", agent).forEach(function (a) {
       a.addEventListener("click", function (e) {
         e.preventDefault();
-        ask(a.getAttribute("data-ask"), a.textContent);
+        var topic = a.getAttribute("data-ask");
+        ask(topic, a.textContent);
+        // "run it again" (terminal page): answer, then reload straight into the session
+        // (the #run skips the intro).
+        if (topic === "again") {
+          setTimeout(function () { location.hash = "run"; location.reload(); }, reduce ? 0 : 1400);
+        }
       });
     });
     var form = $(".agent-input", agent);
@@ -1896,8 +1971,12 @@
         var q = input.value.trim().slice(0, 200);
         if (!q) return;
         input.value = "";
-        if (ENDPOINT) askAgent(q);
-        else ask(route(q), q);
+        var topic = route(q);
+        if (ENDPOINT && topic !== "again") askAgent(q);
+        else ask(topic, q);
+        if (topic === "again") {
+          setTimeout(function () { location.hash = "run"; location.reload(); }, reduce ? 0 : 1400);
+        }
       });
     }
 
@@ -1941,6 +2020,29 @@
 
     var lastLine = -1;
     var lastBuf = null;
+
+    // The terminal page: the cursor sits on the line being typed (playTerminal tells it
+    // which), not a third of the way down, and the code is kept on the gutter's grid so
+    // every line of it has its own number.
+    var cursorEl = $(".cursorline", editor);
+    var code = isTerminal ? $(".term-screen", editor) : null;
+    var cursorTarget = null;
+    function snapCode() {
+      if (!code) return;
+      // Padding, not margin: a margin here would collapse into the window's own.
+      code.style.paddingTop = "";
+      var off = code.getBoundingClientRect().top - editor.getBoundingClientRect().top;
+      var gap = (LINE - (off % LINE)) % LINE;
+      if (gap > 0.5) code.style.paddingTop = gap + "px";
+    }
+    function cursorRow() {
+      var el = cursorTarget || (code && code.querySelector("li:last-child"));
+      if (!el) return 0;
+      return Math.max(0, Math.round((el.getBoundingClientRect().top - editor.getBoundingClientRect().top) / LINE));
+    }
+    if (isTerminal) {
+      window.__ideCursor = function (el) { cursorTarget = el; lastLine = -1; update(); };
+    }
     var tabH = function () { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tab-h")) || 34; };
     function paneBottom() {
       var term = $("#term");
@@ -1955,6 +2057,11 @@
       var lines = Math.ceil(editor.offsetHeight / LINE);
       var cursorY = tabH() + window.innerHeight * 0.33;
       var cur = Math.max(1, Math.min(lines, Math.floor((y + cursorY - top) / LINE) + 1));
+      if (isTerminal) {
+        snapCode();                   // the heading can settle after load; stay on the grid
+        cur = Math.min(lines, cursorRow() + 1);
+        if (cursorEl) cursorEl.style.top = (cur - 1) * LINE + "px";
+      }
       if (cur !== lastLine && gutter) {
         lastLine = cur;
         var out = [];
@@ -1962,12 +2069,13 @@
         gutter.innerHTML = out.join("\n");
       }
 
-      // Which buffer: the last section whose top is above the cursorline.
+      // Which buffer: the last section whose top is above the cursorline. (The terminal
+      // page has one file open the whole time, so it skips this.)
       var buf = BUFFERS[0];
       BUFFERS.forEach(function (b) {
         if ($("#" + b.id).getBoundingClientRect().top <= cursorY) buf = b;
       });
-      if (buf !== lastBuf) {
+      if (buf && buf !== lastBuf) {
         lastBuf = buf;
         if (fileEl) fileEl.textContent = buf.file;
         if (metaEl) metaEl.textContent = "reading " + buf.file;
@@ -1978,7 +2086,7 @@
 
       var max = document.documentElement.scrollHeight - window.innerHeight;
       var pct = max > 0 ? Math.round(y / max * 100) : 0;
-      if (posEl) posEl.textContent = (y <= 2 ? "Top" : y >= max - 2 ? "Bot" : pct + "%") + "  " + cur + ":1";
+      if (posEl && !isTerminal) posEl.textContent = (y <= 2 ? "Top" : y >= max - 2 ? "Bot" : pct + "%") + "  " + cur + ":1";
 
       // The scrollbar: its size is how much of the page you can see.
       var area = window.innerHeight - tabH() - paneBottom();
@@ -1993,9 +2101,11 @@
       requestAnimationFrame(function () { queued = false; update(); });
     }
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", function () { lastLine = -1; onScroll(); });
+    window.addEventListener("resize", function () { snapCode(); lastLine = -1; onScroll(); });
     // The graph and fonts settle the page's height after load.
-    window.addEventListener("load", function () { lastLine = -1; update(); });
+    window.addEventListener("load", function () { snapCode(); lastLine = -1; update(); });
+    if (document.fonts) document.fonts.ready.then(function () { snapCode(); lastLine = -1; update(); });
+    snapCode();
     update();
 
     // ----- The agent's opening, replayed once the page shows -----

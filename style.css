@@ -2904,8 +2904,8 @@ body.ide::before {
   align-items: center;
   gap: 1.5ch;
   flex: none;
-  height: var(--tab-h);
-  padding: 0 1.5ch;
+  min-height: var(--tab-h);
+  padding: 8px 1.5ch;
   border-bottom: 1px solid var(--nv-split);
   font-size: 0.76rem;
   color: var(--nv-dim);
@@ -3062,7 +3062,8 @@ body.ide::before {
   border-top: 1px solid var(--nv-split);
 }
 .term-pane .pane-head {
-  height: 26px;
+  min-height: 28px;
+  padding-block: 6px;
   border-bottom: 0;
 }
 .term-out {
@@ -3129,7 +3130,8 @@ body.ide::before {
 }
 /* The title is marked like the active tab: green, with a green line under it. */
 .links-pane .pane-head {
-  height: 26px;
+  min-height: 28px;
+  padding-block: 6px;
   border-bottom: 0;
 }
 .links-pane .pane-title {
@@ -3393,46 +3395,24 @@ body.ide::before {
 
 
 /* =====================================================================
-   Terminal page, nvim style (2026-11-29)
-   The terminal page (terminal.html, body.nv-page) dressed like the home page's nvim
-   session: the same tabline across the top and statusline along the bottom, the same
-   near-black editor and one monospace face, the heading in markdown (# ...), and the
-   session in a square term:// pane instead of a rounded window with traffic lights.
-   No glow behind it, no gradient text. It sits last so it wins over the older looks.
+   Terminal page, as an IDE (2026-11-29)
+   terminal.html uses the same nvim layout as the home page (body.ide): the tabline,
+   the agent pane, the term:// split with the links beside it, and the statusline. In
+   the editor: a markdown heading, then codingsqurl.cpp open in nvim, typed live. The
+   shell half of the session plays in the term:// split. It sits last so it wins over
+   the older terminal-page looks above.
    ===================================================================== */
-.nv-page {
-  background: var(--nv-bg);
-  padding-top: var(--tab-h);
-  padding-bottom: var(--ll-h);
-  font-family: var(--font-mono);
-  font-synthesis: none;
-}
-.nv-page::before {
-  content: none;
-}
-.nv-page .tabline {
-  right: 0;
-}
-.nv-page h1,
-.nv-page .term-sub,
-.nv-page .button,
-.nv-page .link-arrow {
-  font-family: var(--font-mono);
-  font-weight: 400;
-}
-
-.nv-page .term-main {
-  max-width: 920px;
-  min-height: calc(100svh - var(--tab-h) - var(--ll-h));
-  padding: clamp(28px, 6vh, 64px) var(--gutter);
-  align-items: stretch;
+.ide.term-page .term-main {
+  max-width: 980px;
+  min-height: 0;
+  margin: 0;
+  padding: clamp(16px, 3.5vh, 40px) var(--gutter) clamp(24px, 4vh, 40px);
+  display: block;
   text-align: left;
 }
-
-/* The heading, as markdown in the editor. Solid colour: no gradient. */
-.nv-page .term-main h1 {
+.ide.term-page .term-main h1 {
   margin: 0 0 0.5rem;
-  font-size: clamp(1.7rem, 4.4vw, 3rem);
+  font-size: clamp(1.6rem, 3.6vw, 2.6rem);
   letter-spacing: -0.04em;
   line-height: 1.15;
   color: var(--c-ink);
@@ -3441,84 +3421,125 @@ body.ide::before {
   background-clip: border-box;
   -webkit-text-fill-color: currentColor;
 }
-.nv-page .term-main h1::before {
+.ide.term-page .term-main h1::before {
   content: "# ";
   color: var(--c-green);
 }
-/* The tagline, like the home page's "> I build real software..." line. */
-.nv-page .term-sub {
-  margin: 0 0 clamp(20px, 4vh, 36px);
+.ide.term-page .term-sub {
+  margin: 0 0 clamp(18px, 3vh, 28px);
   font-size: clamp(0.9rem, 1.2vw, 1.05rem);
   color: var(--c-ink-dim);
 }
-.nv-page .term-sub::before {
+.ide.term-page .term-sub::before {
   content: "> ";
   color: var(--c-green);
 }
 
-/* The session: a square split with a hairline edge, like the home page's panes. */
-.nv-page .term-window {
-  border: 1px solid var(--nv-split);
-  border-radius: 0;
-  background: var(--nv-bg);
-  box-shadow: none;
+/* The editor fills the space down to the terminal, so the gutter runs the full height
+   like the home page's. */
+.ide.term-page .editor {
+  min-height: calc(100vh - var(--tab-h) - var(--ll-h));
+  min-height: calc(100dvh - var(--tab-h) - var(--ll-h));
 }
-.nv-page .term-window::after {
+@media (min-width: 900px) {
+  .ide.term-page .editor {
+    min-height: calc(100vh - var(--tab-h) - var(--term-h) - var(--ll-h));
+  }
+}
+/* Here the cursorline sits on the line being typed (motion.js sets its top), not a
+   third of the way down the screen. */
+.ide.term-page .cursorline {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+/* codingsqurl.cpp, straight on the page: the page is the editor, so there's no box,
+   no line numbers of its own and no second statusline. One line of code per row of
+   the gutter; motion.js nudges it onto the grid. Long lines scroll sideways, like
+   nvim with nowrap. */
+.ide.term-page .term-window {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+.ide.term-page .term-window::after {
   content: none;
 }
-.nv-page .term-bar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
+.ide.term-page .term-screen {
+  min-height: 0;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  line-height: var(--line-h);
+  color: var(--c-ink);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ide.term-page .term-screen .term-lines li,
+.ide.term-page .nv-row {
+  height: var(--line-h);
+  white-space: pre;
+}
+.ide.term-page .t-code {
+  color: var(--c-ink);
+}
+.ide.term-page .nv {
   height: auto;
-  padding: 8px 1.5ch;
-  background: var(--nv-pane);
-  border-bottom: 1px solid var(--nv-split);
 }
-.nv-page .term-title {
-  position: static;
-  transform: none;
+.ide.term-page .nv-buf {
   margin: 0;
-  text-align: left;
-  font-size: 0.78rem;
-  color: var(--c-ink);
+  padding: 0;
+  list-style: none;
 }
-/* "Run it again", in the editor's colours rather than link blue. */
-.nv-page .term-actions .link-arrow {
-  color: var(--c-ink);
+.ide.term-page .nv-caret {
+  height: 1.15em;
+  background: var(--c-ink);
 }
-.nv-page .term-actions .link-arrow:hover {
+.ide.term-page .term-boot {
+  line-height: var(--line-h);
+  color: var(--c-green);
+  opacity: 0.6;
+}
+
+/* The shell half, in the term:// split. */
+.ide.term-page .ps1::after {
+  content: ":~/squrl $\00a0";
+}
+.ide.term-page .term-out .t-ok { color: var(--c-green); }
+.ide.term-page .term-out .t-punchline { color: var(--c-gold); }
+/* The cursor holds still while something's being typed. */
+.term-cursor.is-held { animation: none; }
+
+/* "run again", in the terminal's title bar. */
+.pane-action {
+  margin-left: auto;
+  padding: 0 1ch;
+  font-size: 0.74rem;
+  color: var(--nv-dim);
+}
+.pane-action:hover {
   color: var(--c-gold);
+  text-decoration: none;
 }
 
-/* The buttons under it, square like the home page's. */
-.nv-page .term-actions {
-  justify-content: flex-start;
-}
-.nv-page .button,
-.nv-page .link-arrow {
-  border-radius: 2px;
-  letter-spacing: 0.06em;
-}
-.nv-page .button {
-  background: var(--c-green);
-  color: #000;
-  box-shadow: none;
-}
-.nv-page .button:hover {
-  transform: none;
-  background: var(--c-gold);
-  box-shadow: none;
-}
+/* nvim's modes, in the statusline as the session plays. */
+.ll-mode[data-mode="INSERT"] { background: var(--nv-blue); color: #000; }
+.ll-mode[data-mode="COMMAND"] { background: #d2a8ff; color: #000; }
 
-/* Phones: the statusline keeps just the mode, the file and the position. */
-@media (max-width: 899.98px) {
-  .nv-page .ll-branch,
-  .nv-page .ll-open,
-  .nv-page .lualine .nav-clock {
-    display: none;
-  }
-  .nv-page .ll-pos {
-    margin-left: auto;
-  }
+/* nvim's command line (:wq, "written"), in the statusline next to the file. */
+.ll-cmd {
+  color: var(--c-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.ll-cmd:empty {
+  display: none;
+}
+@media (max-width: 560px) {
+  .ll-cmd { display: none; }
 }
