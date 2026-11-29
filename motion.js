@@ -1993,6 +1993,10 @@
         snapCode();                   // the heading can settle after load; stay on the grid
         cur = Math.min(lines, cursorRow() + 1);
         if (cursorEl) cursorEl.style.top = (cur - 1) * LINE + "px";
+      } else if (cursorEl) {
+        // The band sits on the current line's row, so it lines up with its number. (Left
+        // at a fixed height it drifts off the numbers by up to a line as the page scrolls.)
+        cursorEl.style.top = (top - y + (cur - 1) * LINE) + "px";
       }
       if (cur !== lastLine && gutter) {
         lastLine = cur;
