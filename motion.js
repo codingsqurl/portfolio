@@ -462,12 +462,6 @@
     showTime();
     setInterval(showTime, 1000);
   }
-  var counter = $(".nav-count");
-  var caption = $(".contrib figcaption");
-  if (counter && caption) {
-    var total = caption.textContent.replace(/,/g, "").match(/\d+/);
-    if (total) counter.textContent = total[0].padStart(11, "0");
-  }
 
   // ===== Everyone: view toggles ("Projects: List Grid", "Graph: 3D 2D") =====
   // Each remembers its choice in this browser (if it can; it's only a convenience).
@@ -931,9 +925,9 @@
     }
 
     if (isTerminal) {
-      // Once the ASCII intro has cleared (straight away if there isn't one), the window
-      // opens like an app: it grows up from below and comes into focus, then the session
-      // plays. Until then the window waits, hidden, so it doesn't start unseen.
+      // Once the ASCII intro has cleared (straight away if there isn't one), the code area
+      // rises into focus and the session plays. Until then it waits, hidden, so it doesn't
+      // start unseen.
       var termWindow = $(".term-window");
       if (introPlaying && termWindow) gsap.set(termWindow, { opacity: 0 });
       afterIntro(function () {
@@ -941,7 +935,6 @@
           y: 0, scale: 1, opacity: 1, filter: "blur(0px)",
           duration: 0.6, ease: ARRIVE, transformOrigin: "50% 100%", clearProps: "filter"
         });
-        if ($(".term-dot-red")) terminalDots(); // only if the window has its dots
         terminalCleanup = playTerminal();
       });
     }
@@ -1053,47 +1046,6 @@
     };
   }
 
-  // ===== Terminal page: the three window dots do something =====
-
-  function terminalDots() {
-    var win = $(".term-window");
-    var title = $(".term-title");
-    var busy = false;
-
-    function once(fn) {
-      return function () {
-        if (busy) return;
-        busy = true;
-        fn(function () { busy = false; });
-      };
-    }
-
-    // Red (close): the window refuses to close.
-    $(".term-dot-red").addEventListener("click", once(function (done) {
-      var original = title ? title.textContent : "";
-      if (title) title.textContent = "nice try. I live here.";
-      gsap.timeline({ onComplete: function () {
-        gsap.delayedCall(1.2, function () { if (title) title.textContent = original; done(); });
-      } })
-        .to(win, { keyframes: { x: [0, -10, 9, -7, 5, -2, 0] }, duration: 0.5, ease: "none" });
-    }));
-
-    // Gold (minimise): it ducks down to the dock and pops straight back.
-    $(".term-dot-gold").addEventListener("click", once(function (done) {
-      gsap.timeline({ onComplete: done })
-        .to(win, { scaleX: 0.2, scaleY: 0.05, y: "45vh", opacity: 0,
-                   duration: 0.4, ease: "power3.in", transformOrigin: "50% 100%" })
-        .to(win, { scaleX: 1, scaleY: 1, y: 0, opacity: 1,
-                   duration: 0.55, ease: "back.out(1.4)" }, "+=0.35");
-    }));
-
-    // Green (zoom): a quick zoom in and back.
-    $(".term-dot-green").addEventListener("click", once(function (done) {
-      gsap.timeline({ onComplete: done })
-        .to(win, { scale: 1.04, duration: 0.2, ease: "power2.out", transformOrigin: "50% 50%" })
-        .to(win, { scale: 1, duration: 0.5, ease: "back.out(2)" });
-    }));
-  }
   // ===== Terminal page: the nvim session =====
   //
   // Plays the session live: type `nvim codingsqurl.cpp`, nvim opens, the program is
@@ -1142,17 +1094,14 @@
   }
 
   function playTerminal() {
+    // nvim gets the editor (.term-screen); the shell has its own pane, the term:// split.
     var screen = $(".term-screen");
-    var title = $(".term-title");
-    if (!screen) return null;
-    // In the IDE layout the shell has its own pane (the term:// split) and nvim gets the
-    // editor; without it, both share the one screen.
     var shellBox = $("#term .term-out");
+    if (!screen || !shellBox) return null;
 
     var fallback = screen.innerHTML;
     var fileRows = screen.querySelectorAll("li").length || 18;
     var shellFallback = shellBox ? shellBox.innerHTML : "";
-    var shellTitle = title ? title.textContent : "";
     var STOP = {};
     var alive = true;
     var stopConfetti = null;
@@ -1163,7 +1112,7 @@
     sr.innerHTML = fallback + shellFallback;
     screen.parentNode.insertBefore(sr, screen);
     screen.setAttribute("aria-hidden", "true");
-    if (shellBox) shellBox.setAttribute("aria-hidden", "true");
+    shellBox.setAttribute("aria-hidden", "true");
 
     // The statusline is nvim's, as on the home page: the mode, the file (with [+] while
     // it's unsaved), the command line and the cursor's position.
@@ -1181,17 +1130,17 @@
     function statusCmd(text) { if (llCmd) llCmd.textContent = text; }
     function statusPos(line, col) { if (llPos) llPos.textContent = "All  " + line + ":" + col; }
     // The editor's cursorline and gutter follow the line being typed (see "The nvim
-    // session" below). Without the IDE layout there's no gutter, so this does nothing.
+    // session" below).
     function cursorOn(el) { if (window.__ideCursor) window.__ideCursor(el); }
 
     // On phones the terminal is a sheet: it opens for the shell parts so the output is
     // seen, and closes again for nvim, which is in the editor behind it.
     var termButton = $('.ll-sheet[data-sheet="term"]');
     function termSheet(open) {
-      if (!shellBox || !termButton || !termButton.offsetParent) return;
+      if (!termButton || !termButton.offsetParent) return;
       if ((termButton.getAttribute("aria-expanded") === "true") !== open) termButton.click();
     }
-    function scrollShell() { if (shellBox) shellBox.scrollTop = shellBox.scrollHeight; }
+    function scrollShell() { shellBox.scrollTop = shellBox.scrollHeight; }
 
     function wait(ms) {
       return new Promise(function (resolve, reject) {
@@ -1205,20 +1154,12 @@
       if (parent) parent.appendChild(node);
       return node;
     }
-    function setTitle(text) { if (title) title.textContent = text; }
 
     // ---- zsh ----
     // The same prompt as the home page's terminal: squrl@web, the folder, $.
-    var shell = null;
     var cursor = null;
-    function showShell() {
-      var box = shellBox || screen;
-      box.textContent = "";
-      shell = box;
-      if (!shellBox) setTitle(shellTitle);
-    }
     function prompt() {
-      var line = make("p", null, null, shell);
+      var line = make("p", null, null, shellBox);
       make("span", "ps1", null, line);
       var typed = make("span", null, "", line);
       cursor = make("span", "term-cursor", null, line);
@@ -1237,14 +1178,13 @@
       await wait(380);
       cursor.remove();
     }
-    function say(text, cls) { make("p", cls, text, shell); scrollShell(); }
+    function say(text, cls) { make("p", cls, text, shellBox); scrollShell(); }
 
     // ---- nvim ----
     // The file is typed straight into the editor, one line per row of the gutter. No box,
     // no second statusline: the page's own gutter, cursorline and statusline are nvim's.
     async function nvim(file, lines) {
       screen.textContent = "";
-      if (!shellBox) setTitle("term://~/squrl//nvim " + file);
       var nv = make("div", "nv", null, screen);
       var buf = make("ol", "nv-buf", null, nv);
       var caret = make("span", "nv-caret");
@@ -1344,7 +1284,7 @@
     (async function () {
       try {
         await boot();                 // starts at once, so the finished session never shows
-        showShell();
+        shellBox.textContent = "";
         statusMode("TERMINAL");
         termSheet(true);
         await wait(250);
@@ -1353,17 +1293,9 @@
         termSheet(false);
         await nvim("codingsqurl.cpp", CPP);
 
-        if (shellBox) {
-          // The file stays open in the editor; the shell carries on in its pane.
-          statusMode("TERMINAL");
-          termSheet(true);
-        } else {
-          // nvim closes and the shell is back, as it was.
-          showShell();
-          var back = make("p", null, null, shell);
-          make("span", "ps1", null, back);
-          back.appendChild(document.createTextNode("nvim codingsqurl.cpp"));
-        }
+        // The file stays open in the editor; the shell carries on in its pane.
+        statusMode("TERMINAL");
+        termSheet(true);
 
         await run("g++ -std=c++17 -o codingsqurl codingsqurl.cpp");
         statusCmd("");
@@ -1386,9 +1318,9 @@
       if (stopConfetti) stopConfetti();
       screen.innerHTML = fallback;
       screen.removeAttribute("aria-hidden");
-      if (shellBox) { shellBox.innerHTML = shellFallback; shellBox.removeAttribute("aria-hidden"); }
+      shellBox.innerHTML = shellFallback;
+      shellBox.removeAttribute("aria-hidden");
       if (sr.parentNode) sr.parentNode.removeChild(sr);
-      setTitle(shellTitle);
       statusMode("NORMAL");
       statusCmd("");
       if (llFile) llFile.textContent = fileFallback;

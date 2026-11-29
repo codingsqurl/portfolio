@@ -936,8 +936,6 @@
   if (page404) play404(page404);
 
   window.Ascii = {
-    RAMP: RAMP,
-    NOISE: NOISE,
     SPOT: SPOT,
     Grid: Grid,
     Cube: Cube,
@@ -946,7 +944,6 @@
     heroCube: heroCube,
     coverZoom: coverZoom,
     decode: decode,
-    seeded: seeded,
-    hash: hash
+    seeded: seeded
   };
 })();
