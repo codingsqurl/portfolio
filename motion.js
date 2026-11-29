@@ -27,11 +27,28 @@
     return Array.prototype.slice.call((scope || document).querySelectorAll(selector));
   };
 
-  // Runs fn once, the first time el comes into view (or straight away if the page was
-  // loaded already scrolled past it). clamp() keeps the trigger point within how far the
-  // page can actually scroll, so the last section still plays on very tall screens.
-  function onFirstView(el, fn, start) {
+  // Where the editor's visible area ends, in pixels from the top of the window: the line
+  // between the editor and the term:// pane on computers, the top of the statusline on
+  // phones (and the window's bottom on pages with neither). Scroll animations start when
+  // something crosses this line, because below it, on computers, is the terminal pane:
+  // anything starting there would play hidden behind it.
+  function editorBottom() {
+    var term = document.getElementById("term");
+    if (term && window.innerWidth >= 900) {
+      var style = getComputedStyle(term);
+      if (style.position === "fixed" && style.display !== "none") return term.getBoundingClientRect().top;
+    }
+    var ll = document.querySelector(".lualine");
+    return window.innerHeight - (ll ? ll.offsetHeight : 0);
+  }
+
+  // Runs fn once, the first time el comes into view above that line: when its top has
+  // risen lift pixels past it (or straight away if it's already there when the page
+  // loads). clamp() keeps the trigger point within how far the page can actually scroll,
+  // so the last section still plays on very tall screens.
+  function onFirstView(el, fn, lift) {
     if (!el || !ScrollTrigger) return;
+    lift = lift == null ? 40 : lift;
     var done = false;
     function run() {
       if (done) return;
@@ -39,9 +56,13 @@
       fn();
     }
     ScrollTrigger.create({
-      trigger: el, start: "clamp(" + (start || "top 85%") + ")", onEnter: run, onLeave: run
+      trigger: el,
+      start: function () { return "clamp(top " + Math.round(editorBottom() - lift) + "px)"; },
+      invalidateOnRefresh: true,
+      onEnter: run,
+      onLeave: run
     });
-    if (el.getBoundingClientRect().top < window.innerHeight) run();
+    if (el.getBoundingClientRect().top < editorBottom() - lift) run();
   }
 
   var mm = gsap.matchMedia();
@@ -773,7 +794,7 @@
       if (window.Ascii) {
         afterIntro(function () {
           $$("main h2").forEach(function (h) {
-            onFirstView(h, function () { window.Ascii.decode(h, 0.9); }, "top 88%");
+            onFirstView(h, function () { window.Ascii.decode(h, 0.9); }, 24);
           });
         });
       }
@@ -798,7 +819,7 @@
             ease: "back.out(2)",
             delay: function (i) { return ((xs[i] - minX) / spanX) * 3 + (i % 7) * 0.03; }
           });
-        }, "top 80%");
+        }, 60);
       }
 
       // Tool chips hop when you point at one.
@@ -834,7 +855,7 @@
             .to(arms, { scale: 1, duration: 0.6, ease: ARRIVE, stagger: 0.06 })
             .to(shape, { scale: 1, duration: 0.7, ease: "back.out(1.6)" }, 0.3)
             .to(points, { scale: 1, duration: 0.4, ease: "back.out(3)", stagger: 0.06 }, 0.6);
-        }, "top 80%");
+        }, 60);
       }
 
     }
@@ -1475,7 +1496,7 @@
     var scan = { x: x0 };
     var tl = gsap.timeline({ paused: true, onUpdate: redraw });
     tweens.push(tl);
-    onFirstView(svg, function () { tl.play(); }, "top 80%");
+    onFirstView(svg, function () { tl.play(); }, 60);
 
     tl.to([beam, halo, head], { opacity: 1, duration: 0.25 }, 0)
       .to(scan, {
