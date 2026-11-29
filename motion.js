@@ -607,25 +607,86 @@
     });
 
     var showing = false; // false, "3d" or "ascii"
-    // The ASCII view paints the same skyline off screen, then turns it into characters.
-    var off = document.createElement("canvas");
-    var grid = null;
+
+    // ----- The ASCII view -----
+    // The year printed like terminal output: each day is a two-character block shaded by
+    // how busy it was ("··" for none, then "░░ ▒▒ ▓▓ ██"), in GitHub's greens, with the
+    // month names along the top and Mon/Wed/Fri down the side (read from the 2D graph's
+    // own labels). It's drawn straight from the days, so it's sharp at any size.
+    var MONO = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
+    var SHADES = ["··", "░░", "▒▒", "▓▓", "██"];
+    var INK = ["#3d444d", "#0e6b34", "#1f9e45", "#39d353", "#7ee787"];
+    var monthLabels = $$("svg text", figure).filter(function (t) { return /^[A-Z][a-z]{2}$/.test(t.textContent) && Number(t.getAttribute("y")) < 20; })
+      .map(function (t) { return { col: Math.round((Number(t.getAttribute("x")) - minX) / PITCH), text: t.textContent }; });
+    var dayLabels = [{ row: 1, text: "Mon" }, { row: 3, text: "Wed" }, { row: 5, text: "Fri" }];
+    var NOISE = "01<>/\\|{}[]=+*#%$&?!;:";
+    var asciiBoot = 1; // 0..1: how far the days have decoded in, left to right
+
+    function renderAscii(W) {
+      var ctx = canvas.getContext("2d");
+      var dpr = Math.min(2, window.devicePixelRatio || 1);
+      // Size the font so the whole year fits the box: 4 characters of day labels, then
+      // two characters and half a space for each week.
+      ctx.font = "100px " + MONO;
+      var ratio = ctx.measureText("█").width / 100 || 0.6;
+      var perWeek = 2.5;
+      // Never smaller than readable: on a phone the year is wider than the screen, so
+      // it scrolls sideways, like the 2D graph does.
+      var MIN_CW = 5.6;
+      var cw = Math.min(11, (W - 16) / (4.5 + cols * perWeek));
+      if (cw < MIN_CW) {
+        cw = MIN_CW;
+        W = Math.ceil(16 + (4.5 + cols * perWeek) * cw);
+      }
+      canvas.style.width = W + "px";
+      var fs = cw / ratio;
+      var lineH = Math.round(fs * 1.15 * 10) / 10;
+      var top = Math.round(lineH * 1.6), left = 8 + cw * 4.5;
+      var H = Math.ceil(top + rows * lineH + 12);
+      canvas.style.height = H + "px";
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      ctx.font = fs + "px " + MONO;
+      ctx.textBaseline = "top";
+
+      ctx.fillStyle = "#8b9199";
+      monthLabels.forEach(function (m) { ctx.fillText(m.text, left + m.col * perWeek * cw, 4); });
+      dayLabels.forEach(function (d) { ctx.fillText(d.text, 8, top + d.row * lineH); });
+
+      var tick = Math.floor(performance.now() / 50);
+      days.forEach(function (d) {
+        var x = left + d.col * perWeek * cw, y = top + d.row * lineH;
+        // While decoding, each day shows a flickering code glyph until its column's turn.
+        var at = (d.col / cols) * 0.8 + ((d.row * 7 + d.col * 13) % 10) / 50;
+        if (asciiBoot < at) {
+          if ((d.col + d.row + tick) % 3 === 0) return;
+          ctx.fillStyle = asciiBoot > at - 0.06 ? "#aaffc8" : "#1e5c36";
+          ctx.fillText(NOISE[(d.col * 7 + d.row * 3 + tick) % NOISE.length], x, y);
+          return;
+        }
+        ctx.fillStyle = INK[d.level];
+        ctx.fillText(SHADES[d.level], x, y);
+      });
+    }
 
     // Stretch the year across the full width of the box, then make the canvas exactly as
     // tall as that needs, so there's no empty band above or below it.
     function render() {
-      var W = canvas.clientWidth;
+      var W = wrap.clientWidth;
       if (!W) return;
+      var ascii = showing === "ascii";
+      canvas.classList.toggle("is-ascii", ascii);
+      if (ascii) { renderAscii(W); return; }
+      canvas.style.width = "";
       var scale = (W - PAD * 2) / (box.x1 - box.x0);
       var H = Math.max(120, Math.round((box.y1 - box.y0) * scale + PAD * 2));
       canvas.style.height = H + "px";
-      var ascii = showing === "ascii" && window.Ascii;
-      canvas.classList.toggle("is-ascii", !!ascii);
       var dpr = Math.min(2, window.devicePixelRatio || 1);
-      var target = ascii ? off : canvas;
-      var ctx = target.getContext("2d");
-      target.width = Math.round(W * dpr);
-      target.height = Math.round(H * dpr);
+      var ctx = canvas.getContext("2d");
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
 
@@ -651,18 +712,8 @@
         poly([proj(x1, 0, z1), proj(x1, 0, z0), proj(x1, h, z0), proj(x1, h, z1)], SIDE[d.level]);
         poly([proj(x0, h, z0), proj(x1, h, z0), proj(x1, h, z1), proj(x0, h, z1)], TOPS[d.level]);
       });
-
-      if (ascii) {
-        if (!grid) { grid = window.Ascii.Grid(canvas, function (w) { return w < 640 ? 6 : 7; }, 2); grid.bloom = 0.45; }
-        grid.resize();
-        asciiData = grid.sample(function (c, w, h) { c.drawImage(off, 0, 0, w, h); });
-        grid.paint(asciiData, { boot: asciiBoot });
-      }
     }
 
-    // Switching to ASCII, the characters resolve out of noise (with full motion).
-    var asciiData = null;
-    var asciiBoot = 1;
     var booting = null;
 
     window.addEventListener("resize", function () {
@@ -675,15 +726,13 @@
         showing = on;
         if (booting) { booting.kill(); booting = null; }
         asciiBoot = 1;
+        // Switching to ASCII, the days decode in from the left (with full motion).
         if (on === "ascii" && was && was !== "ascii" && window.matchMedia(MOTION_OK).matches) {
           var p = { b: 0 };
           asciiBoot = 0;
           booting = gsap.to(p, {
-            b: 1, duration: 0.8, ease: "power1.inOut",
-            onUpdate: function () {
-              asciiBoot = p.b;
-              if (grid && asciiData) grid.paint(asciiData, { boot: asciiBoot, t: gsap.ticker.time });
-            }
+            b: 1, duration: 0.9, ease: "power1.inOut",
+            onUpdate: function () { asciiBoot = p.b; render(); }
           });
         }
         if (on) render();

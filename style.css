@@ -1626,6 +1626,11 @@ a:hover {
 
 /* The contribution graph's ASCII view: the 3D skyline, in characters. It shares the 3D
    view's box (motion.js sets is-3d too), so the 2D squares stay there for screen readers. */
+/* On a phone the ASCII year is wider than the screen, so it scrolls sideways. */
+.contrib.is-ascii .contrib-3d {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
 .contrib-3d canvas.is-ascii {
   background: #000000;
   border-radius: 6px;
