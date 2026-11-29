@@ -28,7 +28,7 @@ import java.time.LocalDate;
 public final class Snapshot {
     private Snapshot() {}
 
-    static final String[] FILES = {"style.css", "consent.js", "motion.js", "gsap.min.js", "ScrollTrigger.min.js", "favicon.svg", "og-image.png", "space-grotesk.woff2", "plex-mono.woff2"};
+    static final String[] FILES = {"style.css", "consent.js", "motion.js", "ascii.js", "gsap.min.js", "ScrollTrigger.min.js", "favicon.svg", "og-image.png", "squirrel.png", "space-grotesk.woff2", "plex-mono.woff2"};
     static final String FLY = "https://codingsqurl.fly.dev/";
 
     public static void main(String[] args) throws Exception {
@@ -97,6 +97,7 @@ public final class Snapshot {
         return page
                 .replace("<meta charset=\"UTF-8\">", "<meta charset=\"UTF-8\">\n    " + cspMeta(Server.CSP_404))
                 .replace("href=\"/favicon.svg\"", "href=\"" + folder + "favicon.svg\"")
+                .replace("src=\"/ascii.js\"", "src=\"" + folder + "ascii.js\"")
                 .replace("href=\"/\"", "href=\"" + folder + "\"");
     }
 }

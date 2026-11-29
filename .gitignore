@@ -53,3 +53,7 @@ node_modules/
 __pycache__/
 *.log
 .taste-skill/
+
+# Agent skills (local tooling)
+.agents/
+skills-lock.json

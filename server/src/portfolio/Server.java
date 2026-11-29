@@ -40,17 +40,19 @@ public final class Server {
     // Only these files are ever served. Everything else in the repo (README, notes,
     // the server's own code) stays private, even if someone guesses its name.
     // The number is how many seconds a browser may keep its copy.
-    static final Map<String, Integer> PUBLIC_FILES = Map.of(
-            "consent.js", 60 * 60,          // 1 hour, so fixes reach visitors quickly
-            "motion.js", 60 * 60,           // 1 hour
-            "gsap.min.js", 60 * 60 * 24,    // 1 day (the GSAP animation library)
-            "ScrollTrigger.min.js", 60 * 60 * 24,
-            "favicon.svg", 60 * 60 * 24,    // 1 day
-            "og-image.png", 60 * 60 * 24,   // 1 day
-            "robots.txt", 60 * 60 * 24,     // 1 day
-            "sitemap.xml", 60 * 60 * 24,    // 1 day
-            "space-grotesk.woff2", 60 * 60 * 24 * 30,  // 30 days (fonts never change)
-            "plex-mono.woff2", 60 * 60 * 24 * 30);
+    static final Map<String, Integer> PUBLIC_FILES = Map.ofEntries(
+            Map.entry("consent.js", 60 * 60),          // 1 hour, so fixes reach visitors quickly
+            Map.entry("motion.js", 60 * 60),           // 1 hour
+            Map.entry("ascii.js", 60 * 60),            // 1 hour (the ASCII art)
+            Map.entry("gsap.min.js", 60 * 60 * 24),    // 1 day (the GSAP animation library)
+            Map.entry("ScrollTrigger.min.js", 60 * 60 * 24),
+            Map.entry("favicon.svg", 60 * 60 * 24),    // 1 day
+            Map.entry("og-image.png", 60 * 60 * 24),   // 1 day
+            Map.entry("squirrel.png", 60 * 60 * 24),   // 1 day (the intro's squirrel)
+            Map.entry("robots.txt", 60 * 60 * 24),     // 1 day
+            Map.entry("sitemap.xml", 60 * 60 * 24),    // 1 day
+            Map.entry("space-grotesk.woff2", 60 * 60 * 24 * 30),  // 30 days (fonts never change)
+            Map.entry("plex-mono.woff2", 60 * 60 * 24 * 30));
 
     static final Map<String, String> CONTENT_TYPES = Map.of(
             "svg", "image/svg+xml",
@@ -322,7 +324,7 @@ public final class Server {
      */
     static String withStyleVersion(String page) {
         page = page.replace("href=\"style.css\"", "href=\"style.css?v=" + styleVersion() + "\"");
-        for (String script : new String[] {"motion.js", "consent.js"}) {
+        for (String script : new String[] {"motion.js", "ascii.js", "consent.js"}) {
             String version = sha256(read(SITE.resolve(script))).substring(0, 8);
             page = page.replace("src=\"" + script + "\"", "src=\"" + script + "?v=" + version + "\"");
         }

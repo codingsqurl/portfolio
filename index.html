@@ -78,6 +78,8 @@
          loaded from elsewhere, and motion.js, which says what moves. -->
     <script src="gsap.min.js" defer></script>
     <script src="ScrollTrigger.min.js" defer></script>
+    <!-- ascii.js draws the ASCII art: the intro, the graph's ASCII view, the headings. -->
+    <script src="ascii.js" defer></script>
     <script src="motion.js" defer></script>
     <!-- Asks visitors about analytics cookies, and only loads Google Analytics if they say yes.
          "defer" means it waits until the page has loaded, so it never slows the page down. -->
@@ -89,87 +91,11 @@
     <!-- For keyboard users: the first Tab shows this, and Enter jumps past the nav. -->
     <a class="skip-link" href="#main">Skip to content</a>
 
-    <!-- From Uiverse.io by lukepadiachy - https://uiverse.io/lukepadiachy/funny-moose-89
-         MIT License, Copyright (c) lukepadiachy (🅿️adi)
-
-         The intro: a scrambled Rubik's cube is the first thing you see. motion.js swaps in
-         a real 3x3, solves it with real layer turns, turns the green side to face you, and
-         flies into the green on its own until the page shows through. It's only there when scripts run and the device hasn't asked
-         for less motion (style.css, "Cube intro"); otherwise you go straight to the page.
-         It's decoration, so screen readers skip it. Each sticker's colour is a class, since
-         the security policy doesn't allow style="" attributes. -->
-    <div class="cube-intro" aria-hidden="true">
-      <div class="cube-intro-loader">
-        <div class="cube-intro-cube">
-          <div class="cube-intro-face cube-intro-front">
-            <div class="cube-intro-sticker cube-red"></div>
-            <div class="cube-intro-sticker cube-yellow"></div>
-            <div class="cube-intro-sticker cube-green"></div>
-            <div class="cube-intro-sticker cube-blue"></div>
-            <div class="cube-intro-sticker cube-white"></div>
-            <div class="cube-intro-sticker cube-yellow"></div>
-            <div class="cube-intro-sticker cube-green"></div>
-            <div class="cube-intro-sticker cube-blue"></div>
-            <div class="cube-intro-sticker cube-red"></div>
-          </div>
-          <div class="cube-intro-face cube-intro-back">
-            <div class="cube-intro-sticker cube-green"></div>
-            <div class="cube-intro-sticker cube-red"></div>
-            <div class="cube-intro-sticker cube-yellow"></div>
-            <div class="cube-intro-sticker cube-blue"></div>
-            <div class="cube-intro-sticker cube-white"></div>
-            <div class="cube-intro-sticker cube-red"></div>
-            <div class="cube-intro-sticker cube-yellow"></div>
-            <div class="cube-intro-sticker cube-green"></div>
-            <div class="cube-intro-sticker cube-blue"></div>
-          </div>
-          <div class="cube-intro-face cube-intro-left">
-            <div class="cube-intro-sticker cube-yellow"></div>
-            <div class="cube-intro-sticker cube-green"></div>
-            <div class="cube-intro-sticker cube-blue"></div>
-            <div class="cube-intro-sticker cube-red"></div>
-            <div class="cube-intro-sticker cube-white"></div>
-            <div class="cube-intro-sticker cube-green"></div>
-            <div class="cube-intro-sticker cube-blue"></div>
-            <div class="cube-intro-sticker cube-yellow"></div>
-            <div class="cube-intro-sticker cube-red"></div>
-          </div>
-          <div class="cube-intro-face cube-intro-right">
-            <div class="cube-intro-sticker cube-green"></div>
-            <div class="cube-intro-sticker cube-red"></div>
-            <div class="cube-intro-sticker cube-yellow"></div>
-            <div class="cube-intro-sticker cube-blue"></div>
-            <div class="cube-intro-sticker cube-white"></div>
-            <div class="cube-intro-sticker cube-red"></div>
-            <div class="cube-intro-sticker cube-yellow"></div>
-            <div class="cube-intro-sticker cube-green"></div>
-            <div class="cube-intro-sticker cube-blue"></div>
-          </div>
-          <div class="cube-intro-face cube-intro-top">
-            <div class="cube-intro-sticker cube-blue"></div>
-            <div class="cube-intro-sticker cube-yellow"></div>
-            <div class="cube-intro-sticker cube-red"></div>
-            <div class="cube-intro-sticker cube-green"></div>
-            <div class="cube-intro-sticker cube-white"></div>
-            <div class="cube-intro-sticker cube-yellow"></div>
-            <div class="cube-intro-sticker cube-red"></div>
-            <div class="cube-intro-sticker cube-green"></div>
-            <div class="cube-intro-sticker cube-blue"></div>
-          </div>
-          <div class="cube-intro-face cube-intro-bottom">
-            <div class="cube-intro-sticker cube-white"></div>
-            <div class="cube-intro-sticker cube-green"></div>
-            <div class="cube-intro-sticker cube-blue"></div>
-            <div class="cube-intro-sticker cube-red"></div>
-            <div class="cube-intro-sticker cube-yellow"></div>
-            <div class="cube-intro-sticker cube-green"></div>
-            <div class="cube-intro-sticker cube-blue"></div>
-            <div class="cube-intro-sticker cube-white"></div>
-            <div class="cube-intro-sticker cube-red"></div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <!-- The intro: the squirrel at its desk in live ASCII, solving a Rubik's cube on its
+         monitor; then the camera dives into the monitor and the page is underneath.
+         motion.js and ascii.js draw it all on a canvas in here. It's only there when
+         scripts run (style.css, "ASCII intro"), and it's decoration, so screen readers skip it. -->
+    <div class="ascii-intro" aria-hidden="true"></div>
 
     <!-- ===== THE NVIM SESSION =====
          The page is laid out like an agentic coding session in Neovim:
@@ -326,6 +252,7 @@
             <span class="view-label">Graph:</span>
             <button type="button" data-view="3d" aria-pressed="true">3D</button>
             <button type="button" data-view="2d" aria-pressed="false">2D</button>
+            <button type="button" data-view="ascii" aria-pressed="false">ASCII</button>
           </div>
 
           <div class="github-panel">

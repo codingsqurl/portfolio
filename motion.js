@@ -52,7 +52,7 @@
   // while hidden, so the centred headline never shifts; the caret is moved to just after
   // the newest letter.
   // With paused, it does the setup (splitting the name into letters) and returns the
-  // timeline without playing it, so the cube intro can do that work before the page shows
+  // timeline without playing it, so the ASCII intro can do that work before the page shows
   // and just press play later, with no hitch mid-animation.
   function heroType(paused) {
     var name = $(".hero-name");
@@ -96,7 +96,7 @@
     return tl;
   }
 
-  // The hero types in once: straight away, or when the cube intro uncovers it.
+  // The hero types in once: straight away, or when the ASCII intro uncovers it.
   var heroStarted = false;
   var ideIntroWanted = false;
   var heroReady = null;
@@ -111,335 +111,244 @@
     ideIntro();
   }
 
-  // ===== Full motion, first: the cube intro =====
-  // From Uiverse.io by lukepadiachy - https://uiverse.io/lukepadiachy/funny-moose-89
-  // MIT License, Copyright (c) lukepadiachy (🅿️adi)
+  // ===== First: the ASCII intro =====
+  // The page opens on the squirrel at its desk, drawn in live ASCII (ascii.js). It
+  // resolves out of noise, then types; each burst of typing turns one layer of the
+  // scrambled Rubik's cube on its monitor. Solved, the cube turns its green side to you,
+  // the squirrel sits back, and the camera dives into the monitor until the green fills
+  // the screen. A scan line then clears the green away and the editor is underneath.
   //
-  // The cube (index.html, style.css "Cube intro") is the first thing you see: a real
-  // 3x3, scrambled and tumbling. It settles into a three-quarter view and solves itself
-  // with real layer turns, turns its green side to face you, then flies into the green
-  // centre square on its own while the page fades in behind it.
-  //
-  // The page doesn't scroll underneath while this plays. Scrolling or pressing a key
-  // hurries it along; Tab or Escape skips to the page. It's skipped if you arrive at a
-  // #section link, and never runs for less motion.
-  var intro = $(".cube-intro");
+  // - The full show plays once per visit (per browser tab session). After that, a page
+  //   load gets a quick flash of glyphs that clears away.
+  // - People who've asked for less motion get one still frame of the squirrel and the
+  //   solved cube, which fades away by itself.
+  // - Scrolling or a key press hurries it along; a click, Tab or Escape hurries it most.
+  // - It's skipped if you arrive at a #section link, or if anything it needs is missing.
+  var intro = $(".ascii-intro");
   var introPlaying = false;
+  // Things that should wait until the intro has gone, so nothing plays unseen under it.
+  var afterIntroQueue = [];
+  function afterIntro(fn) {
+    if (introPlaying) afterIntroQueue.push(fn);
+    else fn();
+  }
   if (intro) {
-    if (window.matchMedia(MOTION_OK).matches && !location.hash) {
-      introPlaying = true;
-      playIntro(intro);
-    } else {
+    var lessMotion = window.matchMedia(LESS_MOTION).matches;
+    var seen = false;
+    try { seen = sessionStorage.getItem("squrl-intro") === "1"; } catch (e) { /* fine */ }
+    if (!window.Ascii || location.hash || (lessMotion && seen)) {
       intro.remove();
+    } else {
+      try { sessionStorage.setItem("squrl-intro", "1"); } catch (e) { /* fine */ }
+      introPlaying = !lessMotion;
+      playIntro(intro, lessMotion ? "still" : seen ? "flash" : "full");
     }
   }
 
-  function playIntro(intro) {
+  function playIntro(intro, mode) {
+    var A = window.Ascii;
     var root = document.documentElement;
-    var loader = $(".cube-intro-loader", intro);
-    var cube = $(".cube-intro-cube", intro);
-
-    var SPIN = 5; // seconds per turn, the same as the CSS spin
-    var IDLE = 1.4; // seconds of scrambled spinning before it starts solving
-    var MOVES = 16; // quarter turns in the scramble, so also in the solve
-    var TURN = 0.17; // seconds per quarter turn
-    var GAP = 0.03; // a breath between turns, like a real hand
-    var SETTLE = 1.0; // seconds to settle from the tumble into a three-quarter view
-    var MOVES_AT = 0.6; // when the first turn starts, as it settles
-    var FACE = 0.8; // seconds to turn the green side to face you at the end
-    var SOLVE = MOVES_AT + MOVES * (TURN + GAP) + FACE; // seconds the solve takes
-    // The three-quarter view it's solved in: looking down on the top, front and right.
-    var POSE = { rx: -28, ry: -38 };
-    var SIZE = 200; // the cube's width in px (style.css, .cube-intro-loader)
-    var C = SIZE / 3; // one piece
-    var INSET = 0.075; // how far each sticker sits in from its piece's edge (style.css)
-    // The green centre sticker's size on screen: the 3D perspective draws the front at 1000/900.
-    var CENTRE = C * (1 - 2 * INSET) * (1000 / 900);
-    var HOLD = 0.35; // seconds it rests, solved, before flying in
-    var REVEAL = 2.4; // seconds the fly-in and fade take
-
-    root.classList.add("cube-intro-live", "cube-intro-lock");
-    // A reload starts at the top too, with the cube, instead of jumping back down the page.
+    var canvas = document.createElement("canvas");
+    canvas.className = "ascii-intro-canvas";
+    intro.appendChild(canvas);
+    root.classList.add("ascii-intro-live", "ascii-intro-lock");
+    // A reload starts at the top too, instead of jumping back down the page.
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
     window.scrollTo({ top: 0, behavior: "instant" });
 
-    var solve = gsap.timeline({ paused: true, onComplete: ready });
-    var idle = gsap.delayedCall(IDLE, startSolve);
-    var solving = false;
-    var turn = null; // the whole cube's angles ({ rx, ry }) once motion.js takes over from the CSS
-    var reveal = null; // the fly-in, built once it's solved
-    var revealing = null; // the tween playing it
-    var pace = 1; // how much it's been hurried along
+    var phone = window.matchMedia("(max-width: 640px)").matches;
+    // Smaller characters on bigger screens, so the squirrel keeps its detail; phones get
+    // a coarser grid, which is also less work for them.
+    var grid = A.Grid(canvas, function (W) { return W < 640 ? 8 : W < 1100 ? 10 : 11; }, phone ? 1.5 : 2);
+    var FIT = phone ? 1 : 0.94; // how much of the screen's short side the picture fills
+    // Where the camera starts: a little in, on the head and the monitor (the desk's
+    // bottom edge is cut). Phones are tall and narrow, so they frame the monitor and the head.
+    var START = phone ? { x: 0.41, y: 0.4, z: 1.45 } : { x: 0.45, y: 0.37, z: 1.25 };
+    var cube = A.Cube();
+    var sq = null;
     var done = false;
+    var master = null;
+    var pace = 1;
+    var st = { boot: 0, face: 0, zoom: 0, lean: 0, wipe: 0, wiping: false };
 
-    // ----- The real cube -----
-    // The page's markup holds the original Uiverse cube: six flat faces, spinning in CSS.
-    // It stays as the fallback. Here it's swapped for a real one, built like the puzzle:
-    // 26 pieces of black plastic, each with a sticker on every side that faces out. The
-    // spin carries on through the swap, since it's on the cube element itself.
-    //
-    // Directions use CSS's axes: x to the right, y DOWN, z towards you.
-    var SIDES = [
-      { n: [0, 0, 1], colour: "green", place: "" },
-      { n: [0, 0, -1], colour: "blue", place: "rotateY(180deg) " },
-      { n: [1, 0, 0], colour: "red", place: "rotateY(90deg) " },
-      { n: [-1, 0, 0], colour: "orange", place: "rotateY(-90deg) " },
-      { n: [0, -1, 0], colour: "white", place: "rotateX(90deg) " },
-      { n: [0, 1, 0], colour: "yellow", place: "rotateX(-90deg) " }
-    ];
+    // The timings, in seconds.
+    var BOOT = 1.1;        // resolving out of the noise
+    var TYPE_AT = 0.7;     // the first keystroke
+    var MOVES = 12;        // quarter turns in the scramble, so also in the solve
+    var MOVES_AT = 1.35;   // the first turn
+    var TURN = 0.2, GAP = 0.08;
+    var SOLVED = MOVES_AT + MOVES * (TURN + GAP);
+    var FACE = 0.6;        // turning the green side to you
+    var HOLD = 0.25;       // a beat to admire it
+    var ZOOM = 1.7;        // the dive into the monitor
+    var WIPE = 0.75;       // the scan line clearing the green
+    var ZOOM_AT = SOLVED + FACE + HOLD;
 
-    // 3x3 rotation matrices, stored row by row.
-    function rot(axis, deg) {
-      var r = deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
-      if (axis === 0) return [1, 0, 0, 0, c, -s, 0, s, c];
-      if (axis === 1) return [c, 0, s, 0, 1, 0, -s, 0, c];
-      return [c, -s, 0, s, c, 0, 0, 0, 1];
+    // When each key is pressed: quick runs with the odd pause, until it's solved. Even
+    // ones are the left paw, odd ones the right.
+    var rand = A.seeded(1931);
+    var keys = [];
+    for (var tk = TYPE_AT; tk < SOLVED - 0.1; tk += 0.06 + rand() * 0.07) {
+      keys.push(tk);
+      if (rand() < 0.1) tk += 0.22;
     }
-    function mul(a, b) {
-      var m = [];
-      for (var i = 0; i < 3; i++) {
-        for (var j = 0; j < 3; j++) {
-          m.push(a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j]);
-        }
+    function pressed(t, side) {
+      for (var i = keys.length - 1; i >= 0; i--) {
+        if (keys[i] <= t && i % 2 === side) return Math.exp(-(t - keys[i]) / 0.07);
       }
-      return m;
+      return 0;
     }
-    function apply(m, v) {
-      return [
-        m[0] * v[0] + m[1] * v[1] + m[2] * v[2],
-        m[3] * v[0] + m[4] * v[1] + m[5] * v[2],
-        m[6] * v[0] + m[7] * v[1] + m[8] * v[2]
-      ];
-    }
-    var round = function (list) { return list.map(Math.round); };
-    // A piece's CSS transform: turned by R, then moved to its slot p (in pieces from the middle).
-    function place(R, p) {
-      return "matrix3d(" + [R[0], R[3], R[6], 0, R[1], R[4], R[7], 0, R[2], R[5], R[8], 0,
-        p[0] * C, p[1] * C, p[2] * C, 1].join(",") + ")";
-    }
-
-    var pieces = [];
-    var stickers = []; // every outward face, for the lighting
-    cube.textContent = "";
-    cube.classList.add("is-real");
-    for (var x = -1; x <= 1; x++) {
-      for (var y = -1; y <= 1; y++) {
-        for (var z = -1; z <= 1; z++) {
-          if (!x && !y && !z) continue; // the hidden core
-          var piece = { el: document.createElement("div"), p: [x, y, z], R: rot(0, 0) };
-          piece.now = piece.R;
-          piece.el.className = "cube-piece";
-          SIDES.forEach(function (side) {
-            var face = document.createElement("div");
-            var out = side.n[0] * piece.p[0] + side.n[1] * piece.p[1] + side.n[2] * piece.p[2] === 1;
-            face.className = "cube-facelet " + (out ? "cube-" + side.colour : "is-inner");
-            face.style.transform = side.place + "translateZ(" + C / 2 + "px)";
-            piece.el.appendChild(face);
-            if (out) stickers.push({ el: face, piece: piece, n: side.n, shade: -1 });
-          });
-          piece.el.style.transform = place(piece.R, piece.p);
-          cube.appendChild(piece.el);
-          pieces.push(piece);
-        }
+    var BLINKS = [2.2, 3.9];
+    function blink(t) {
+      for (var i = 0; i < BLINKS.length; i++) {
+        var d = t - BLINKS[i];
+        if (d >= 0 && d < 0.16) return Math.sin(d / 0.16 * Math.PI);
       }
+      return 0;
     }
 
-    // A quarter turn of one outer layer: every piece in it turns about the cube's middle.
-    function bake(move) {
-      var R = rot(move.axis, 90 * move.dir);
-      pieces.forEach(function (pc) {
-        if (pc.p[move.axis] !== move.layer) return;
-        pc.R = round(mul(R, pc.R));
-        pc.now = pc.R;
-        pc.p = round(apply(R, pc.p));
-        pc.el.style.transform = place(pc.R, pc.p);
-      });
-    }
+    function render() {
+      var t = master ? master.time() : 0;
+      var now = gsap.ticker.time;
+      var pL = 0, pR = 0;
+      if (master && t < SOLVED) { pL = pressed(t, 0); pR = pressed(t, 1); }
 
-    // Scramble it with real turns (never the same axis twice running, so none cancel out).
-    var scramble = [];
-    for (var i = 0, last = -1; i < MOVES; i++) {
-      var axis;
-      do { axis = Math.floor(Math.random() * 3); } while (axis === last);
-      last = axis;
-      scramble.push({ axis: axis, layer: Math.random() < 0.5 ? -1 : 1, dir: Math.random() < 0.5 ? -1 : 1 });
-    }
-    scramble.forEach(bake);
+      // A gentle wobble while it's being solved, settling square to you at the end.
+      var wob = mode === "still" ? 0 : 1 - st.face;
+      cube.rx = (-26 + Math.sin(now * 1.3) * 5 * wob) * (1 - st.face);
+      cube.ry = (-36 + Math.sin(now * 0.9) * 7 * wob) * (1 - st.face);
 
-    // The solve is the scramble played backwards, each turn the other way round.
-    scramble.slice().reverse().forEach(function (m, n) {
-      var move = { axis: m.axis, layer: m.layer, dir: -m.dir };
-      var state = { a: 0 };
-      var layer = [];
-      solve.to(state, {
-        a: 90 * move.dir,
-        duration: TURN,
-        ease: "power2.inOut",
-        onStart: function () {
-          layer = pieces.filter(function (pc) { return pc.p[move.axis] === move.layer; });
+      // The camera starts framed on the squirrel's head and the monitor, then dives
+      // until the cube's green centre fills the screen. The zoom multiplies by the same
+      // amount each moment, while the cube glides steadily to the middle of the screen.
+      var Z = A.coverZoom(grid.W, grid.H, FIT);
+      var e = st.zoom;
+      var z = START.z * Math.pow(Z / START.z, e);
+      var target = A.SPOT.cube;
+      var state = {
+        fit: FIT,
+        cam: {
+          x: target.x - (target.x - START.x) * (1 - e) * START.z / z,
+          y: target.y - (target.y - START.y) * (1 - e) * START.z / z,
+          z: z
         },
-        onUpdate: function () {
-          var R = rot(move.axis, state.a);
-          layer.forEach(function (pc) {
-            pc.now = mul(R, pc.R);
-            pc.el.style.transform = place(pc.now, apply(R, pc.p));
-          });
-        },
-        onComplete: function () { bake(move); }
-      }, MOVES_AT + n * (TURN + GAP));
-    });
+        pawL: pL,
+        pawR: pR,
+        bob: (pL + pR) * 0.0035 - st.lean * 0.012,
+        blink: mode === "still" ? 0 : blink(t),
+        glow: mode === "still" ? 0.3 : 0.25 + 0.6 * Math.max(pL, pR) * (1 - st.lean)
+      };
 
-    // ----- Light -----
-    // A light above, to the left and in front. Each sticker darkens as it turns away from
-    // it, worked out every frame from which way it faces right now.
-    var LIGHT = (function (v) {
-      var len = Math.hypot(v[0], v[1], v[2]);
-      return v.map(function (n) { return n / len; });
-    })([-0.35, -0.55, 0.76]);
-    function brightness(n) {
-      var d = n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2];
-      return 0.32 + 0.68 * Math.max(0, d);
-    }
-    // Where the CSS spin is right now (it turns both ways by the same angle).
-    function spinAngle() {
-      var anims = cube.getAnimations ? cube.getAnimations() : [];
-      var ms = anims.length ? Number(anims[0].currentTime) || 0 : 0;
-      return ((ms / 1000) % SPIN) / SPIN * 360;
-    }
-    function light() {
-      var rx = turn ? turn.rx : spinAngle();
-      var ry = turn ? turn.ry : spinAngle();
-      var S = mul(rot(0, rx), rot(1, ry)); // the cube's own turn: rotateX(rx) rotateY(ry)
-      stickers.forEach(function (st) {
-        var shade = 1 - brightness(apply(S, apply(st.piece.now, st.n)));
-        if (Math.abs(shade - st.shade) < 0.01) return; // too small to see: skip the work
-        st.shade = shade;
-        st.el.style.setProperty("--shade", shade.toFixed(3));
+      var data = grid.sample(function (ctx, W, H) {
+        if (mode !== "flash") A.drawScene(ctx, W, H, sq, cube, state);
       });
-    }
-    gsap.ticker.add(light);
-    light();
-
-    // A soft shadow on the floor under the cube, so it sits somewhere instead of floating.
-    var floor = document.createElement("div");
-    floor.className = "cube-intro-floor";
-    intro.appendChild(floor);
-
-    function startSolve() {
-      if (solving) return;
-      solving = true;
-      idle.kill();
-
-      // Pick up the CSS spin exactly where it is, so there's no jump.
-      var from = spinAngle();
-      turn = { rx: from, ry: from };
-      var setTurn = function () {
-        cube.style.transform = "rotateX(" + turn.rx + "deg) rotateY(" + turn.ry + "deg)";
-      };
-      setTurn();
-      cube.classList.add("is-solving");
-
-      // 1. The tumble carries on into the three-quarter view and settles there, the way
-      //    you'd catch a cube to solve it. Each angle goes forward (the way it was already
-      //    spinning) by at least half a turn, to the next angle that matches the pose.
-      var ahead = function (now, goal) { return goal + Math.ceil((now + 180 - goal) / 360) * 360; };
-      var rx = ahead(from, POSE.rx);
-      var ry = ahead(from, POSE.ry);
-      // An ease that starts at the CSS spin's speed and glides to a stop.
-      var catchUp = function (dist) {
-        var v = (360 / SPIN) * SETTLE / dist;
-        return function (p) { return v * (p * p * p - 2 * p * p + p) + (3 * p * p - 2 * p * p * p); };
-      };
-      solve.to(turn, { rx: rx, duration: SETTLE, ease: catchUp(rx - from), onUpdate: setTurn }, 0)
-        .to(turn, { ry: ry, duration: SETTLE, ease: catchUp(ry - from), onUpdate: setTurn }, 0);
-
-      // 2. The layers turn (added above). 3. Solved: it turns the green side square to you.
-      solve.to(turn, {
-        rx: Math.round(rx / 360) * 360,
-        ry: Math.round(ry / 360) * 360,
-        duration: FACE,
-        ease: "power2.inOut",
-        onUpdate: setTurn
-      }, SOLVE - FACE);
-      solve.play();
-    }
-
-    // Solved: show "Scroll" and get the zoom ready for it.
-    function ready() {
-      // The cube now sits still with green facing you, so swap the 3D cube for a flat copy
-      // of that one side. It looks identical (same pieces, same light), but the zoom is
-      // then a plain 2D scale of nine squares instead of 26 pieces in 3D, which is far
-      // lighter to draw at 30x.
-      gsap.ticker.remove(light);
-      var flat = document.createElement("div");
-      flat.className = "cube-intro-flat";
-      var frontShade = (1 - brightness([0, 0, 1])).toFixed(3);
-      for (var k = 0; k < 9; k++) {
-        var f = document.createElement("div");
-        f.className = "cube-facelet cube-green";
-        f.style.setProperty("--shade", frontShade);
-        flat.appendChild(f);
-      }
-      cube.remove();
-      loader.appendChild(flat);
-      intro.classList.add("is-flat");
-
-      // Big enough that the green centre sticker, rounded corners and all, covers the screen.
-      var cover = function () {
-        return (Math.max(window.innerWidth, window.innerHeight) / CENTRE) * 1.35;
-      };
-      // The zoom grows the scale exponentially (each moment multiplies it by the same
-      // amount), so it feels like moving forward at a steady speed instead of creeping,
-      // then lurching at the end.
-      var zoom = { z: 0 };
-      var setZoom = function () {
-        gsap.set(loader, { scale: Math.pow(cover(), zoom.z) });
-      };
-      reveal = gsap.timeline({ paused: true })
-        .fromTo(floor, { opacity: 1 }, { opacity: 0, duration: 0.2, ease: "none", immediateRender: false }, 0)
-        .to(zoom, { z: 1, duration: 0.8, ease: "sine.inOut", onUpdate: setZoom }, 0)
-        .to(intro, { opacity: 0, duration: 0.35, ease: "sine.inOut" }, 0.65);
-
-      // Split the hero's name into letters now, while the cube still covers it, so
-      // starting the typing later costs nothing.
-      prepareHero();
-      window.addEventListener("resize", onResize);
-
-      // A short rest, solved, then it flies in by itself.
-      revealing = gsap.to(reveal, {
-        progress: 1,
-        duration: REVEAL,
-        delay: HOLD,
-        ease: "power1.inOut",
-        onUpdate: function () {
-          // The hero starts typing while the green still fills the screen, so it's
-          // mid-entrance as the page shows through.
-          if (reveal.progress() > 0.55) startHero();
-        },
-        onComplete: finish
+      grid.paint(data, {
+        t: mode === "still" ? 0 : now,
+        ambient: 0.5,
+        shimmer: mode === "full",
+        boot: st.boot,
+        wipe: st.wiping ? st.wipe : null,
+        bg: st.wiping ? "#000000" : null
       });
-      revealing.timeScale(pace);
     }
 
     function onResize() {
-      if (reveal) reveal.invalidate().progress(reveal.progress());
+      grid.resize();
+      if (!master || master.paused()) render();
+    }
+    window.addEventListener("resize", onResize);
+
+    // The wipe: the intro's black goes and only the not-yet-cleared part is painted.
+    function wipeTo(tl, at) {
+      tl.call(function () {
+        st.wiping = true;
+        intro.classList.add("is-wiping");
+      }, null, at)
+        .fromTo(st, { wipe: 0 }, { wipe: 1, duration: WIPE, ease: "power1.in", immediateRender: false }, at)
+        .call(startHero, null, at + WIPE * 0.2);
     }
 
-    // Scrolling or a key press hurries it along: the solve and the fly-in speed up
-    // smoothly rather than jumping. Tab or Escape hurries it most.
+    function build() {
+      master = gsap.timeline({ onComplete: finish });
+      master.timeScale(pace);
+
+      if (mode === "flash") {
+        st.boot = 1;
+        wipeTo(master, 0.15);
+        prepareHero();
+        return;
+      }
+
+      // The squirrel resolves, the cube is solved one layer per burst of typing...
+      master.to(st, { boot: 1, duration: BOOT, ease: "none" }, 0);
+      moves.forEach(function (move, n) {
+        var turn = { a: 0 };
+        master.to(turn, {
+          a: 90 * move.dir,
+          duration: TURN,
+          ease: "power2.inOut",
+          onStart: function () { cube.turning = move; },
+          onUpdate: function () { cube.angle = turn.a; },
+          onComplete: function () { cube.bake(move); }
+        }, MOVES_AT + n * (TURN + GAP));
+      });
+      // ...then it turns the green side to you and the squirrel sits back...
+      master.to(st, { face: 1, duration: FACE, ease: "power2.inOut" }, SOLVED)
+        .to(st, { lean: 1, duration: 0.45, ease: "back.out(2)" }, SOLVED + 0.05)
+        // ...and the camera dives into the monitor. The zoom grows by the same factor
+        // each moment, so it feels like flying forward at a steady speed.
+        .to(st, { zoom: 1, duration: ZOOM, ease: "sine.inOut" }, ZOOM_AT)
+        .call(prepareHero, null, ZOOM_AT);
+      wipeTo(master, ZOOM_AT + ZOOM);
+    }
+
+    var moves = mode === "still" ? [] : cube.scramble(MOVES, Math.random);
+
+    if (mode === "still") {
+      // One frame, no motion: it rests, then fades away by itself.
+      st.boot = 1;
+      A.loadSquirrel().then(function (s) { sq = s; }, function () { /* the cube alone */ })
+        .then(function () {
+          if (done) return;
+          render();
+          gsap.to(intro, { opacity: 0, duration: 0.5, delay: 1.6, ease: "none", onComplete: finish });
+        });
+    } else {
+      gsap.ticker.add(render);
+      if (mode === "flash") {
+        build();
+      } else {
+        // Noise plays while the picture loads. If it can't be read (or takes too long),
+        // the quick flash plays instead.
+        var gaveUp = gsap.delayedCall(2.5, function () { mode = "flash"; build(); });
+        A.loadSquirrel().then(function (s) {
+          if (done || mode === "flash") return;
+          gaveUp.kill();
+          sq = s;
+          build();
+        }, function () {
+          if (done || mode === "flash") return;
+          gaveUp.kill();
+          mode = "flash";
+          build();
+        });
+      }
+    }
+
+    // Scrolling or a key press hurries it along: it speeds up smoothly rather than
+    // jumping. A click, Tab or Escape hurries it most.
     function hurry(speed) {
-      if (done || pace >= speed) return;
+      if (done) return;
+      if (mode === "still") { finish(); return; }
+      if (pace >= speed) return;
       pace = speed;
-      startSolve();
-      gsap.to(solve, { timeScale: speed, duration: 0.5, ease: "sine.in" });
-      if (revealing) gsap.to(revealing, { timeScale: speed, duration: 0.4, ease: "sine.in" });
+      if (master) gsap.to(master, { timeScale: speed, duration: 0.4, ease: "sine.in" });
     }
 
     function onWheel(e) {
       e.preventDefault();
       if (e.deltaY > 0) hurry(3);
     }
-
     var lastY = null;
     function onTouchStart(e) { lastY = e.touches[0].clientY; }
     function onTouchMove(e) {
@@ -448,8 +357,8 @@
       if (lastY !== null && lastY - y > 4) hurry(3);
       lastY = y;
     }
-
-    var KEYS = { ArrowDown: 1, PageDown: 1, " ": 1, End: 1 };
+    function onClick() { hurry(6); }
+    var KEYS = { ArrowDown: 1, PageDown: 1, " ": 1, End: 1, Enter: 1 };
     function onKey(e) {
       if (e.key === "Escape" || e.key === "Tab") {
         hurry(6); // Tab isn't stopped, so it still lands on "Skip to content"
@@ -464,24 +373,27 @@
     window.addEventListener("touchstart", onTouchStart, { passive: true });
     window.addEventListener("touchmove", onTouchMove, { passive: false });
     window.addEventListener("keydown", onKey);
+    intro.addEventListener("click", onClick);
 
-    // All the way in: the cube goes and the page scrolls normally again.
+    // All done: the intro goes and the page scrolls normally again.
     function finish() {
       if (done) return;
       done = true;
-      startHero();
+      if (mode !== "still") startHero();
+      gsap.ticker.remove(render);
+      if (master) master.kill();
       window.removeEventListener("wheel", onWheel);
       window.removeEventListener("touchstart", onTouchStart);
       window.removeEventListener("touchmove", onTouchMove);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", onResize);
-      gsap.ticker.remove(light);
       intro.remove();
-      root.classList.remove("cube-intro-lock");
+      root.classList.remove("ascii-intro-lock");
       if (ScrollTrigger) ScrollTrigger.refresh();
+      introPlaying = false;
+      afterIntroQueue.splice(0).forEach(function (fn) { fn(); });
     }
   }
-
   // ===== Everyone: the tool chips' light wave waits until you see it =====
   // The wave is a CSS loop (style.css, "Skill chips"). It's held back until the chips are
   // a third of the way on screen, then starts from the first chip.
@@ -554,8 +466,9 @@
   var sky = yearFigure && skyline(yearFigure);
   if (sky) {
     viewToggle("graph", function (view) {
-      yearFigure.classList.toggle("is-3d", view === "3d");
-      sky.show(view === "3d");
+      yearFigure.classList.toggle("is-3d", view !== "2d");
+      yearFigure.classList.toggle("is-ascii", view === "ascii");
+      sky.show(view === "2d" ? false : view);
     }, "3d");
   }
 
@@ -643,7 +556,10 @@
       return ((p.x * sy + p.z * cy) * cp + p.h * 0.5 * sp) - ((q.x * sy + q.z * cy) * cp + q.h * 0.5 * sp);
     });
 
-    var showing = false;
+    var showing = false; // false, "3d" or "ascii"
+    // The ASCII view paints the same skyline off screen, then turns it into characters.
+    var off = document.createElement("canvas");
+    var grid = null;
 
     // Stretch the year across the full width of the box, then make the canvas exactly as
     // tall as that needs, so there's no empty band above or below it.
@@ -653,9 +569,13 @@
       var scale = (W - PAD * 2) / (box.x1 - box.x0);
       var H = Math.max(120, Math.round((box.y1 - box.y0) * scale + PAD * 2));
       canvas.style.height = H + "px";
+      var ascii = showing === "ascii" && window.Ascii;
+      canvas.classList.toggle("is-ascii", !!ascii);
       var dpr = Math.min(2, window.devicePixelRatio || 1);
-      canvas.width = Math.round(W * dpr);
-      canvas.height = Math.round(H * dpr);
+      var target = ascii ? off : canvas;
+      var ctx = target.getContext("2d");
+      target.width = Math.round(W * dpr);
+      target.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
 
@@ -681,7 +601,19 @@
         poly([proj(x1, 0, z1), proj(x1, 0, z0), proj(x1, h, z0), proj(x1, h, z1)], SIDE[d.level]);
         poly([proj(x0, h, z0), proj(x1, h, z0), proj(x1, h, z1), proj(x0, h, z1)], TOPS[d.level]);
       });
+
+      if (ascii) {
+        if (!grid) grid = window.Ascii.Grid(canvas, function (w) { return w < 640 ? 6 : 8; }, 2);
+        grid.resize();
+        asciiData = grid.sample(function (c, w, h) { c.drawImage(off, 0, 0, w, h); });
+        grid.paint(asciiData, { boot: asciiBoot });
+      }
     }
+
+    // Switching to ASCII, the characters resolve out of noise (with full motion).
+    var asciiData = null;
+    var asciiBoot = 1;
+    var booting = null;
 
     window.addEventListener("resize", function () {
       if (showing) render();
@@ -689,7 +621,21 @@
 
     return {
       show: function (on) {
+        var was = showing;
         showing = on;
+        if (booting) { booting.kill(); booting = null; }
+        asciiBoot = 1;
+        if (on === "ascii" && was && was !== "ascii" && window.matchMedia(MOTION_OK).matches) {
+          var p = { b: 0 };
+          asciiBoot = 0;
+          booting = gsap.to(p, {
+            b: 1, duration: 0.8, ease: "power1.inOut",
+            onUpdate: function () {
+              asciiBoot = p.b;
+              if (grid && asciiData) grid.paint(asciiData, { boot: asciiBoot, t: gsap.ticker.time });
+            }
+          });
+        }
         if (on) render();
       }
     };
@@ -790,8 +736,18 @@
       // Hero: the page's one big moment. "Hi, I'm" fades up, then the name types in like a
       // terminal: a gold caret runs ahead of the letters, blinks twice when it's done and
       // goes. Then the line under it, the buttons and the "Open to work" light settle in.
-      // With the cube intro, this waits until the zoom uncovers the page.
+      // With the ASCII intro, this waits until the scan line uncovers the page.
       if (!introPlaying) startHero();
+
+      // Each section's heading decodes from scrambled code glyphs the first time it comes
+      // into view, an echo of the intro (ascii.js, decode). The letters keep their places.
+      if (window.Ascii) {
+        afterIntro(function () {
+          $$("main h2").forEach(function (h) {
+            onFirstView(h, function () { window.Ascii.decode(h, 0.9); }, "top 88%");
+          });
+        });
+      }
 
       // Cards, strengths, chips and About answers no longer fade in on scroll: they sit
       // ready when you get to them (taste-skill pass). The visuals below still play.
@@ -1223,10 +1179,37 @@
       await wait(800);
     }
 
+    // ---- boot ----
+    // Before the shell, the screen fills with code glyphs that settle away top to bottom,
+    // the same noise the home page's intro resolves out of.
+    async function boot() {
+      var GLYPHS = "01<>/\\|{}[]=+*#%$&?!;:";
+      screen.textContent = "";
+      var pre = make("pre", "term-boot", null, screen);
+      var COLS = 80, ROWS = 24, FRAMES = 24; // the window says 80x24
+      var settle = [];
+      for (var r = 0; r < ROWS; r++) settle.push(r / ROWS * 0.7 + Math.random() * 0.25);
+      for (var f = 0; f <= FRAMES; f++) {
+        var p = f / FRAMES;
+        var lines = [];
+        for (var y = 0; y < ROWS; y++) {
+          var line = "";
+          for (var x = 0; x < COLS; x++) {
+            line += p >= settle[y] || Math.random() < 0.35 ? " " : GLYPHS[(Math.random() * GLYPHS.length) | 0];
+          }
+          lines.push(line);
+        }
+        pre.textContent = lines.join("\n");
+        await wait(40);
+      }
+    }
+
     (async function () {
       try {
+        await wait(250);              // the window is still opening
+        await boot();
         showShell();
-        await wait(500);              // the window is still opening
+        await wait(250);
         await run("nvim codingsqurl.cpp");
         await wait(350);
         await nvim("codingsqurl.cpp", CPP);
