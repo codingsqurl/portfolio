@@ -1916,6 +1916,16 @@ a:hover {
   overflow-x: auto;
 }
 
+/* The boot noise before the shell (motion.js, "boot"): code glyphs settling away. */
+.term-boot {
+  margin: 0;
+  font: inherit;
+  color: var(--rasta-green);
+  opacity: 0.75;
+  white-space: pre;
+  overflow: hidden;
+}
+
 .term-lines {
   list-style: none;
   margin: 0;
@@ -2063,209 +2073,87 @@ a:hover {
 }
 
 
-/* ---------- Cube intro ----------
-   From Uiverse.io by lukepadiachy - https://uiverse.io/lukepadiachy/funny-moose-89
-   MIT License, Copyright (c) lukepadiachy (🅿️adi)
-
-   A Rubik's cube covers the page when it first loads. motion.js solves it, then flies
-   into the green side on its own and the page shows through ("Cube intro" there).
-   The class names all start with "cube-" so they can't clash with anything else here.
-
-   It only shows when scripts run and the device hasn't asked for less motion. If
-   motion.js never runs, the cube gets out of the way by itself after 8 seconds. */
-.cube-intro {
+/* ---------- ASCII intro ----------
+   The squirrel solving a Rubik's cube, in live ASCII on a canvas (motion.js, "the ASCII
+   intro", and ascii.js). It covers the page when it first loads, then a scan line clears
+   it away. It only shows when scripts run; if motion.js never takes it over, it gets out
+   of the way by itself after a moment. */
+.ascii-intro {
   display: none;
 }
 
-@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-  .cube-intro {
+@media (scripting: enabled) {
+  .ascii-intro {
     position: fixed;
     inset: 0;
     /* Above the nav and the cookie banner, just under the skip link. */
     z-index: 999;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    /* A dim spotlight behind the cube, so its black plastic stands out from the dark. */
-    background: radial-gradient(ellipse 60% 55% at 50% 48%, #1b1c20 0%, #0b0b0d 45%, #000000 80%);
-    overflow: hidden;
-    animation: cube-intro-gone 0s 8s forwards;
+    display: block;
+    background: #000000;
+    cursor: pointer;
+    animation: ascii-intro-gone 0s 1.5s forwards;
   }
 
-  /* motion.js is running, so it decides when the cube goes. */
-  .cube-intro-live .cube-intro {
+  /* motion.js is running, so it decides when the intro goes. */
+  .ascii-intro-live .ascii-intro {
     animation: none;
   }
 }
 
-@keyframes cube-intro-gone {
+@keyframes ascii-intro-gone {
   to { visibility: hidden; }
 }
 
-/* While the cube is solving or zooming, the page underneath doesn't scroll. */
-.cube-intro-lock,
-.cube-intro-lock body {
+/* The scan line is clearing it: the page shows through what's been cleared. */
+.ascii-intro.is-wiping {
+  background: transparent;
+}
+
+.ascii-intro-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* While it plays, the page underneath doesn't scroll. */
+.ascii-intro-lock,
+.ascii-intro-lock body {
   overflow: hidden;
 }
 
 /* Keep the scrollbar's space, so the page doesn't shift sideways when the lock lifts. */
-.cube-intro-lock {
+.ascii-intro-lock {
   scrollbar-gutter: stable;
 }
 
-.cube-intro-loader {
-  /* The flat green copy (.cube-intro-flat) is placed inside this box, so it's the reference. */
+/* ----- Decoding headings (ascii.js, decode) -----
+   While a heading decodes, each letter that hasn't settled is hidden and a code glyph is
+   drawn over its place, so the line never changes width. */
+.glyph {
   position: relative;
-  width: 200px;
-  height: 200px;
-  perspective: 1000px;
 }
 
-.cube-intro-cube {
-  width: 100%;
-  height: 100%;
-  position: relative;
-  transform-style: preserve-3d;
-  animation: cube-intro-spin 5s infinite linear;
+.glyph.is-scrambled {
+  color: transparent;
 }
 
-/* motion.js takes over the spin to slow it down and land on the green side. */
-.cube-intro-cube.is-solving {
-  animation: none;
-}
-
-.cube-intro-face {
+.glyph.is-scrambled::after {
+  content: attr(data-g);
   position: absolute;
-  display: flex;
-  flex-wrap: wrap;
-  width: 100%;
-  height: 100%;
+  left: 0;
+  right: 0;
+  top: 0;
+  text-align: center;
+  color: var(--rasta-green);
+  font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  font-weight: 400;
 }
 
-.cube-intro-front  { transform: translateZ(100px); }
-.cube-intro-back   { transform: rotateY(180deg) translateZ(100px); }
-.cube-intro-left   { transform: rotateY(-90deg) translateZ(100px); }
-.cube-intro-right  { transform: rotateY(90deg) translateZ(100px); }
-.cube-intro-top    { transform: rotateX(90deg) translateZ(100px); }
-.cube-intro-bottom { transform: rotateX(-90deg) translateZ(100px); }
-
-.cube-intro-sticker {
-  width: calc(100% / 3);
-  height: calc(100% / 3);
-  box-sizing: border-box;
-  border: 1px solid #000;
-}
-
-/* The sticker colours: the official Rubik's cube ones. The original element has five;
-   a solved cube needs six, so orange is added. */
-.cube-red    { --sticker: #c41e3a; }
-.cube-orange { --sticker: #ff5800; }
-.cube-yellow { --sticker: #ffd500; }
-.cube-green  { --sticker: #009e60; }
-.cube-blue   { --sticker: #0051ba; }
-.cube-white  { --sticker: #f4f4f4; }
-
-.cube-intro-sticker {
-  background: var(--sticker);
-}
-
-/* ----- The real cube (built by motion.js) -----
-   26 pieces of black plastic with rounded edges. Every side of a piece that faces out
-   carries a sticker, set in from the edge with rounded corners and a slight sheen.
-   motion.js turns the layers and sets --shade on each sticker from where the light is. */
-.cube-piece {
-  position: absolute;
-  left: calc(100% / 3);
-  top: calc(100% / 3);
-  width: calc(100% / 3);
-  height: calc(100% / 3);
-  transform-style: preserve-3d;
-}
-
-.cube-facelet {
-  --shade: 0;
-  position: absolute;
-  inset: 0;
-  border-radius: 9%;
-  /* The plastic: near-black, a touch lighter at the top left where the light comes from. */
-  background: linear-gradient(145deg, #1e1e22, #070708);
-  backface-visibility: hidden;
-}
-
-/* The sticker. */
-.cube-facelet::before {
-  content: "";
-  position: absolute;
-  inset: 7.5%; /* INSET in motion.js */
-  border-radius: 16%;
-  background-color: var(--sticker);
-  background-image: linear-gradient(145deg,
-    color-mix(in srgb, var(--sticker) 72%, #ffffff) 0%,
-    var(--sticker) 40%,
-    color-mix(in srgb, var(--sticker) 82%, #000000) 100%);
-  box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.35),
-    inset 0 -2px 4px rgba(0, 0, 0, 0.25);
-}
-
-/* The sides that face into the cube are bare plastic. */
-.cube-facelet.is-inner::before {
-  display: none;
-}
-
-/* The light: a dark layer over the whole face, thicker the further it faces from the light. */
-.cube-facelet::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
+/* The contribution graph's ASCII view: the 3D skyline, in characters. It shares the 3D
+   view's box (motion.js sets is-3d too), so the 2D squares stay there for screen readers. */
+.contrib-3d canvas.is-ascii {
   background: #000000;
-  opacity: var(--shade);
-}
-
-/* A soft shadow on the floor under the cube. */
-.cube-intro-floor {
-  position: absolute;
-  left: 50%;
-  top: calc(50% + 150px);
-  width: 260px;
-  height: 46px;
-  margin-left: -130px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0));
-  pointer-events: none;
-}
-
-/* Once solved, the green side as a flat 3x3 for the zoom (see .is-flat below). */
-.cube-intro-flat {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(3, 1fr);
-  /* What the 3D perspective made the front look like (1000 / 900), so nothing jumps. */
-  transform: scale(1.1111);
-}
-
-.cube-intro-flat .cube-facelet {
-  position: relative;
-  inset: auto;
-}
-
-@keyframes cube-intro-spin {
-  0% {
-    transform: rotateX(0deg) rotateY(0deg);
-  }
-  100% {
-    transform: rotateX(360deg) rotateY(360deg);
-  }
-}
-
-/* Once solved, motion.js swaps the 3D cube for the flat green side (.cube-intro-flat),
-   so the zoom needs no perspective. */
-.cube-intro.is-flat .cube-intro-loader {
-  perspective: none;
+  border-radius: 6px;
 }
 
 
