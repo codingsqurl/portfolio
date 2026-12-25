@@ -185,7 +185,7 @@
     if (mode !== "still") {
       var hint = document.createElement("p");
       hint.className = "ascii-intro-hint";
-      hint.textContent = "esc / click to skip";
+      hint.textContent = window.matchMedia("(pointer: coarse)").matches ? "tap to skip" : "esc / click to skip";
       intro.appendChild(hint);
     }
     root.classList.add("ascii-intro-live", "ascii-intro-lock");
@@ -1901,11 +1901,20 @@
       var note = $(".agent-note", agent);
       if (note && ENDPOINT) note.hidden = false;
       var input = $("input", form);
+      // On phones, typing :terminal here opens the terminal page, like a command in nvim.
+      // Capitals and a missing colon are fine, since touch keyboards make both easy to do.
+      var phoneWidth = window.matchMedia("(max-width: 899.98px)");
+      var terminalLink = $(".ll-terminal");
+      if (terminalLink && phoneWidth.matches) input.placeholder = "ask, or type :terminal";
       form.addEventListener("submit", function (e) {
         e.preventDefault();
         var q = input.value.trim().slice(0, 200);
         if (!q) return;
         input.value = "";
+        if (terminalLink && phoneWidth.matches && /^:?\s*term(inal)?$/i.test(q)) {
+          window.location.href = terminalLink.href;
+          return;
+        }
         var topic = route(q);
         if (ENDPOINT && topic !== "again") askAgent(q);
         else ask(topic, q);
@@ -1942,6 +1951,8 @@
       b.hidden = false;
       b.addEventListener("click", closeSheets);
     });
+    // The statusline's links go somewhere else, so an open sheet gets out of the way.
+    $$(".ll-link").forEach(function (a) { a.addEventListener("click", closeSheets); });
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape") closeSheets();
     });

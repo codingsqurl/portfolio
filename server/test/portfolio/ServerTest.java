@@ -179,6 +179,13 @@ final class ServerTest {
             lacks(terminal.text(), "<script src=\"http");
         });
 
+        test("on phones, the statusline links to the terminal page and back to the tabs", () -> {
+            String home = Client.get("/").text();
+            contains(home, "<a class=\"ll-link ll-terminal\" href=\"terminal\">:terminal</a>");
+            contains(home, "<a class=\"ll-link\" href=\"#tabs\">sections</a>");
+            contains(home, "id=\"tabs\"");
+        });
+
         test("the home page's nav links to the terminal page", () -> {
             contains(Client.get("/").text(), "<a class=\"tabline-out\" href=\"terminal\">:terminal</a>");
         });
