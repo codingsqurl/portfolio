@@ -39,7 +39,7 @@ if [ "$1" = "pages" ]; then
   # Build the static copy, then commit it to the gh-pages branch and push.
   # GitHub Pages publishes that branch within a minute or so.
   rm -rf build-pages .pages-worktree
-  java -cp build portfolio.Snapshot build-pages "https://codingsqurl.github.io/portfolio/"
+  java -cp build portfolio.Snapshot build-pages "https://codingsqurl.com/"
   git fetch -q origin gh-pages
   git worktree add -q .pages-worktree origin/gh-pages --detach
   cp -R build-pages/. .pages-worktree/
@@ -50,7 +50,7 @@ if [ "$1" = "pages" ]; then
   else
     git commit -q -m "Refresh the GitHub Pages copy with the latest GitHub data"
     git push -q origin HEAD:gh-pages
-    echo "Published. It'll be live at https://codingsqurl.github.io/portfolio/ in a minute or so."
+    echo "Published. It'll be live at https://codingsqurl.com/ in a minute or so."
   fi
   cd ..
   git worktree remove .pages-worktree
