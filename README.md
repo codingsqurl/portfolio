@@ -4,8 +4,8 @@ My web dev portfolio: hand-written HTML and CSS with a little JavaScript (GSAP
 animations and a cookie consent banner), and a small Java server that uses only what
 comes with Java 21, with no framework or libraries.
 
-Live at https://codingsqurl.github.io/portfolio/ (a static copy on GitHub Pages;
-see "Deploy" below). The terminal page is at https://codingsqurl.github.io/portfolio/terminal.
+Live at https://codingsqurl.com/ (a static copy on GitHub Pages;
+see "Deploy" below). The terminal page is at https://codingsqurl.com/terminal.
 
 ## What the server does
 
@@ -58,7 +58,7 @@ All in `server/src/portfolio/`:
 ## Deploy (GitHub Pages)
 
 The live site is a static copy on GitHub Pages at
-https://codingsqurl.github.io/portfolio/, published from the `gh-pages` branch
+https://codingsqurl.com/, published from the `gh-pages` branch
 (no GitHub Actions). To publish changes, and to update its cards and
 contribution graph with the latest from GitHub:
 
@@ -76,7 +76,7 @@ so the graph includes private work; the token never goes in the published files.
 ./run.sh test
 ```
 
-96 tests in `server/test/portfolio/`, using a small runner (`Check.java`) instead
+101 tests in `server/test/portfolio/`, using a small runner (`Check.java`) instead
 of a test library. They start a real copy of the server and send it real
 requests, so they cover:
 

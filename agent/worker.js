@@ -13,12 +13,12 @@
 //
 // Deploy: cd agent && npx wrangler deploy   (see agent/README.md)
 
-const PAGE = "https://codingsqurl.github.io/portfolio/";
+const PAGE = "https://codingsqurl.com/";
 const MODEL = "@cf/meta/llama-3.1-8b-instruct";
 
 // The sites allowed to ask: the live site, and the local server while I work on it.
 const ALLOWED = [
-  "https://codingsqurl.github.io",
+  "https://codingsqurl.com",
   "http://127.0.0.1:8000",
   "http://localhost:8000",
   "http://127.0.0.1:8123"

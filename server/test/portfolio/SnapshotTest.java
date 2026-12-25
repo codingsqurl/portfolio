@@ -9,11 +9,11 @@ import static portfolio.Check.test;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** The GitHub Pages copy: the security policy, link previews and 404 links. */
+/** The GitHub Pages copy: the security policy, link previews, 404 links and CNAME. */
 final class SnapshotTest {
     private SnapshotTest() {}
 
-    static final String BASE = "https://codingsqurl.github.io/portfolio/";
+    static final String BASE = "https://codingsqurl.com/";
 
     static void run() {
         section("Snapshot");
@@ -57,12 +57,26 @@ final class SnapshotTest {
             lacks(sitemap, "fly.dev");
         });
 
-        test("the 404 page's links include /portfolio/", () -> {
+        test("the 404 page's links stay at the root of the custom domain", () -> {
             String page = Snapshot.notFoundForPages(Files.readString(Path.of("404.html")), BASE);
-            contains(page, "href=\"/portfolio/favicon.svg\"");
-            contains(page, "href=\"/portfolio/\"");
-            lacks(page, "href=\"/\"");
+            contains(page, "href=\"/favicon.svg\"");
+            contains(page, "src=\"/ascii.js\"");
+            contains(page, "href=\"/\"");
+            lacks(page, "\"/portfolio/");
             contains(page, "style-src 'self' 'unsafe-inline'");
+        });
+
+        test("the CNAME file is the custom domain on one line", () -> {
+            isTrue(Snapshot.cname(BASE).equals("codingsqurl.com\n"), "CNAME is codingsqurl.com");
+        });
+
+        test("nothing in the Pages copy points at the old github.io address", () -> {
+            String page = Snapshot.forPages(Files.readString(Path.of("index.html")), BASE);
+            String terminal = Snapshot.forPages(Files.readString(Path.of("terminal.html")), BASE);
+            lacks(page, "codingsqurl.github.io/portfolio");
+            lacks(terminal, "codingsqurl.github.io/portfolio");
+            lacks(page, "\"/portfolio/");
+            lacks(terminal, "\"/portfolio/");
         });
     }
 }

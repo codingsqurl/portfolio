@@ -18,7 +18,8 @@ import java.time.LocalDate;
  *   meta tag instead. (frame-ancestors only works as a header, so it's left out.)
  * - Every full address (link previews, the canonical address, the structured data,
  *   the sitemap and robots.txt) points at the Pages address instead of fly.dev.
- * - The 404 page's links get the /portfolio/ prefix the Pages address has.
+ * - A CNAME file names the custom domain (codingsqurl.com) for GitHub Pages.
+ * - If the Pages address has a folder (like /portfolio/), the 404 page's links get it.
  *
  * Unlike the server, it stops with an error if GitHub can't be reached, so it
  * never publishes stale data by accident. Run it with:
@@ -33,7 +34,7 @@ public final class Snapshot {
 
     public static void main(String[] args) throws Exception {
         if (args.length != 2) {
-            System.err.println("usage: Snapshot <output folder> <site address, e.g. https://codingsqurl.github.io/portfolio/>");
+            System.err.println("usage: Snapshot <output folder> <site address, e.g. https://codingsqurl.com/>");
             System.exit(2);
         }
         Path out = Path.of(args[0]);
@@ -49,7 +50,7 @@ public final class Snapshot {
         page = Contributions.insertGraph(page, calendar);
         Files.writeString(out.resolve("index.html"), forPages(page, base), StandardCharsets.UTF_8);
 
-        // The terminal page. On GitHub Pages, /portfolio/terminal serves terminal.html,
+        // The terminal page. On GitHub Pages, /terminal serves terminal.html,
         // so the nav's "terminal" link works there too.
         String terminal = Files.readString(Server.SITE.resolve("terminal.html"), StandardCharsets.UTF_8);
         Files.writeString(out.resolve("terminal.html"), forPages(Server.withStyleVersion(terminal), base),
@@ -68,6 +69,8 @@ public final class Snapshot {
         }
         // Tells GitHub Pages to serve the files as they are, without running Jekyll on them.
         Files.writeString(out.resolve(".nojekyll"), "");
+        // Tells GitHub Pages which custom domain serves this copy. It has to sit at the root.
+        Files.writeString(out.resolve("CNAME"), cname(base), StandardCharsets.UTF_8);
 
         System.out.println("built " + out + ": " + repos.size() + " project cards, "
                 + calendar.count() + " contributions in " + calendar.period());
@@ -91,7 +94,12 @@ public final class Snapshot {
         return sitemap.replace(FLY, base).replaceAll("<lastmod>[^<]*</lastmod>", "<lastmod>" + today + "</lastmod>");
     }
 
-    /** The 404 page, adjusted for GitHub Pages: its links need the site's folder, like /portfolio/. */
+    /** The CNAME file: just the site's domain, like codingsqurl.com, on one line. */
+    static String cname(String base) {
+        return URI.create(base).getHost() + "\n";
+    }
+
+    /** The 404 page, adjusted for GitHub Pages: its links get the site's folder, if it has one. */
     static String notFoundForPages(String page, String base) {
         String folder = URI.create(base).getPath();
         return page
