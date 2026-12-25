@@ -18,28 +18,30 @@ import java.util.regex.Pattern;
 /**
  * Builds the Work section's project cards from GitHub.
  *
- * Every public repo on the account that isn't a fork or archived gets a card,
- * newest first. The cards go between these two comments in index.html,
+ * Every public repo on the account that isn't a fork, archived or in SKIP gets a card,
+ * newest first. The cards go between these two comments in index.html (the
+ * newest three) and work.html (all of them),
  * replacing whatever was there before:
  *
  *     <!-- GITHUB-PROJECTS -->
  *     <!-- /GITHUB-PROJECTS -->
  *
  * The web server (Server.java) does this while it runs, so the live site is
- * always current. Whatever cards are saved in index.html are the backup it
+ * always current. Whatever cards are saved in those files are the backup it
  * shows if GitHub can't be reached. Refresh.java updates that backup.
  */
 final class Projects {
     private Projects() {}
 
     static final String USER = "codingsqurl";
-    // Repos that never get a card, even when public. Empty for now: this site's own repo
-    // counts as a project too. Add a repo's name here to keep it off the page.
-    static final Set<String> SKIP = Set.of();
-    // At most this many cards, so the Work section shows only my most recent work. Four
-    // fills a 2-by-2 grid; style.css shows only three when the cards are in a column or
-    // in one row of three, so every layout stays even.
-    static final int MAX_CARDS = 4;
+    // Repos that never get a card, even when public: proposals for businesses and a store
+    // preview, which aren't finished projects. Add a repo's name here to keep it off the site.
+    static final Set<String> SKIP = Set.of("proposals", "stash-and-ship-preview");
+    // At most this many cards, so the work page can't grow without end.
+    static final int MAX_CARDS = 24;
+
+    // The home page shows only the newest few; the work page shows them all.
+    static final int HOME_CARDS = 3;
 
     static final String START = "<!-- GITHUB-PROJECTS -->";
     static final String END = "<!-- /GITHUB-PROJECTS -->";
@@ -82,7 +84,7 @@ final class Projects {
             }
         }
         repos.sort((a, b) -> text(b, "pushed_at").compareTo(text(a, "pushed_at")));
-        // Keep only the most recently pushed few, so the page shows current work, not everything.
+        // Newest first, so if there are ever too many, it's the oldest that go.
         return repos.size() > MAX_CARDS ? repos.subList(0, MAX_CARDS) : repos;
     }
 
@@ -95,7 +97,7 @@ final class Projects {
                 .format(DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH));
         String rawDescription = text(repo, "description");
         String description = Html.escape(rawDescription.isEmpty()
-                ? "A " + (rawLanguage.isEmpty() ? "code" : rawLanguage) + " project."
+                ? (rawLanguage.isEmpty() ? "A code project." : "A project in " + rawLanguage + ".")
                 : rawDescription);
 
         // Every card's links say the same thing, so each also gets a label naming its
@@ -127,6 +129,12 @@ final class Projects {
         // Line up the closing marker with the opening one.
         cards.append("            ");
         return PATTERN.matcher(page).replaceAll(Matcher.quoteReplacement(START + cards + END));
+    }
+
+    /** The home page's cards: the newest few that have a description on GitHub, since a card
+     *  without one doesn't tell a visitor anything. */
+    static List<Map<String, Object>> newest(List<Map<String, Object>> repos) {
+        return repos.stream().filter(repo -> !text(repo, "description").isBlank()).limit(HOME_CARDS).toList();
     }
 
     private static boolean isTrue(Object value) {

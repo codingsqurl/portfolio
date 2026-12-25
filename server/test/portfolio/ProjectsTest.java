@@ -60,17 +60,17 @@ final class ProjectsTest {
             equal("newer", Projects.parseRepos(REPOS).get(1).get("name"));
         });
 
-        test("only the most recently pushed few repos get cards", () -> {
+        test("there's a limit on cards, and it's the oldest repos that go", () -> {
             StringBuilder json = new StringBuilder("[");
-            for (int day = 1; day <= 9; day++) {
+            for (int day = 1; day <= 28; day++) {
                 json.append(day == 1 ? "" : ",").append("{\"name\": \"r").append(day)
-                        .append("\", \"private\": false, \"fork\": false, \"archived\": false, \"pushed_at\": \"2026-07-0")
-                        .append(day).append("T10:00:00Z\"}");
+                        .append("\", \"private\": false, \"fork\": false, \"archived\": false, \"pushed_at\": \"2026-07-")
+                        .append(String.format("%02d", day)).append("T10:00:00Z\"}");
             }
             List<Map<String, Object>> repos = Projects.parseRepos(json.append("]").toString());
             equal(Projects.MAX_CARDS, repos.size());
-            equal("r9", repos.get(0).get("name")); // newest first
-            equal("r6", repos.get(Projects.MAX_CARDS - 1).get("name")); // r5 and older dropped
+            equal("r28", repos.get(0).get("name")); // newest first
+            equal("r5", repos.get(Projects.MAX_CARDS - 1).get("name")); // r4 and older dropped
         });
 
         test("a card shows the language, month, name, description and code link", () -> {
@@ -93,7 +93,7 @@ final class ProjectsTest {
         });
 
         test("a missing description gets a sensible default", () -> {
-            contains(Projects.card(repo(null, "Rust", null)), "<p>A Rust project.</p>");
+            contains(Projects.card(repo(null, "Rust", null)), "<p>A project in Rust.</p>");
             contains(Projects.card(repo("", null, null)), "<p>A code project.</p>");
         });
 

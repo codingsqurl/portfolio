@@ -5,12 +5,15 @@ animations and a cookie consent banner), and a small Java server that uses only 
 comes with Java 21, with no framework or libraries.
 
 Live at https://codingsqurl.com/ (a static copy on GitHub Pages;
-see "Deploy" below). The terminal page is at https://codingsqurl.com/terminal.
+see "Deploy" below). It has five pages: the
+home page, `/work`, `/activity`, `/contact` and `/terminal`. Each is its own HTML file, and
+the frame round them (tabs, terminal, links, statusline) is repeated in each, so change it
+in all of them; a test fails if they stop matching.
 
 ## What the server does
 
-- Serves the page, plus an explicit list of public files. Nothing else in the repo is reachable.
-- Fills the Work section with cards for my public GitHub repos, refreshed every 10 minutes.
+- Serves the pages, plus an explicit list of public files. Nothing else in the repo is reachable.
+- Fills the work page with cards for my public GitHub repos (the home page gets the newest three), refreshed every 10 minutes.
 - Draws my GitHub contribution graph for the current year (January to December, like picking the year on my GitHub profile) in GitHub's own colours, refreshed every 10 minutes. With a `GITHUB_TOKEN` that has the `read:user` permission it includes private work, so it matches my profile exactly. `./run.sh` uses my `gh` login for that automatically; on Fly.io, set it with `fly secrets set GITHUB_TOKEN=...` (a classic token with only `read:user`).
 - Runs every request through a firewall (`server/src/portfolio/Firewall.java`) that blocks floods, scanners and anything that isn't a plain page visit.
 - Sends the security headers and caching rules with every response.
@@ -23,7 +26,7 @@ see "Deploy" below). The terminal page is at https://codingsqurl.com/terminal.
 
 ## Work on the design
 
-Run `live-server` in this folder. The browser reloads every time you save.
+Run `./run.sh dev`, open http://127.0.0.1:8000, and refresh after each save.
 
 ## Run the real server locally
 
@@ -36,7 +39,7 @@ You need Java 21 (`brew install openjdk@21`). Then:
 Then open http://127.0.0.1:8000. After changing a `.java` file, stop it with
 Ctrl-C and run it again.
 
-To update the backup project cards and contribution graph saved in `index.html`
+To update the backup project cards and contribution graph saved in the HTML files
 (what the site shows if GitHub can't be reached):
 
 ```
@@ -76,7 +79,7 @@ so the graph includes private work; the token never goes in the published files.
 ./run.sh test
 ```
 
-102 tests in `server/test/portfolio/`, using a small runner (`Check.java`) instead
+111 tests in `server/test/portfolio/`, using a small runner (`Check.java`) instead
 of a test library. They start a real copy of the server and send it real
 requests, so they cover:
 

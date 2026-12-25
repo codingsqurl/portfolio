@@ -11,8 +11,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.zip.GZIPOutputStream;
@@ -54,6 +56,16 @@ public final class Server {
             Map.entry("space-grotesk.woff2", 60 * 60 * 24 * 30),  // 30 days (fonts never change)
             Map.entry("plex-mono.woff2", 60 * 60 * 24 * 30));
 
+    // The pages of the site, and the file each one is. They're kept ready to send, with the
+    // latest from GitHub in them (see LivePages). The terminal page has no GitHub data, so
+    // it's sent on its own (see terminal). A new page goes here, in sitemap.xml, in the tabs
+    // and in the Dockerfile.
+    static final Map<String, String> PAGES = orderedMap(
+            "/", "index.html",
+            "/work", "work.html",
+            "/activity", "activity.html",
+            "/contact", "contact.html");
+
     static final Map<String, String> CONTENT_TYPES = Map.of(
             "svg", "image/svg+xml",
             "png", "image/png",
@@ -77,7 +89,7 @@ public final class Server {
     static final String GA_SCRIPT = "https://www.googletagmanager.com";
     static final String GA_HOSTS = "https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com";
     // The agent pane's AI (agent/worker.js on Cloudflare). The page may send typed questions
-    // there and nowhere else; it must match the agent-endpoint meta tag in index.html.
+    // there and nowhere else; it must match the agent-endpoint meta tag in each page.
     // Empty means no real agent: the pane uses its scripted answers.
     static final String AGENT_ORIGIN = "";
     static final String CSP = "default-src 'self'; img-src 'self' data: " + GA_HOSTS + "; style-src 'self'; "
@@ -113,12 +125,12 @@ public final class Server {
     }
 
     // With -Dportfolio.offline=true the server never calls GitHub and shows the cards and
-    // graph saved in index.html. The tests use it so they don't depend on the internet.
+    // graph saved in the HTML files. The tests use it so they don't depend on the internet.
     static final boolean OFFLINE = Boolean.getBoolean("portfolio.offline");
     // With -Dportfolio.quiet=true the server doesn't log each request, so test output stays readable.
     static final boolean QUIET = Boolean.getBoolean("portfolio.quiet");
-    // DEV=1 (./run.sh dev) is for working on the site: the home page is rebuilt from
-    // index.html on every request (with the saved cards and graph, so no GitHub calls), and
+    // DEV=1 (./run.sh dev) is for working on the site: the pages are rebuilt from
+    // their files on every request (with the saved cards and graph, so no GitHub calls), and
     // browsers are told to check for a newer copy of every file, so a refresh shows your
     // latest save. The security headers stay the same, so you test what goes live.
     static final boolean DEV = "1".equals(System.getenv("DEV"));
@@ -208,8 +220,8 @@ public final class Server {
             send(exchange, 200, plain("ok"), CONTENT_TYPES.get("txt"), Map.of("Cache-Control", "no-store"));
             return 200;
         }
-        if (path.equals("/")) {
-            return home(exchange);
+        if (PAGES.containsKey(path)) {
+            return page(exchange, path);
         }
         if (path.equals("/terminal")) {
             return terminal(exchange);
@@ -235,78 +247,84 @@ public final class Server {
         return 404;
     }
 
-    // ---------- The home page ----------
+    // ---------- The pages ----------
+
+    /** A page's file with the latest from GitHub in it. A page without a place for the
+     *  project cards or the graph (their marker comments) is left as it is. The home page
+     *  shows only the newest few projects. */
+    static String withCards(String file, String page, List<Map<String, Object>> repos) {
+        return Projects.insertCards(page, file.equals("index.html") ? Projects.newest(repos) : repos);
+    }
 
     /**
-     * Keeps a ready-made copy of index.html, with fresh project cards, the
+     * Keeps a ready-made copy of every page, with fresh project cards, the
      * contribution graph and the stylesheet fingerprint filled in, and rebuilds
-     * it when they get stale.
+     * them when they get stale. They're rebuilt together, so one visit to GitHub
+     * covers them all.
      */
-    static final class HomePage {
-        private String html = "";
-        private String etag = "";
+    static final class LivePages {
+        /** A page ready to send, and the fingerprint browsers use to ask if it's changed. */
+        record Ready(String html, String etag) {}
+
+        private final Map<String, Ready> ready = new HashMap<>();
         private long nextRefresh = 0;
 
-        synchronized String[] get() {
-            if (DEV || System.nanoTime() >= nextRefresh) {
+        synchronized Ready get(String path) {
+            if (DEV || ready.isEmpty() || System.nanoTime() >= nextRefresh) {
                 rebuild();
             }
-            return new String[] {html, etag};
+            return ready.get(path);
         }
 
         private void rebuild() {
-            String page = new String(read(SITE.resolve("index.html")), StandardCharsets.UTF_8);
-            page = withStyleVersion(page);
+            Map<String, String> html = new HashMap<>();
+            PAGES.forEach((path, file) ->
+                    html.put(path, withStyleVersion(new String(read(SITE.resolve(file)), StandardCharsets.UTF_8))));
+            nextRefresh = System.nanoTime() + REFRESH * 1_000_000_000L;
 
-            if (OFFLINE || DEV) {
-                html = page;
-                etag = "\"" + sha256(page.getBytes(StandardCharsets.UTF_8)).substring(0, 16) + "\"";
-                nextRefresh = System.nanoTime() + REFRESH * 1_000_000_000L;
-                return;
+            if (!OFFLINE && !DEV) {
+                try {
+                    var repos = Projects.fetchRepos();
+                    html.replaceAll((path, page) -> withCards(PAGES.get(path), page, repos));
+                } catch (Exception error) {
+                    // Keep the cards saved in the files and try GitHub again soon.
+                    System.err.println("couldn't reach GitHub (" + error + "), using the saved project cards");
+                    nextRefresh = System.nanoTime() + RETRY * 1_000_000_000L;
+                }
+                try {
+                    var calendar = Contributions.fetchCalendar();
+                    html.replaceAll((path, page) -> Contributions.insertGraph(page, calendar));
+                } catch (Exception error) {
+                    // Keep the graph saved in activity.html and try again soon.
+                    System.err.println("couldn't load the contribution graph (" + error + "), using the saved one");
+                    nextRefresh = System.nanoTime() + RETRY * 1_000_000_000L;
+                }
             }
 
-            try {
-                page = Projects.insertCards(page, Projects.fetchRepos());
-                nextRefresh = System.nanoTime() + REFRESH * 1_000_000_000L;
-            } catch (Exception error) {
-                // Keep the cards saved in index.html and try GitHub again soon.
-                System.err.println("couldn't reach GitHub (" + error + "), using the saved project cards");
-                nextRefresh = System.nanoTime() + RETRY * 1_000_000_000L;
-            }
-
-            try {
-                page = Contributions.insertGraph(page, Contributions.fetchCalendar());
-            } catch (Exception error) {
-                // Keep the graph saved in index.html and try again soon.
-                System.err.println("couldn't load the contribution graph (" + error + "), using the saved one");
-                nextRefresh = System.nanoTime() + RETRY * 1_000_000_000L;
-            }
-
-            html = page;
-            etag = "\"" + sha256(page.getBytes(StandardCharsets.UTF_8)).substring(0, 16) + "\"";
+            html.forEach((path, page) -> ready.put(path, new Ready(page,
+                    "\"" + sha256(page.getBytes(StandardCharsets.UTF_8)).substring(0, 16) + "\"")));
         }
     }
 
-    static final HomePage HOME_PAGE = new HomePage();
+    static final LivePages LIVE_PAGES = new LivePages();
 
-    static int home(HttpExchange exchange) throws IOException {
-        String[] pageAndEtag = HOME_PAGE.get();
-        String etag = pageAndEtag[1];
+    static int page(HttpExchange exchange, String path) throws IOException {
+        LivePages.Ready ready = LIVE_PAGES.get(path);
         // "no-cache" means the browser keeps a copy but checks with us before using it.
         // If nothing changed, we answer "304 Not Modified" and it reuses its copy.
-        Map<String, String> headers = Map.of("Cache-Control", "no-cache", "ETag", etag);
-        if (etag.equals(exchange.getRequestHeaders().getFirst("If-None-Match"))) {
+        Map<String, String> headers = Map.of("Cache-Control", "no-cache", "ETag", ready.etag());
+        if (ready.etag().equals(exchange.getRequestHeaders().getFirst("If-None-Match"))) {
             send(exchange, 304, null, null, headers);
             return 304;
         }
-        send(exchange, 200, pageAndEtag[0].getBytes(StandardCharsets.UTF_8), CONTENT_TYPES.get("html"), headers);
+        send(exchange, 200, ready.html().getBytes(StandardCharsets.UTF_8), CONTENT_TYPES.get("html"), headers);
         return 200;
     }
 
     // ---------- The terminal page ----------
 
     /**
-     * Sends terminal.html, with the stylesheet fingerprint filled in like the home page.
+     * Sends terminal.html, with the stylesheet fingerprint filled in like the other pages.
      * It has no GitHub data in it, so there's nothing to keep fresh: it's read as it is.
      */
     static int terminal(HttpExchange exchange) throws IOException {

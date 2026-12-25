@@ -30,7 +30,7 @@
 
   <!-- ide lays this page out like the home page: an agentic coding session in Neovim.
        term-page switches on the bits only this page has (see "Terminal page" in style.css).
-       - the tabline across the top: its buffers lead back to the home page; :terminal is open
+       - the tabline across the top: one buffer per page; :terminal is open
        - the editor: codingsqurl.cpp, typed in nvim, live
        - the agent on the right: ask it about this page
        - the terminal along the bottom: zsh opens nvim, then compiles and runs the program
@@ -47,17 +47,14 @@
 
     <a class="skip-link" href="#main">Skip to content</a>
 
-    <!-- The tabline, as on the home page: its buffers lead back there, and :terminal is
-         the one open now. -->
-    <nav class="site-nav tabline" aria-label="Sections">
+    <!-- The tabline, as on the other pages; :terminal is the one open now. -->
+    <nav class="site-nav tabline" aria-label="Pages">
       <a class="brand" href="./">coding<em>_squrl</em></a>
       <ul class="nav-links">
-        <li><a href="./#top">README.md</a></li>
-        <li><a href="./#strengths">strengths.md</a></li>
-        <li><a href="./#work">work.md</a></li>
-        <li><a href="./#activity">activity.md</a></li>
-        <li><a href="./#contact">contact.md</a></li>
-        <li><a href="./#about">about.md</a></li>
+        <li><a href="./">README.md</a></li>
+        <li><a href="work">work.md</a></li>
+        <li><a href="activity">activity.md</a></li>
+        <li><a href="contact">contact.md</a></li>
         <li><a href="terminal" aria-current="page">:terminal</a></li>
       </ul>
     </nav>
@@ -121,7 +118,7 @@
         <a href="#main" data-ask="program">what does it do?</a>
         <a href="#main" data-ask="setup">what's the setup?</a>
         <a href="terminal#run" data-ask="again">run it again</a>
-        <a href="./#contact" data-ask="contact">how do I reach you?</a>
+        <a href="contact" data-ask="contact">how do I reach you?</a>
       </nav>
       <form class="agent-input" hidden>
         <label class="visually-hidden" for="agent-q">Ask the agent about this page</label>

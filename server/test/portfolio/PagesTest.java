@@ -1,0 +1,137 @@
+package portfolio;
+
+import static portfolio.Check.contains;
+import static portfolio.Check.equal;
+import static portfolio.Check.isTrue;
+import static portfolio.Check.section;
+import static portfolio.Check.test;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+/** The site's pages: what's on each, the tabs, and the frame they all share. */
+final class PagesTest {
+    private PagesTest() {}
+
+    static void run() {
+        section("Pages");
+
+        test("every page loads, with its own title, summary and official address", () -> {
+            var titles = new java.util.HashSet<String>();
+            var summaries = new java.util.HashSet<String>();
+            for (String path : Server.PAGES.keySet()) {
+                Client.Reply reply = Client.get(path);
+                equal(200, reply.status());
+                contains(reply.text(), "<link rel=\"canonical\" href=\"https://codingsqurl.fly.dev" + path + "\">");
+                contains(reply.text(), "property=\"og:url\" content=\"https://codingsqurl.fly.dev" + path + "\"");
+                titles.add(between(reply.text(), "<title>", "</title>"));
+                summaries.add(between(reply.text(), "<meta name=\"description\" content=\"", "\">"));
+            }
+            equal(Server.PAGES.size(), titles.size());
+            equal(Server.PAGES.size(), summaries.size());
+        });
+
+        test("each page has the sections that belong on it, and one main heading", () -> {
+            Map<String, List<String>> sections = Map.of(
+                    "/", List.of("about", "strengths", "work"),
+                    "/work", List.of("work", "contact"),
+                    "/activity", List.of("activity"),
+                    "/contact", List.of("contact"));
+            for (var page : sections.entrySet()) {
+                String html = Client.get(page.getKey()).text();
+                for (String id : page.getValue()) isTrue(html.matches("(?s).*<section class=\"band [a-z-]+\" id=\"" + id + "\">.*"), page.getKey() + " has " + id);
+                equal(2, html.split("<h1", -1).length);
+            }
+        });
+
+        test("each page's own tab is marked as the open one, and only that tab", () -> {
+            for (String path : Server.PAGES.keySet()) {
+                String tabs = between(Client.get(path).text(), "<ul class=\"nav-links\">", "</ul>");
+                String href = path.equals("/") ? "./" : path.substring(1);
+                contains(tabs, "<a href=\"" + href + "\" aria-current=\"page\">");
+                equal(2, tabs.split("aria-current", -1).length);
+            }
+        });
+
+        test("every link from one page to another goes somewhere", () -> {
+            for (String file : List.of("index.html", "work.html", "activity.html", "contact.html", "terminal.html")) {
+                var links = java.util.regex.Pattern.compile("<a [^>]*href=\"([^\"]+)\"").matcher(Files.readString(Path.of(file)));
+                while (links.find()) {
+                    String href = links.group(1);
+                    if (href.contains(":") || href.equals("#")) continue; // another site, an email, or a button
+                    String[] parts = href.split("#", 2);
+                    String path = parts[0].isEmpty() ? null : "/" + parts[0].replace("./", "");
+                    String html = path == null ? Files.readString(Path.of(file)) : Client.get(path).text();
+                    isTrue(!html.contains("<title>Page not found"), file + " links to " + href);
+                    // terminal#run isn't a place on the page: it tells motion.js to skip the intro.
+                    if (parts.length == 2 && !href.equals("terminal#run")) contains(html, "id=\"" + parts[1] + "\"");
+                }
+            }
+        });
+
+        test("headings never skip a level, so screen readers get a proper outline", () -> {
+            for (String path : Server.PAGES.keySet()) {
+                var headings = java.util.regex.Pattern.compile("<h([1-6])[ >]").matcher(Client.get(path).text());
+                int last = 0;
+                while (headings.find()) {
+                    int level = Integer.parseInt(headings.group(1));
+                    isTrue(level <= last + 1, path + ": h" + last + " is followed by h" + level);
+                    last = level;
+                }
+            }
+        });
+
+        // Each page is a complete file, so the frame round it is written out in all four.
+        test("the frame is the same on every page", () -> {
+            String home = frame("index.html");
+            for (String file : List.of("work.html", "activity.html", "contact.html")) equal(home, frame(file));
+        });
+
+        test("the home page shows only the newest projects, and the work page shows them all", () -> {
+            var json = new StringBuilder("[");
+            for (int i = 1; i <= 5; i++) {
+                json.append(i > 1 ? "," : "").append("{\"name\": \"r").append(i)
+                        .append("\", \"html_url\": \"https://x.example\", \"description\": \"").append(i == 4 ? "" : "Something").append("\", \"pushed_at\": \"2026-01-0").append(i).append("T00:00:00Z\"}");
+            }
+            var repos = Projects.parseRepos(json.append("]").toString());
+            String empty = Projects.START + Projects.END;
+            equal(Projects.HOME_CARDS + 1, Server.withCards("index.html", empty, repos).split("<article", -1).length);
+            contains(Server.withCards("index.html", empty, repos), "<h3>r5</h3>");
+            // r4 has no description, so it's only on the work page.
+            isTrue(!Server.withCards("index.html", empty, repos).contains("<h3>r4</h3>"), "r4 isn't on the home page");
+            equal(6, Server.withCards("work.html", empty, repos).split("<article", -1).length);
+        });
+
+        test("client proposals and previews never get a card", () -> {
+            String json = "[{\"name\": \"proposals\", \"pushed_at\": \"2026-01-01T00:00:00Z\"},"
+                    + "{\"name\": \"stash-and-ship-preview\", \"pushed_at\": \"2026-01-01T00:00:00Z\"}]";
+            equal(0, Projects.parseRepos(json).size());
+        });
+
+        test("the container gets every page and public file", () -> {
+            String dockerfile = Files.readString(Path.of("Dockerfile"));
+            for (String file : Server.PAGES.values()) contains(dockerfile, " " + file + " ");
+            for (String file : Server.PUBLIC_FILES.keySet()) contains(dockerfile, " " + file + " ");
+        });
+    }
+
+    /** The parts every page repeats: the tabs, the footer, and everything from the terminal
+     *  pane down. The two things that should differ (which tab is open, and the file name
+     *  in the statusline) are taken out first. */
+    private static String frame(String file) throws Exception {
+        String page = Files.readString(Path.of(file));
+        return between(page, "<meta name=\"agent-endpoint\"", ">")
+                + between(page, "<nav class=\"site-nav", "</nav>").replace(" aria-current=\"page\"", "")
+                + between(page, "<footer", "</footer>")
+                + page.substring(page.indexOf("<section class=\"term-pane\""))
+                        .replaceAll("(class=\"ll-file\"[^>]*>)[^<]*", "$1");
+    }
+
+    private static String between(String text, String start, String end) {
+        int from = text.indexOf(start);
+        isTrue(from >= 0, "found " + start);
+        return text.substring(from + start.length(), text.indexOf(end, from + start.length()));
+    }
+}
