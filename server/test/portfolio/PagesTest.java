@@ -71,6 +71,18 @@ final class PagesTest {
             }
         });
 
+        test("headings never skip a level, so screen readers get a proper outline", () -> {
+            for (String path : Server.PAGES.keySet()) {
+                var headings = java.util.regex.Pattern.compile("<h([1-6])[ >]").matcher(Client.get(path).text());
+                int last = 0;
+                while (headings.find()) {
+                    int level = Integer.parseInt(headings.group(1));
+                    isTrue(level <= last + 1, path + ": h" + last + " is followed by h" + level);
+                    last = level;
+                }
+            }
+        });
+
         // Each page is a complete file, so the frame round it is written out in all four.
         test("the frame is the same on every page", () -> {
             String home = frame("index.html");

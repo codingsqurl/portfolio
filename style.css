@@ -3697,6 +3697,16 @@ body.ide::before {
   font-size: clamp(2.2rem, 6vw, 5rem);
 }
 
+/* The tools heading is an <h2> now, under the page's <h1>, but it's still a smaller one. */
+.ide .band h2.skills-title {
+  max-width: none;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+.ide .band h2.skills-title::before {
+  content: "## ";
+}
+
 /* The link to the next page, at the end of each one. */
 .next-page {
   box-sizing: border-box;

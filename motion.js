@@ -812,7 +812,7 @@
       // into view, an echo of the intro (ascii.js, decode). The letters keep their places.
       if (window.Ascii) {
         afterIntro(function () {
-          $$("main h1, main h2").forEach(function (h) {
+          $$("main h1, main h2:not(.visually-hidden)").forEach(function (h) {
             onFirstView(h, function () { window.Ascii.decode(h, 0.9); }, 24);
           });
         });
