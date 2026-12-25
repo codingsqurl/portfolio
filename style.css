@@ -3274,3 +3274,129 @@ body.ide::before {
 @media (max-width: 560px) {
   .ll-cmd { display: none; }
 }
+
+
+/* =====================================================================
+   Email (2026-12-25)
+   My email is in the tabline, the contact section, the footer, and a thin bar pinned
+   just above the statusline (above the terminal on computers), so it never scrolls
+   away. Only the home page has the bar; the padding below makes room for it there.
+   ===================================================================== */
+:root {
+  --mail-h: 28px;
+}
+.tabline-mail {
+  align-self: stretch;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  padding: 0 1.5ch;
+  font-size: 0.78rem;
+  color: var(--c-gold);
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: var(--nv-pane);
+  border-left: 1px solid var(--nv-split);
+}
+.tabline-mail:hover {
+  color: var(--c-ink);
+  text-decoration: none;
+}
+.tabline-mail + .tabline-out {
+  margin-left: 0;
+  border-left: 1px solid var(--nv-split);
+}
+/* Phones: the bar at the bottom already shows the address, so the tab gets narrower. */
+@media (max-width: 720px) {
+  .tabline-mail {
+    font-size: 0;
+    padding: 0 0.75rem; /* in rem: ch would be zero at this font size */
+  }
+  .tabline-mail::after {
+    content: "email";
+    font-size: 0.78rem;
+  }
+}
+
+.contact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+#contact .link-arrow {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--c-line);
+  border-radius: 999px;
+  color: var(--c-ink);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  padding: 0.95rem 1.7rem;
+  overflow-wrap: anywhere;
+  transition: border-color 0.35s ease, box-shadow 0.35s ease;
+}
+#contact .link-arrow::after {
+  content: none;
+}
+#contact .link-arrow:hover {
+  text-decoration: none;
+  border-color: var(--c-green);
+  box-shadow: 0 10px 40px -12px var(--c-glow);
+}
+
+.mail-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: var(--ll-h);
+  z-index: 16;
+  height: var(--mail-h);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1ch;
+  padding: 0 1.4ch;
+  background: var(--nv-float);
+  border-top: 1px solid var(--nv-split);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+.mail-bar-label {
+  color: var(--nv-dim);
+}
+.mail-bar a {
+  color: var(--c-gold);
+}
+.ide:has(.mail-bar) {
+  padding-bottom: calc(var(--ll-h) + var(--mail-h));
+}
+.ide:has(.mail-bar) .cookie-banner {
+  bottom: calc(var(--ll-h) + var(--mail-h) + 12px);
+}
+@media (min-width: 900px) {
+  .mail-bar {
+    right: var(--agent-w);
+    bottom: calc(var(--term-h) + var(--ll-h));
+    justify-content: flex-start;
+  }
+  .ide:has(.mail-bar) {
+    padding-bottom: calc(var(--term-h) + var(--ll-h) + var(--mail-h));
+  }
+  .ide:has(.mail-bar) .cookie-banner {
+    bottom: calc(var(--term-h) + var(--ll-h) + var(--mail-h) + 12px);
+  }
+}
+.ide:has(.mail-bar) .hero {
+  min-height: calc(100vh - var(--tab-h) - var(--ll-h) - var(--mail-h));
+  min-height: calc(100svh - var(--tab-h) - var(--ll-h) - var(--mail-h));
+}
+@media (min-width: 900px) {
+  .ide:has(.mail-bar) .hero {
+    min-height: calc(100vh - var(--tab-h) - var(--term-h) - var(--ll-h) - var(--mail-h));
+    min-height: calc(100svh - var(--tab-h) - var(--term-h) - var(--ll-h) - var(--mail-h));
+  }
+}
