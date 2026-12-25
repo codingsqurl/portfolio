@@ -3,7 +3,7 @@
 #
 #   ./run.sh           start the server at http://127.0.0.1:8000
 #   ./run.sh dev       same, but edits show up on refresh (for working on the site)
-#   ./run.sh refresh   update the backup cards and graph saved in index.html
+#   ./run.sh refresh   update the backup cards and graph saved in the HTML files
 #   ./run.sh test      run the tests (they never call GitHub)
 #   ./run.sh pages     rebuild the GitHub Pages copy with fresh GitHub data and publish it
 #
@@ -64,6 +64,6 @@ if [ "$1" = "dev" ]; then
 fi
 
 if [ "$1" = "refresh" ]; then
-  exec java -cp build portfolio.Refresh index.html
+  exec java -cp build portfolio.Refresh
 fi
 HOST="${HOST:-127.0.0.1}" PORT="${PORT:-8000}" exec java -cp build portfolio.Server

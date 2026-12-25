@@ -83,7 +83,7 @@ final class ServerTest {
         });
 
         test("every page carries the security headers", () -> {
-            for (String path : new String[] {"/", "/style.css", "/favicon.svg", "/nope"}) {
+            for (String path : new String[] {"/", "/work", "/activity", "/contact", "/style.css", "/favicon.svg", "/nope"}) {
                 Client.Reply reply = Client.get(path);
                 for (Map.Entry<String, String> header : Server.SECURITY_HEADERS.entrySet()) {
                     if (path.equals("/nope") && header.getKey().equals("Content-Security-Policy")) {
@@ -152,11 +152,13 @@ final class ServerTest {
             equal("public, max-age=86400", Client.get("/robots.txt").header("Cache-Control"));
         });
 
-        test("the sitemap is served as XML and lists the home page and the terminal page", () -> {
+        test("the sitemap is served as XML and lists every page", () -> {
             Client.Reply sitemap = Client.get("/sitemap.xml");
             equal(200, sitemap.status());
             equal("application/xml; charset=utf-8", sitemap.header("Content-Type"));
-            contains(sitemap.text(), "<loc>https://codingsqurl.fly.dev/</loc>");
+            for (String path : Server.PAGES.keySet()) {
+                contains(sitemap.text(), "<loc>https://codingsqurl.fly.dev" + path + "</loc>");
+            }
             contains(sitemap.text(), "<loc>https://codingsqurl.fly.dev/terminal</loc>");
         });
 
@@ -182,7 +184,7 @@ final class ServerTest {
         test("on phones, the statusline links to the terminal page and back to the tabs", () -> {
             String home = Client.get("/").text();
             contains(home, "<a class=\"ll-link ll-terminal\" href=\"terminal\">:terminal</a>");
-            contains(home, "<a class=\"ll-link\" href=\"#tabs\">sections</a>");
+            contains(home, "<a class=\"ll-link\" href=\"#tabs\">pages</a>");
             contains(home, "id=\"tabs\"");
         });
 
@@ -216,7 +218,7 @@ final class ServerTest {
         });
 
         test("nothing else in the repo can be reached, even by name", () -> {
-            for (String path : new String[] {"/README.md", "/index.html", "/404.html", "/terminal.html", "/Dockerfile",
+            for (String path : new String[] {"/README.md", "/index.html", "/work.html", "/activity.html", "/contact.html", "/404.html", "/terminal.html", "/Dockerfile",
                     "/fly.toml", "/run.sh", "/CHECKLIST.md", "/server/src/portfolio/Server.java", "/a/b/c"}) {
                 equal(404, Client.get(path).status());
             }

@@ -226,10 +226,10 @@ final class ContributionsTest {
                             .mapToObj(Contributions::ordinal).toList()));
         });
 
-        test("index.html still has both sets of markers, so refreshes have somewhere to go", () -> {
-            String page = Files.readString(Path.of("index.html"));
-            isTrue(Contributions.hasMarkers(page), "contribution graph markers");
-            isTrue(Projects.hasMarkers(page), "project card markers");
+        test("the pages still have their markers, so refreshes have somewhere to go", () -> {
+            isTrue(Contributions.hasMarkers(Files.readString(Path.of("activity.html"))), "contribution graph markers");
+            isTrue(Projects.hasMarkers(Files.readString(Path.of("work.html"))), "project card markers on the work page");
+            isTrue(Projects.hasMarkers(Files.readString(Path.of("index.html"))), "project card markers on the home page");
         });
     }
 }

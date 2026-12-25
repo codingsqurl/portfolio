@@ -7,7 +7,7 @@ work page and also keeps its own page; about lives with the intro on the home pa
 
 | Address | File | What's on it |
 |---|---|---|
-| `/` | `index.html` | Intro, about, strengths, the three newest projects |
+| `/` | `index.html` | Intro, about, strengths, the three newest projects with a description |
 | `/work` | `work.html` | All projects, then contact |
 | `/activity` | `activity.html` | Contribution graph and tools |
 | `/contact` | `contact.html` | Email, GitHub and the other links |

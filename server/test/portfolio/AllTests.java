@@ -22,6 +22,7 @@ public final class AllTests {
         ProjectsTest.run();
         ContributionsTest.run();
         ServerTest.run();
+        PagesTest.run();
         FirewallTest.run();
         SnapshotTest.run();
 

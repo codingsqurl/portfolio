@@ -34,13 +34,13 @@ import java.util.regex.Pattern;
  *
  * Either way it draws its own SVG, which needs no script and so passes the
  * site's security policy.
- * The graph goes between these two comments in index.html:
+ * The graph goes between these two comments in activity.html:
  *
  *     <!-- GITHUB-CONTRIBUTIONS -->
  *     <!-- /GITHUB-CONTRIBUTIONS -->
  *
  * Like the project cards, the server refreshes it while it runs, and whatever
- * is saved in index.html is the backup. Refresh.java updates that backup.
+ * is saved in activity.html is the backup. Refresh.java updates that backup.
  */
 final class Contributions {
     private Contributions() {}

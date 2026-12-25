@@ -44,14 +44,15 @@ public final class Snapshot {
         var repos = Projects.fetchRepos();
         var calendar = Contributions.fetchCalendar();
 
-        String page = Files.readString(Server.SITE.resolve("index.html"), StandardCharsets.UTF_8);
-        page = Server.withStyleVersion(page);
-        page = Projects.insertCards(page, repos);
-        page = Contributions.insertGraph(page, calendar);
-        Files.writeString(out.resolve("index.html"), forPages(page, base), StandardCharsets.UTF_8);
+        // On GitHub Pages, /work serves work.html, and so on, so the same links work there.
+        for (String file : Server.PAGES.values()) {
+            String page = Files.readString(Server.SITE.resolve(file), StandardCharsets.UTF_8);
+            page = Server.withCards(file, Server.withStyleVersion(page), repos);
+            page = Contributions.insertGraph(page, calendar);
+            Files.writeString(out.resolve(file), forPages(page, base), StandardCharsets.UTF_8);
+        }
 
-        // The terminal page. On GitHub Pages, /terminal serves terminal.html,
-        // so the nav's "terminal" link works there too.
+        // The terminal page has no GitHub data in it.
         String terminal = Files.readString(Server.SITE.resolve("terminal.html"), StandardCharsets.UTF_8);
         Files.writeString(out.resolve("terminal.html"), forPages(Server.withStyleVersion(terminal), base),
                 StandardCharsets.UTF_8);
@@ -82,7 +83,7 @@ public final class Snapshot {
         return "<meta http-equiv=\"Content-Security-Policy\" content=\"" + withoutFrames + "\">";
     }
 
-    /** The home page, adjusted for GitHub Pages. */
+    /** A page, adjusted for GitHub Pages. */
     static String forPages(String page, String base) {
         return page
                 .replace("<meta charset=\"UTF-8\">", "<meta charset=\"UTF-8\">\n    " + cspMeta(Server.CSP))

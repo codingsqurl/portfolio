@@ -33,13 +33,13 @@ The whole site is a working demonstration of the person's craft. It's laid out a
 
 ## Operating Context
 
-- Visitors read it in a browser on desktop and phones. On phones, the statusline is the only fixed bar: it links back to the section tabs and to the `:terminal` page, and opens the agent and links as sheets.
+- Visitors read it in a browser on desktop and phones. On phones, the statusline is the only fixed bar: it links back to the page tabs and to the `:terminal` page, and opens the agent and links as sheets.
 - Live at https://codingsqurl.com/ (a static copy on GitHub Pages, published with `./run.sh pages`, which is the only refresh of its GitHub data). The Java server (`./run.sh`) refreshes project cards and the contribution graph from GitHub every 10 minutes when it's running.
-- Pages: home (`index.html`), the terminal page (`terminal.html`), and the 404 page (`404.html`).
+- Pages: home (`index.html`: intro, about, strengths and the newest projects), work (`work.html`: every project, then contact), activity (`activity.html`), contact (`contact.html`), the terminal page (`terminal.html`), and the 404 page (`404.html`). Phones and computers get the same pages.
 
 ## Capabilities and Constraints
 
-- **The home page as an nvim session:** the tabline is the nav, the editor holds the content, an agent pane answers questions about the work, a terminal runs a command per section, and a statusline sits at the bottom.
+- **Every page as an nvim session:** the tabline is the nav, the editor holds the content, an agent pane answers questions about the work, a terminal runs a command per section, and a statusline sits at the bottom.
 - **Live data:** project cards from public GitHub repos, and the contribution graph for the current year (3D, 2D and ASCII views), including private work via the `gh` login at build time. The token never ships.
 - **Motion:** GSAP + ScrollTrigger, plus ascii.js, which draws the ASCII intro (squirrel solving a Rubik's cube on its monitor), heading decodes, the ASCII graph and the 404 scene. Everything works without JavaScript. Reduced motion is honoured throughout.
 - **Security (binding):** a strict Content Security Policy (`style-src 'self'`, no inline styles or scripts, except that the 404 page allows inline styles), no outside scripts until cookies are accepted (GA4 only after consent), and only whitelisted files are served (`Server.PUBLIC_FILES`, `Snapshot.FILES`). New public files must be added to both.

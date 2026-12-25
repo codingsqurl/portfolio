@@ -582,23 +582,14 @@ a:hover {
   margin-top: clamp(32px, 5vw, 56px);
 }
 
-/* Columns and single rows show three. */
-.card-grid > .card:nth-of-type(n + 4) {
-  display: none;
-}
-
-/* Medium screens with four projects: a 2-by-2 grid. */
+/* Medium screens with four projects or more: two columns. */
 @media (min-width: 640px) and (max-width: 959.98px) {
   .card-grid:has(> .card:nth-of-type(4)) {
     grid-template-columns: repeat(2, 1fr);
   }
-
-  .card-grid > .card:nth-of-type(4) {
-    display: flex;
-  }
 }
 
-/* Wide screens: one row of three. */
+/* Wide screens: three to a row. */
 @media (min-width: 960px) {
   .card-grid {
     grid-template-columns: repeat(3, 1fr);
@@ -1519,7 +1510,7 @@ a:hover {
 
 /* ----- Projects as a list -----
    The same project cards, laid out as rows: number, name, language and date, what it
-   is, and its links. Every project shows (the grid shows three or four). */
+   is, and its links. */
 #work .card-grid.is-list {
   display: block;
   padding: 6px clamp(18px, 2.5vw, 28px);
@@ -1930,6 +1921,7 @@ h3 {
 #strengths {
   padding-block: clamp(4.5rem, 12vh, 8rem);
 }
+.band h1,
 .band h2 {
   max-width: 18ch;
 }
@@ -2106,6 +2098,7 @@ h3 {
 }
 
 /* ----- Contact: the call to action ----- */
+#contact h1,
 #contact h2 {
   font-size: clamp(2.2rem, 6vw, 5rem);
   max-width: 14ch;
@@ -2471,6 +2464,7 @@ body.ide::before {
   padding-block: clamp(3.5rem, 9vh, 6rem);
 }
 /* Markdown, as it looks in the editor: the heading marks stay visible. */
+.ide .band h1::before,
 .ide .band h2::before {
   content: "# ";
   color: var(--c-green);
@@ -3404,7 +3398,7 @@ body.ide::before {
 
 /* =====================================================================
    Phones and small tablets, simplified (2026-12-25)
-   Below 900px there's one fixed bar, the statusline, with four big buttons: sections,
+   Below 900px there's one fixed bar, the statusline, with four big buttons: pages,
    :terminal, agent and links. The tabs sit at the top of the page and scroll away with
    it, all of them showing. Everything you tap is at least 44px, and no text is smaller
    than 13px. Computers (900px and up) don't use any of this.
@@ -3440,7 +3434,7 @@ body.ide::before {
   .tabline .nav-links {
     flex: 1 1 auto;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     overflow: visible;
   }
   .tabline .nav-links li a {
@@ -3648,10 +3642,10 @@ body.ide::before {
   }
 }
 
-/* Wide enough for the six tabs in one row. */
+/* Wide enough for all the tabs in one row. */
 @media (min-width: 600px) and (max-width: 899.98px) {
   .tabline .nav-links {
-    grid-template-columns: repeat(6, auto);
+    grid-template-columns: repeat(4, auto);
   }
 }
 
@@ -3683,5 +3677,47 @@ body.ide::before {
 @media (max-width: 350px) {
   .overview text {
     font-size: 23px;
+  }
+}
+
+
+/* =====================================================================
+   One page per tab (2026-12-25)
+   ===================================================================== */
+
+/* Each page's main heading is an <h1>, but it sits where the long page had an <h2>, so
+   it keeps that size instead of the hero's. */
+.ide .band h1 {
+  font-size: clamp(1.9rem, 4.6vw, 3.8rem);
+  font-weight: 400;
+  letter-spacing: -0.04em;
+  line-height: 1.04;
+}
+.ide #contact h1 {
+  font-size: clamp(2.2rem, 6vw, 5rem);
+}
+
+/* The link to the next page, at the end of each one. */
+.next-page {
+  box-sizing: border-box;
+  /* As wide as a section's text plus the space beside it, so it lines up with the text. */
+  max-width: calc(var(--content-width) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: 0 var(--gutter) 3rem;
+}
+.next-page .link-arrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6ch;
+  min-height: 44px;
+  font-family: var(--font-mono);
+}
+
+/* Phones: a link inside a heading's intro line is as easy to tap as any other. */
+@media (max-width: 899.98px) {
+  .ide .lead a {
+    display: inline-block;
+    padding-block: 12px;
+    line-height: 20px;
   }
 }

@@ -4,12 +4,19 @@
 // - Everything is visible without it. If this script fails, the page still works and
 //   looks right; it just doesn't move.
 // - Hardly any text moves. The motion is on the UI: buttons, panels, the graph, the nav.
-// - People who've asked their device for less motion get no sliding or bouncing. They
-//   still get the scroll progress line and the nav highlight, which show where they are.
+// - People who've asked their device for less motion get no sliding or bouncing.
 // - Pointer effects (buttons leaning toward the cursor, the light on the panels) only
 //   run on computers with a mouse, since phones have no cursor to follow.
 
 (function () {
+  // The site used to be one long page, so links to its sections are still out there. These
+  // go to the page that section is on now. (About and strengths are still on the home page.)
+  var MOVED = { "#work": "work", "#activity": "activity", "#contact": "contact" };
+  if (document.body.getAttribute("data-page") === "home" && MOVED[location.hash]) {
+    location.replace(MOVED[location.hash]);
+    return;
+  }
+
   if (!window.gsap) return;
 
   var gsap = window.gsap;
@@ -71,6 +78,33 @@
   var mm = gsap.matchMedia();
   var isHome = !!$(".hero");
   var isTerminal = document.body.classList.contains("term-page");
+  var isIde = document.body.classList.contains("ide");
+
+  // The pages, and the file name each one goes by in the tabs. "here" is the open one.
+  var PAGES = {
+    home: { href: "./", file: "README.md" },
+    work: { href: "work", file: "work.md" },
+    activity: { href: "activity", file: "activity.md" },
+    contact: { href: "contact", file: "contact.md" }
+  };
+  var here = document.body.getAttribute("data-page");
+
+  // Gets a page of this site to read things from: the open one straight away, another by
+  // fetching it (once; after that it's kept). The hero's cube and the agent use this, so
+  // what they show always comes from the real page.
+  var fetched = {};
+  function readPage(name) {
+    if (name === here) return Promise.resolve(document);
+    if (!fetched[name]) {
+      fetched[name] = fetch(PAGES[name].href).then(function (res) {
+        if (!res.ok) throw new Error(name + " page: " + res.status);
+        return res.text();
+      }).then(function (html) { return new DOMParser().parseFromString(html, "text/html"); });
+      // If it didn't work, forget it, so the next question tries again.
+      fetched[name].catch(function () { delete fetched[name]; });
+    }
+    return fetched[name];
+  }
 
   // On the terminal page the open buffer, :terminal, is the last tab; on a phone the tab
   // bar scrolls, so start it scrolled to the end, where that tab is.
@@ -498,24 +532,27 @@
     viewToggle("projects", function (view) { projectGrid.classList.toggle("is-list", view === "list"); }, "list");
   }
 
-  var yearFigure = $(".github-panel .contrib:not(.overview):not(.activity)");
+  var YEAR = ".github-panel .contrib:not(.overview):not(.activity)";
+  var yearFigure = $(YEAR);
 
   // ===== Everyone: the GitHub cube behind the hero =====
   // A faint ASCII cube, turning slowly, whose faces are this year's contribution squares
-  // (ascii.js, heroCube). The days are read from the graph on this page, so it always
+  // (ascii.js, heroCube). The days are read from the graph on the activity page, so it always
   // matches. It's decoration, so screen readers skip it; less motion gets it standing still.
+  // Its space is kept from the start, so nothing moves when the days arrive.
   var heroEl = $(".hero");
-  if (heroEl && yearFigure && window.Ascii) {
-    var dayLevels = $$("svg rect", yearFigure).map(function (r) {
-      return Number(((r.getAttribute("class") || "").match(/contrib-l(\d)/) || [0, 0])[1]);
-    });
-    if (dayLevels.length) {
-      var cubeCanvas = document.createElement("canvas");
-      cubeCanvas.className = "hero-cube";
-      cubeCanvas.setAttribute("aria-hidden", "true");
-      heroEl.appendChild(cubeCanvas); // under the name and buttons
+  if (heroEl && window.Ascii) {
+    var cubeCanvas = document.createElement("canvas");
+    cubeCanvas.className = "hero-cube";
+    cubeCanvas.setAttribute("aria-hidden", "true");
+    heroEl.appendChild(cubeCanvas); // under the name and buttons
+    readPage("activity").then(function (doc) {
+      var dayLevels = $$(YEAR + " svg rect", doc).map(function (r) {
+        return Number(((r.getAttribute("class") || "").match(/contrib-l(\d)/) || [0, 0])[1]);
+      });
+      if (!dayLevels.length) throw new Error("no days in the graph");
       window.Ascii.heroCube(cubeCanvas, dayLevels);
-    }
+    }).catch(function () { cubeCanvas.remove(); });
   }
   var sky = yearFigure && skyline(yearFigure);
   if (sky) {
@@ -757,77 +794,6 @@
     $$(".github-panel .contrib, .chips").forEach(function (el) { restWatch.observe(el); });
   }
 
-  // ===== Everyone: show where you are on the page =====
-
-  if (isHome && ScrollTrigger) {
-    var nav = $(".site-nav");
-
-    // A thin rasta-coloured line along the bottom of the nav that fills as you scroll.
-    var progress = document.createElement("div");
-    progress.className = "scroll-progress";
-    progress.setAttribute("aria-hidden", "true");
-    nav.appendChild(progress);
-    gsap.fromTo(progress, { scaleX: 0 }, {
-      scaleX: 1,
-      ease: "none",
-      scrollTrigger: { start: 0, end: "max", scrub: 0.3 }
-    });
-
-    // A glass pill that slides under the nav link for the section you're reading.
-    var links = $(".nav-links");
-    var pill = document.createElement("span");
-    pill.className = "nav-pill";
-    pill.setAttribute("aria-hidden", "true");
-    links.appendChild(pill);
-
-    var current = null;
-    var reduce = window.matchMedia(LESS_MOTION).matches;
-
-    function highlight(link) {
-      if (link === current) return;
-      if (current) current.removeAttribute("aria-current");
-      current = link;
-      if (!link) {
-        gsap.to(pill, { autoAlpha: 0, duration: 0.2, overwrite: true });
-        return;
-      }
-      link.setAttribute("aria-current", "location");
-      var wasHidden = Number(gsap.getProperty(pill, "opacity")) === 0;
-      var place = { x: link.offsetLeft - 10, width: link.offsetWidth + 20 };
-      // The first time it appears, it fades in where it is; after that it slides.
-      if (wasHidden || reduce) gsap.set(pill, place);
-      gsap.to(pill, {
-        x: place.x,
-        width: place.width,
-        autoAlpha: 1,
-        duration: reduce ? 0 : 0.45,
-        ease: ARRIVE,
-        overwrite: true
-      });
-    }
-
-    gsap.set(pill, { autoAlpha: 0 });
-    $$('.nav-links a[href^="#"]').forEach(function (link) {
-      var section = $(link.getAttribute("href"));
-      if (!section) return;
-      ScrollTrigger.create({
-        trigger: section,
-        start: "top 55%",
-        end: "bottom 55%",
-        onToggle: function (self) {
-          if (self.isActive) highlight(link);
-          else if (current === link) highlight(null);
-        }
-      });
-    });
-
-    // Fonts and resizing move the links, so put the pill back under the right one.
-    ScrollTrigger.addEventListener("refresh", function () {
-      if (!current) return;
-      gsap.set(pill, { x: current.offsetLeft - 10, width: current.offsetWidth + 20 });
-    });
-  }
-
   // ===== Full motion =====
 
   mm.add(MOTION_OK, function () {
@@ -835,18 +801,18 @@
     var activityCleanup = null;
     var terminalCleanup = null;
 
-    if (isHome) {
+    if (isIde && !isTerminal) {
       // Hero: the page's one big moment. "Hi, I'm" fades up, then the name types in like a
       // terminal: a gold caret runs ahead of the letters, blinks twice when it's done and
       // goes. Then the line under it, the buttons and the "Open to work" light settle in.
       // With the ASCII intro, this waits until the scan line uncovers the page.
-      if (!introPlaying) startHero();
+      if (isHome && !introPlaying) startHero();
 
-      // Each section's heading decodes from scrambled code glyphs the first time it comes
+      // Each heading decodes from scrambled code glyphs the first time it comes
       // into view, an echo of the intro (ascii.js, decode). The letters keep their places.
       if (window.Ascii) {
         afterIntro(function () {
-          $$("main h2").forEach(function (h) {
+          $$("main h1, main h2").forEach(function (h) {
             onFirstView(h, function () { window.Ascii.decode(h, 0.9); }, 24);
           });
         });
@@ -915,7 +881,7 @@
 
     // The rasta glow behind the page drifts as you scroll, each colour at its own depth,
     // so the background feels alive instead of painted on.
-    var glow = isHome || isTerminal ? null : makeGlow(); // the editor pages have no glow
+    var glow = isIde ? null : makeGlow(); // the editor pages have no glow
     if (glow && ScrollTrigger) {
       glow.blobs.forEach(function (blob, i) {
         gsap.to(blob, {
@@ -1585,83 +1551,94 @@
     };
   }
 
-  // ===== The nvim session (home page) =====
-  // index.html lays the page out like an agentic coding session in Neovim. This draws
+  // ===== The nvim session =====
+  // The HTML lays each page out like an agentic coding session in Neovim. This draws
   // the parts that need a script:
   // - the gutter's relative line numbers, the cursorline and a thin scrollbar
-  // - the statusline: which buffer you're in, how far down, and the mode
+  // - the statusline: how far down you are, and the mode
   // - the terminal: a command runs the first time you reach each section. What it prints
   //   is read from the page, so it's always the same as what's on screen.
-  // - the agent: it replays its opening, then answers questions about the page and jumps
-  //   the editor to the answer. Its answers are also read from the page; nothing is made up.
+  // - the agent: it replays its opening on the home page, then answers questions. If the
+  //   answer is on this page it jumps there; if not, it reads the page that has it and links
+  //   to it. Its answers are always read from the site; nothing is made up.
   // - on phones, the agent and terminal open as sheets from the statusline.
-  var ide = document.body.classList.contains("ide") ? (function () {
+  var ide = isIde ? (function () {
     var editor = $("#editor");
     var gutter = $(".gutter", editor);
     var agent = $("#agent");
     var log = $(".agent-log", agent);
     var termOut = $("#term .term-out");
     var mode = $(".ll-mode");
-    var fileEl = $(".ll-file");
     var posEl = $(".ll-pos");
-    var metaEl = $(".pane-meta", agent);
     var reduce = window.matchMedia(LESS_MOTION).matches;
     var LINE = 24;
 
-    var BUFFERS = [
-      { id: "top", file: "README.md" },
-      { id: "strengths", file: "strengths.md" },
-      { id: "work", file: "work.md" },
-      { id: "activity", file: "activity.md" },
-      { id: "contact", file: "contact.md" },
-      { id: "about", file: "about.md" }
-    ].filter(function (b) { return $("#" + b.id); });
+    // The sections of the open page, top to bottom, and the terminal command each one runs.
+    var SECTIONS = [
+      { id: "top" },
+      { id: "about", run: "about" },
+      { id: "strengths", run: "strengths" },
+      { id: "work", run: here === "home" ? "latest" : "work" },
+      { id: "activity", run: "activity" },
+      { id: "contact", run: "contact" }
+    ].filter(function (s) { return $("#" + s.id); });
 
     var text = function (el) { return el ? el.textContent.replace(/\s+/g, " ").trim() : ""; };
-    var texts = function (sel) { return $$(sel).map(text); };
+    var texts = function (sel, doc) { return $$(sel, doc).map(text); };
     var wait = function (ms) { return new Promise(function (r) { setTimeout(r, reduce ? 0 : ms); }); };
 
     // ----- What the terminal runs, and what the agent says, for each section -----
-    var projects = function () { return texts("#work .card h3"); };
-    var tools = function () { return texts(".chips li"); };
-    var contribs = function () { return text($(".contrib figcaption")); };
-    var github = function () { var a = $("#contact .button"); return a ? a.href : "https://github.com/codingsqurl"; };
+    // Each is given the page to read from ("doc"), which may not be the one that's open.
+    var projects = function (doc) { return texts("#work .card h3", doc); };
+    var tools = function (doc) { return texts(".chips li", doc); };
+    var contribs = function (doc) { return text($(".contrib figcaption", doc)); };
+    var github = function (doc) { var a = $("#contact .button", doc); return a ? a.href : "https://github.com/codingsqurl"; };
 
     var COMMANDS = {
-      strengths: function () { return ["grep '^##' strengths.md", texts(".strength h3").map(function (t) { return "## " + t; })]; },
-      work: function () { return ["ls ~/projects", [{ text: projects().join("  "), cls: "out-blue" }]]; },
-      activity: function () { return ["gh contributions --year", [contribs()]]; },
-      tools: function () { return ["ls ~/tools", [tools().join("  ")]]; },
-      contact: function () { return ["./say-hi.sh", ["opening " + github()]]; },
-      about: function () { return ["whatis coding_squrl", ["coding_squrl (1) - " + text($(".qa dd"))]]; }
+      strengths: function (doc) { return ["grep '^##' README.md", texts(".strength h3", doc).map(function (t) { return "## " + t; })]; },
+      latest: function (doc) { return ["ls ~/projects/latest", [{ text: projects(doc).join("  "), cls: "out-blue" }]]; },
+      work: function (doc) { return ["ls ~/projects", [{ text: projects(doc).join("  "), cls: "out-blue" }]]; },
+      activity: function (doc) { return ["gh contributions --year", [contribs(doc)]]; },
+      tools: function (doc) { return ["ls ~/tools", [tools(doc).join("  ")]]; },
+      contact: function (doc) { return ["./say-hi.sh", ["opening " + github(doc)]]; },
+      about: function (doc) { return ["whatis coding_squrl", ["coding_squrl (1) - " + text($("#about .qa dd", doc))]]; }
     };
 
     var firstSentence = function (t) { var m = t.match(/^.*?[.!?](\s|$)/); return m ? m[0].trim() : t; };
     var ANSWERS = {
-      work: function () {
-        var p = projects();
+      work: function (doc) {
+        var p = projects(doc);
         return p.length + " projects in ~/projects: " + p.join(", ") + ". Each one links to its code; they're in work.md.";
       },
-      strengths: function () {
-        return "Four things, all in strengths.md: " + texts(".strength h3").join(" ");
+      strengths: function (doc) {
+        return "Four things, all in README.md: " + texts(".strength h3", doc).join(" ");
       },
-      tools: function () {
-        var t = tools();
-        return "The stack: " + t.slice(0, 8).join(", ") + (t.length > 8 ? ", and " + (t.length - 8) + " more" : "") + ". The full list is under activity.md.";
+      tools: function (doc) {
+        var t = tools(doc);
+        return "The stack: " + t.slice(0, 8).join(", ") + (t.length > 8 ? ", and " + (t.length - 8) + " more" : "") + ". The full list is in activity.md.";
       },
-      activity: function () {
-        return contribs() + ". The graph is in activity.md, drawn from GitHub.";
+      activity: function (doc) {
+        return contribs(doc) + ". The graph is in activity.md, drawn from GitHub.";
       },
-      contact: function () {
-        var url = github();
+      contact: function (doc) {
+        var url = github(doc);
         return 'Email <a href="mailto:squrl@codingsqurl.com">squrl@codingsqurl.com</a>, or GitHub: <a href="' + url + '">' + url.replace(/^https?:\/\//, "") + "</a>. LinkedIn, Discord and Buy Me a Coffee are in the links pane (on a phone, tap links in the statusline).";
       },
-      about: function () {
-        var dd = texts(".qa dd");
+      about: function (doc) {
+        var dd = texts("#about .qa dd", doc);
         return (dd[0] || "") + (dd[2] ? " Getting better at: " + firstSentence(dd[2]).toLowerCase() : "");
       }
     };
-    var JUMP = { work: "work", strengths: "strengths", tools: "activity", activity: "activity", contact: "contact", about: "about" };
+    // Where each topic's answer lives: the page, and the section (or list) on it.
+    var TOPICS = {
+      work: { page: "work", at: "#work" },
+      strengths: { page: "home", at: "#strengths" },
+      tools: { page: "activity", at: ".chips" },
+      activity: { page: "activity", at: "#activity" },
+      // The work page ends with the contact section too, so there's no need to leave it.
+      contact: { page: here === "work" ? "work" : "contact", at: "#contact" },
+      about: { page: "home", at: "#about" }
+    };
     var ROUTES = [
       ["contact", /contact|reach|email|hire|talk|message|discord|linkedin|\bhi\b|hello/],
       ["work", /work|project|built|build|portfolio|repo|ship|client/],
@@ -1671,12 +1648,12 @@
       ["about", /about|who|you|yourself|learn|better|squrl/]
     ];
 
-    // The terminal page has its own topics, and no sections to jump to or commands to
+    // The terminal page has its own topics, all answered on the spot, and no commands to
     // run as you scroll (its terminal plays the session instead). The answers come from
     // the program itself (CPP) and the page.
     if (isTerminal) {
       COMMANDS = {};
-      JUMP = {};
+      TOPICS = {};
       ANSWERS = {
         program: function () {
           return "codingsqurl.cpp is " + CPP.length + " lines of C++: eat(), sleep() and dead(), and a main() that prints \"coffee && code\" when the first two are true and the last isn't. Then it says there's no place like 127.0.0.1.";
@@ -1687,7 +1664,7 @@
         again: function () { return "Running it again from the top."; },
         contact: ANSWERS.contact,
         home: function () {
-          return 'The rest is on the home page: <a href="./">README.md</a>, with the projects in <a href="./#work">work.md</a>.';
+          return 'The rest is on the home page: <a href="./">README.md</a>, with the projects in <a href="work">work.md</a>.';
         }
       };
       ROUTES = [
@@ -1717,7 +1694,7 @@
       if (!termOut || ran[key] || !COMMANDS[key]) return;
       ran[key] = true;
       queue = queue.then(function () {
-        var spec = COMMANDS[key]();
+        var spec = COMMANDS[key](document);
         var idle = $(".term-idle", termOut);
         var line = document.createElement("p");
         var cmd = document.createElement("span");
@@ -1783,26 +1760,35 @@
       return { stop: function () { clearInterval(timer); el.remove(); } };
     }
 
-    // Moves the editor to a topic's section and runs its terminal command.
+    // Moves the editor to a topic's section, if it's on this page, and runs its command.
     function jump(topic) {
-      var target = JUMP[topic];
-      if (!target) return; // nothing to jump to (the terminal page has no sections)
-      var buf = BUFFERS.filter(function (b) { return b.id === target; })[0];
-      add("msg-tool", "<b>Jump</b> " + (buf ? buf.file : target));
+      var t = TOPICS[topic];
+      if (!t || t.page !== here) return;
+      add("msg-tool", "<b>Jump</b> " + PAGES[here].file);
       closeSheets();
-      var section = $("#" + target);
-      if (topic === "tools") section = $(".chips") || section;
-      if (section) section.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+      var target = $(t.at);
+      if (target) target.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
       run(topic);
     }
 
-    // The scripted answer for a topic, built from the page (no AI needed).
+    // The scripted answer for a topic, built from the site's own pages (no AI needed).
     function scripted(topic) {
       if (!topic) {
-        return stream(add("msg-agent"), "I only know what's on this page. Try asking about the work, the stack, the activity graph, or how to get in touch.");
+        return stream(add("msg-agent"), "I only know what's on this site. Try asking about the work, the stack, the activity graph, or how to get in touch.");
       }
-      jump(topic);
-      return wait(350).then(function () { return stream(add("msg-agent"), ANSWERS[topic]()); });
+      var t = TOPICS[topic];
+      if (!t || t.page === here) {
+        jump(topic);
+        return wait(350).then(function () { return stream(add("msg-agent"), ANSWERS[topic](document)); });
+      }
+      // It's on another page: read it from there, and link to it.
+      var page = PAGES[t.page];
+      var href = page.href + (t.page === "home" ? t.at : "");
+      var link = '<a href="' + href + '">Open ' + page.file + "</a>";
+      add("msg-tool", "<b>Read</b> " + page.file);
+      return readPage(t.page).then(function (doc) { return ANSWERS[topic](doc) + " " + link; }, function () {
+        return "I couldn't load that page just now, but the answer is there. " + link;
+      }).then(function (answer) { return stream(add("msg-agent"), answer); });
     }
 
     function route(text) {
@@ -1882,7 +1868,7 @@
       });
     }
 
-    // The suggestions are links to their sections; with the script, they ask instead.
+    // The suggestions are links to their pages; with the script, they ask instead.
     $$(".agent-asks a", agent).forEach(function (a) {
       a.addEventListener("click", function (e) {
         e.preventDefault();
@@ -1965,7 +1951,7 @@
     document.documentElement.classList.add("has-gutter");
 
     var lastLine = -1;
-    var lastBuf = null;
+    var lastSection = null;
 
     // The terminal page: the cursor sits on the line being typed (playTerminal tells it
     // which), not a third of the way down, and the code is kept on the gutter's grid so
@@ -2019,17 +2005,15 @@
         gutter.innerHTML = out.join("\n");
       }
 
-      // Which buffer: the last section whose top is above the cursorline. (The terminal
-      // page has one file open the whole time, so it skips this.)
-      var buf = BUFFERS[0];
-      BUFFERS.forEach(function (b) {
-        if ($("#" + b.id).getBoundingClientRect().top <= cursorY) buf = b;
+      // Which section: the last one whose top is above the cursorline. Its command runs the
+      // first time you get there. (The terminal page has none, so it skips this.)
+      var section = SECTIONS[0];
+      SECTIONS.forEach(function (s) {
+        if ($("#" + s.id).getBoundingClientRect().top <= cursorY) section = s;
       });
-      if (buf && buf !== lastBuf) {
-        lastBuf = buf;
-        if (fileEl) fileEl.textContent = buf.file;
-        if (metaEl) metaEl.textContent = "reading " + buf.file;
-        if (heroStarted || !isHome || !window.matchMedia(MOTION_OK).matches) run(buf.id);
+      if (section && section !== lastSection) {
+        lastSection = section;
+        if (heroStarted || !isHome || !window.matchMedia(MOTION_OK).matches) run(section.run);
       }
       var chips = $(".chips");
       if (chips && chips.getBoundingClientRect().top <= cursorY) run("tools");

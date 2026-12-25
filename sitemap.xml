@@ -1,11 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- The list of pages search engines should know about: the home page and the
-     terminal page. Snapshot.java swaps in the GitHub Pages address and
+<!-- The list of pages search engines should know about: every page
+     of the site. Snapshot.java swaps in the GitHub Pages address and
      today's date for the copy published there. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://codingsqurl.fly.dev/</loc>
-    <lastmod>2026-11-10</lastmod>
+    <lastmod>2026-12-25</lastmod>
+  </url>
+  <url>
+    <loc>https://codingsqurl.fly.dev/work</loc>
+    <lastmod>2026-12-25</lastmod>
+  </url>
+  <url>
+    <loc>https://codingsqurl.fly.dev/activity</loc>
+    <lastmod>2026-12-25</lastmod>
+  </url>
+  <url>
+    <loc>https://codingsqurl.fly.dev/contact</loc>
+    <lastmod>2026-12-25</lastmod>
   </url>
   <url>
     <loc>https://codingsqurl.fly.dev/terminal</loc>
