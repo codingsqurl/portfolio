@@ -3,4 +3,4 @@ User-agent: *
 Allow: /
 
 # Where the list of pages is.
-Sitemap: https://codingsqurl.github.io/portfolio/sitemap.xml
+Sitemap: https://codingsqurl.com/sitemap.xml
