@@ -33,13 +33,16 @@
   // something crosses this line, because below it, on computers, is the terminal pane:
   // anything starting there would play hidden behind it.
   function editorBottom() {
+    // The email bar sits on top of the terminal (computers) or the statusline (phones).
+    var mail = document.querySelector(".mail-bar");
+    var mailH = mail ? mail.offsetHeight : 0;
     var term = document.getElementById("term");
     if (term && window.innerWidth >= 900) {
       var style = getComputedStyle(term);
-      if (style.position === "fixed" && style.display !== "none") return term.getBoundingClientRect().top;
+      if (style.position === "fixed" && style.display !== "none") return term.getBoundingClientRect().top - mailH;
     }
     var ll = document.querySelector(".lualine");
-    return window.innerHeight - (ll ? ll.offsetHeight : 0);
+    return window.innerHeight - (ll ? ll.offsetHeight : 0) - mailH;
   }
 
   // Runs fn once, the first time el comes into view above that line: when its top has
@@ -1651,7 +1654,7 @@
       },
       contact: function () {
         var url = github();
-        return 'GitHub is the way in: <a href="' + url + '">' + url.replace(/^https?:\/\//, "") + "</a>. LinkedIn, Discord and Buy Me a Coffee are in the links pane (on a phone, tap links in the statusline).";
+        return 'Email <a href="mailto:squrl@codingsqurl.com">squrl@codingsqurl.com</a>, or GitHub: <a href="' + url + '">' + url.replace(/^https?:\/\//, "") + "</a>. LinkedIn, Discord and Buy Me a Coffee are in the links pane (on a phone, tap links in the statusline).";
       },
       about: function () {
         var dd = texts(".qa dd");

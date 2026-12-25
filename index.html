@@ -121,6 +121,8 @@
       </ul>
       <!-- A separate page (terminal.html). No # because it's a different address, and no
            leading / so it keeps working if the site is ever served from a folder. -->
+      <!-- My email, in the tabline so it's on screen from the first glance. -->
+      <a class="tabline-mail" href="mailto:squrl@codingsqurl.com">squrl@codingsqurl.com</a>
       <a class="tabline-out" href="terminal">:terminal</a>
     </nav>
 
@@ -351,8 +353,12 @@
       <section class="band band-white" id="contact">
         <div class="band-inner">
           <h2>Let's build <span class="t-grad">something.</span></h2>
-          <p class="lead">Got a project, or want a teammate? My code and my contact info live on GitHub.</p>
-          <a class="button" href="https://github.com/codingsqurl">Say hi on GitHub</a>
+          <p class="lead">Got a project, or want a teammate? Email me, or say hi on GitHub.</p>
+          <!-- GitHub stays first: motion.js reads the first button for the terminal's ./say-hi.sh. -->
+          <div class="contact-actions">
+            <a class="button" href="https://github.com/codingsqurl">Say hi on GitHub</a>
+            <a class="link-arrow" href="mailto:squrl@codingsqurl.com">squrl@codingsqurl.com</a>
+          </div>
         </div>
       </section>
       <!-- ===== ABOUT: questions and answers =====
@@ -390,6 +396,7 @@
 
     <footer class="site-footer">
       <p>© 2026 coding squrl. Hand-written in HTML, CSS and a little JavaScript.</p>
+      <p>Email: <a href="mailto:squrl@codingsqurl.com">squrl@codingsqurl.com</a></p>
       <!-- Reopens the cookie banner. Hidden until consent.js runs, since it does nothing without it. -->
       <p><a href="#" data-cookie-settings hidden>Cookie settings</a></p>
     </footer>
@@ -475,6 +482,10 @@
         </li>
       </ul>
     </nav>
+
+    <!-- The email bar: pinned just above the statusline (and above the terminal on
+         computers), so my email never scrolls away on any screen. -->
+    <p class="mail-bar"><span class="mail-bar-label" aria-hidden="true">:email</span> <a href="mailto:squrl@codingsqurl.com">squrl@codingsqurl.com</a></p>
 
     <!-- The statusline (lualine). Mode, branch and file on the left; the open-to-work
          light, a live clock and how far down you are on the right. On phones it also
