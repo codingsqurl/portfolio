@@ -3400,3 +3400,288 @@ body.ide::before {
     min-height: calc(100svh - var(--tab-h) - var(--term-h) - var(--ll-h) - var(--mail-h));
   }
 }
+
+
+/* =====================================================================
+   Phones and small tablets, simplified (2026-12-25)
+   Below 900px there's one fixed bar, the statusline, with four big buttons: sections,
+   :terminal, agent and links. The tabs sit at the top of the page and scroll away with
+   it, all of them showing. Everything you tap is at least 44px, and no text is smaller
+   than 13px. Computers (900px and up) don't use any of this.
+   ===================================================================== */
+
+/* The statusline's links are for phones; computers have the tabline for this. */
+.ll-link {
+  display: none;
+}
+
+@media (max-width: 899.98px) {
+  :root {
+    --tab-h: 0px;   /* nothing is pinned to the top any more */
+    --mail-h: 0px;  /* the email bar is hidden */
+    --ll-h: 48px;
+  }
+
+  /* With no bar at the top, section links don't need to leave room for one. */
+  html:has(body.ide) {
+    scroll-padding-top: 0;
+  }
+
+  /* ----- The tabs: part of the page, all visible, nothing to scroll sideways ----- */
+  .tabline {
+    position: static;
+    height: auto;
+    flex-wrap: wrap;
+  }
+  .tabline .brand,
+  .tabline .tabline-out {
+    display: none;
+  }
+  .tabline .nav-links {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    overflow: visible;
+  }
+  .tabline .nav-links li a {
+    flex: 1;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 0.5ch;
+    font-size: 0.8125rem;
+    border-bottom: 1px solid var(--nv-split);
+  }
+  .tabline-mail {
+    flex: 1 0 auto;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 1ch;
+    font-size: 0.875rem;
+    border-left: 0;
+  }
+  .tabline-mail::after {
+    content: none;
+  }
+
+  /* The terminal page keeps just the way home and its own tab, so the code starts near
+     the top. */
+  .term-page .tabline .brand {
+    display: flex;
+    min-height: 44px;
+    font-size: 0.875rem;
+  }
+  .term-page .tabline .brand::before {
+    content: "\2190\00a0"; /* an arrow back */
+  }
+  .term-page .tabline .nav-links {
+    display: flex;
+    flex: none;
+  }
+  .term-page .tabline .nav-links li:not(:last-child) {
+    display: none;
+  }
+  .term-page .tabline .nav-links li a {
+    padding: 0 1.6ch;
+  }
+
+  /* ----- The one bar ----- */
+  .mail-bar {
+    display: none;
+  }
+  .lualine {
+    font-size: 0.875rem;
+  }
+  .ll-link,
+  .ll-sheet {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 1ch;
+    border-left: 1px solid #000;
+    background: #22262a;
+    color: var(--c-ink);
+    font-size: 0.875rem;
+  }
+  .ll-link:hover {
+    text-decoration: none;
+  }
+  .ll-terminal {
+    background: var(--c-green);
+    color: #000;
+  }
+  .ll-file,
+  .ll-pos,
+  .ll-cmd {
+    display: none;
+  }
+  /* The home page has the :terminal page instead of the small terminal sheet, and its
+     mode says nothing useful here. The terminal page keeps both: its session uses them. */
+  .ide:not(.term-page) .ll-mode,
+  .ide:not(.term-page) .ll-sheet[data-sheet="term"] {
+    display: none;
+  }
+
+  /* ----- The sheets ----- */
+  .pane-head,
+  .term-pane .pane-head,
+  .links-pane .pane-head {
+    height: auto;
+    min-height: 44px;
+    padding-block: 0;
+    padding-right: 0;
+    font-size: 0.8125rem;
+  }
+  .sheet-close {
+    width: 44px;
+    height: 44px;
+  }
+  .pane-action {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 0.8125rem;
+  }
+  .pane-action + .sheet-close {
+    margin-left: 0;
+  }
+  .agent-asks a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 0.8125rem;
+  }
+  .agent-input input {
+    height: 44px;
+  }
+  .msg-tool,
+  .msg-think,
+  .agent-note,
+  .term-out {
+    font-size: 0.8125rem;
+  }
+
+  /* ----- The hero: everything above the bar on a normal phone ----- */
+  .ide .hero,
+  .ide:has(.mail-bar) .hero {
+    min-height: 0;
+    padding-block: 2rem 1rem;
+  }
+  .ide .hero-status {
+    font-size: 0.8125rem;
+    letter-spacing: 0;
+  }
+  .ide .hero-actions {
+    gap: 0.75rem;
+  }
+  .ide .button,
+  .ide .hero .link-arrow,
+  #contact .link-arrow {
+    min-height: 48px;
+    padding: 0 1rem;
+    font-size: 0.8125rem;
+    letter-spacing: 0;
+  }
+  /* The cube gets what's left of the first screen, so the bar never covers it. */
+  .hero-cube {
+    height: clamp(150px, calc(100svh - 580px), 440px);
+    margin-top: 1rem;
+  }
+
+  /* ----- Sections ----- */
+  /* The list and the 3D graph are the views that fit, so there's nothing to switch. */
+  .view-toggle {
+    display: none;
+  }
+  .ide .contrib figcaption::before,
+  .ide .contrib figcaption::after {
+    content: none;
+  }
+  .ide .contrib figcaption,
+  .ide .contrib-legend,
+  .ide .strength .card-label,
+  .ide #work .card-grid .card .card-label,
+  .ide .card .card-links a,
+  .ide .site-footer,
+  .ide .gutter,
+  .ascii-intro-hint {
+    font-size: 0.8125rem;
+  }
+  /* Small enough that a long repo name and its comma stay on one line. */
+  .ide .overview-repos {
+    font-size: 0.8125rem;
+  }
+  .ide .card .card-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .ide .overview-repos a,
+  .ide .qa dd a,
+  .ide .site-footer a:not([hidden]) {
+    display: inline-block;
+    padding-block: 12px;
+    line-height: 20px;
+  }
+  /* The graphs' text shrinks with them, so it's drawn bigger to end up at 13px. */
+  .contrib:not(.overview) text {
+    font-size: 15px;
+  }
+  .overview text {
+    font-size: 13px;
+  }
+}
+
+/* The cross shrinks to about 70% on a phone, so its labels need more. */
+@media (max-width: 480px) {
+  .overview text {
+    font-size: 18px;
+  }
+  /* Each percentage sits right above its name (the server sets the heights), so the
+     bigger letters need a little more space between the two lines. */
+  .overview text[y="23"],
+  .overview text[y="122"] {
+    transform: translateY(-7px);
+  }
+  .overview text[y="236"] {
+    transform: translateY(7px);
+  }
+}
+
+/* Wide enough for the six tabs in one row. */
+@media (min-width: 600px) and (max-width: 899.98px) {
+  .tabline .nav-links {
+    grid-template-columns: repeat(6, auto);
+  }
+}
+
+/* Small tablets: the project list stacks like it does on phones. Five columns don't fit
+   here; names broke in half and the descriptions were cut off. */
+@media (min-width: 720px) and (max-width: 899.98px) {
+  .ide #work .card-grid.is-list > .card {
+    grid-template-columns: 10.5ch minmax(0, 1fr);
+    grid-template-areas:
+      "num name"
+      ". label"
+      ". desc"
+      ". links";
+    row-gap: 6px;
+  }
+  #work .card-grid.is-list .card p:not(.card-label):not(.card-links) {
+    white-space: normal;
+  }
+}
+
+/* Short phones: no room for the cube on the first screen, so it goes. */
+@media (max-width: 899.98px) and (max-height: 700px) {
+  .hero-cube {
+    display: none;
+  }
+}
+
+/* The narrowest phones shrink the cross further still. */
+@media (max-width: 350px) {
+  .overview text {
+    font-size: 23px;
+  }
+}

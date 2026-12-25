@@ -105,10 +105,12 @@
          - the links split beside it: my links, always on screen
          - the statusline at the very bottom: mode, branch, file, clock and how far down
          Without the script you still get the editor, the tabs and a still transcript;
-         on phones the agent, terminal and links open as sheets from the statusline. -->
+         on phones the tabs sit at the top of the page and scroll away with it, and the
+         statusline is the one bar that stays: it goes back to the tabs, opens the
+         :terminal page, and opens the agent and links as sheets. -->
 
     <!-- The tabline (bufferline): each "buffer" is a section of the page. -->
-    <nav class="site-nav tabline" aria-label="Sections">
+    <nav class="site-nav tabline" id="tabs" aria-label="Sections">
       <a class="brand" href="#top">coding<em>_squrl</em></a>
       <ul class="nav-links">
         <!-- Each href="#something" jumps to the element with id="something". -->
@@ -422,7 +424,7 @@
       <form class="agent-input" hidden>
         <label class="visually-hidden" for="agent-q">Ask the agent about my work</label>
         <span class="agent-caret" aria-hidden="true">&gt;</span>
-        <input id="agent-q" type="text" autocomplete="off" spellcheck="false" maxlength="200" placeholder="ask about my work…">
+        <input id="agent-q" type="text" autocomplete="off" autocapitalize="none" enterkeyhint="go" spellcheck="false" maxlength="200" placeholder="ask about my work…">
       </form>
       <!-- Said plainly, since typed questions leave the page. Shown only when the real agent is on. -->
       <p class="agent-note" hidden>Answered by an AI (Llama 3.1 on Cloudflare) from this page only. It can be wrong.</p>
@@ -483,13 +485,15 @@
       </ul>
     </nav>
 
-    <!-- The email bar: pinned just above the statusline (and above the terminal on
-         computers), so my email never scrolls away on any screen. -->
+    <!-- The email bar: pinned just above the terminal on computers, so my email never
+         scrolls away. Phones only have room for one bar, so there it's hidden, and my email
+         is with the tabs at the top, in the contact section and in the footer. -->
     <p class="mail-bar"><span class="mail-bar-label" aria-hidden="true">:email</span> <a href="mailto:squrl@codingsqurl.com">squrl@codingsqurl.com</a></p>
 
     <!-- The statusline (lualine). Mode, branch and file on the left; the open-to-work
-         light, a live clock and how far down you are on the right. On phones it also
-         holds the buttons that open the agent and the terminal. -->
+         light, a live clock and how far down you are on the right. On phones it's four
+         big buttons instead: back to the tabs, the :terminal page, the agent and the links.
+         The first two are plain links, so they work without the script. -->
     <div class="lualine">
       <span class="ll-mode" aria-hidden="true">NORMAL</span>
       <span class="ll-branch" aria-hidden="true">main</span>
@@ -497,6 +501,8 @@
       <span class="ll-open" aria-hidden="true"><span class="status-dot"></span>open to work</span>
       <span class="nav-clock" aria-hidden="true"></span>
       <span class="ll-pos" aria-hidden="true">Top</span>
+      <a class="ll-link" href="#tabs">sections</a>
+      <a class="ll-link ll-terminal" href="terminal">:terminal</a>
       <button class="ll-sheet" type="button" data-sheet="agent" aria-controls="agent" aria-expanded="false">agent</button>
       <button class="ll-sheet" type="button" data-sheet="term" aria-controls="term" aria-expanded="false">term</button>
       <button class="ll-sheet" type="button" data-sheet="links" aria-controls="links" aria-expanded="false">links</button>
