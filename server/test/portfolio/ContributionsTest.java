@@ -58,7 +58,7 @@ final class ContributionsTest {
             equal(9, projects.get(0).total());
             equal(6, projects.get(0).months()[10]);
 
-            String svg = Contributions.byMonth(projects, "2026", LocalDate.of(2026, 12, 26));
+            String svg = Contributions.projects(projects, "2026", LocalDate.of(2026, 12, 26));
             contains(svg, "<title>6 commits to big in November.</title>");
             contains(svg, "<title>No commits to small in November.</title>");
             contains(svg, "<b>small</b> 1 commit</li>");
@@ -67,9 +67,9 @@ final class ContributionsTest {
         });
 
         test("no projects graph without GitHub's API, and names are escaped", () -> {
-            equal("", Contributions.projects(List.of(), List.of(), "2026", LocalDate.of(2026, 12, 26)));
+            equal("", Contributions.projects(List.of(), "2026", LocalDate.of(2026, 12, 26)));
             var odd = new Contributions.Project("<b>x", new int[] {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
-            lacks(Contributions.projects(List.of(odd), List.of(), "2025", LocalDate.of(2026, 12, 26)), "<b>x");
+            lacks(Contributions.projects(List.of(odd), "2025", LocalDate.of(2026, 12, 26)), "<b>x");
         });
 
         test("reads the total, commas and all", () -> {

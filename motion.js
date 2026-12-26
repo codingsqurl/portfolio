@@ -695,46 +695,20 @@
   if (bars) mm.add(MOTION_OK, function () { bars.show(true); return function () { bars.show(false); }; });
 
   // ===== My projects as a network =====
-  // The first view of the projects panel: a 3D network you can turn (network.js), with the
-  // months above as the other view. network.js is only fetched when the panel is close to
-  // being on screen.
-  var networkBox = projectFigure && $(".network", projectFigure);
+  // The top of the activity page (network.js). It's the only page that has it, so it's the
+  // only one that fetches the script. If the script can't be fetched, the space kept for the
+  // drawing closes up and its list of links is still there.
+  var networkBox = $(".network");
   if (networkBox) {
-    var network = null, networkAsked = false, projectView = "network";
-    var projectCaption = $("figcaption", projectFigure), networkCaption = projectCaption.textContent;
-    var hasMonths = !!$(".projects-key", projectFigure);
-    var chooseProjects = function (view) {
-      projectView = view;
-      projectFigure.classList.toggle("is-network", view === "network");
-      projectFigure.classList.toggle("is-months", view === "months");
-      projectCaption.textContent = view === "network" ? networkCaption : projectCaption.dataset.months;
-      if (network) network.show(view === "network");
-      // The bars couldn't measure themselves while they were hidden.
-      if (view === "months" && bars && projectFigure.classList.contains("is-3d")) bars.show(true);
+    var networkScript = document.createElement("script");
+    var noNetwork = function () { networkBox.classList.add("is-plain"); };
+    networkScript.src = networkBox.dataset.src;
+    networkScript.onload = function () {
+      var network = window.projectNetwork(networkBox);
+      if (network) network.show(true); else noNetwork();
     };
-    if (hasMonths) viewToggle("network", chooseProjects, "network");
-    else chooseProjects("network");
-
-    var loadNetwork = function () {
-      if (networkAsked) return;
-      networkAsked = true;
-      var script = document.createElement("script");
-      script.src = networkBox.dataset.src;
-      script.onload = function () {
-        network = window.projectNetwork(networkBox);
-        if (network) network.show(projectView === "network");
-      };
-      // Without the drawing, its list of links is still there.
-      document.head.appendChild(script);
-    };
-    if ("IntersectionObserver" in window) {
-      var networkWatch = new IntersectionObserver(function (entries) {
-        if (!entries.some(function (e) { return e.isIntersecting; })) return;
-        networkWatch.disconnect();
-        loadNetwork();
-      }, { rootMargin: "600px 0px" });
-      networkWatch.observe(projectFigure);
-    } else loadNetwork();
+    networkScript.onerror = noNetwork;
+    document.head.appendChild(networkScript);
   }
 
   // ===== The contribution graph as a 3D skyline =====

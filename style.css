@@ -3714,61 +3714,97 @@ body.ide::before {
 
 /* =====================================================================
    My projects as a network (2026-12-26)
-   The server writes a list of links (Network.java); network.js draws them as a 3D network
-   above it. The panel shows either the network or the months, never both.
+   The top of the activity page. The server writes a list of links (Network.java) and
+   network.js draws them as a 3D network over most of the first screen. There's no box round
+   it: the canvas is see-through and its edges fade into the page.
    ===================================================================== */
-.contrib.is-network .contrib-scroll,
-.contrib.is-network .contrib-3d,
-.contrib.is-network .projects-key,
-.contrib.is-months .network {
-  display: none;
+.ide .network-hero {
+  position: relative;
+  padding: 0;
+  /* What's left of the first screen, less room for the key to show underneath. */
+  --network-h: clamp(420px, calc(100vh - var(--tab-h) - var(--ll-h) - 130px), 980px);
+  --network-h: clamp(420px, calc(100svh - var(--tab-h) - var(--ll-h) - 130px), 980px);
+  --side: clamp(20px, 5.5vw, 58px);
 }
-.projects .view-toggle:not([hidden]) {
-  display: flex; /* on phones too: both views fit there */
-  margin: 0 0 14px;
-  font-family: var(--font-mono);
+/* The title floats over the top. A drag or a click goes through it to the network. */
+.network-words {
+  position: relative;
+  z-index: 1;
+  padding: clamp(24px, 5vh, 52px) var(--side) 0;
+  pointer-events: none;
 }
-.projects .view-toggle button {
-  min-height: 32px;
+.ide .network-words h1 {
+  max-width: none;
+  margin-bottom: 0.25em;
+  font-size: clamp(1.7rem, 4.2vw, 3.4rem);
+  text-shadow: 0 0 14px var(--nv-bg), 0 0 14px var(--nv-bg);
 }
-/* The drawing's height is set by network.js. This keeps its place until then, so nothing
-   below it moves when it arrives. */
-.is-network .network {
-  min-height: clamp(360px, 40vw, 580px);
+.ide .network-words .lead {
+  max-width: none;
+  margin: 0;
+  text-shadow: 0 0 10px var(--nv-bg), 0 0 10px var(--nv-bg);
 }
 .network-stage {
-  position: relative;
-  border: 1px solid var(--nv-split);
-  background: radial-gradient(closest-side, #12141f, var(--nv-bg));
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--network-h);
+}
+/* The space for the drawing is kept from the first paint, so nothing jumps when it arrives.
+   Without scripts there's no drawing, and no space for one. */
+.network {
+  padding: 24px var(--side) 0;
+}
+@media (scripting: enabled) {
+  .network:not(.is-plain) {
+    padding-top: 0;
+  }
+  .network-hero:has(.network:not(.is-plain)) .network-words {
+    height: var(--network-h);
+  }
 }
 .network-stage canvas {
   display: block;
   width: 100%;
+  height: 100%;
   cursor: grab;
   touch-action: pan-y; /* a finger turns it sideways and still scrolls the page up and down */
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+  /* Fades out on every side, longest at the bottom, where the page carries on. */
+  --fade-x: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+  --fade-y: linear-gradient(transparent, #000 9%, #000 86%, transparent);
+  -webkit-mask-image: var(--fade-x), var(--fade-y);
+  mask-image: var(--fade-x), var(--fade-y);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
 }
 .network-stage canvas:active { cursor: grabbing; }
 .network-stage canvas.is-link { cursor: pointer; }
-.network-stage canvas:focus-visible {
+/* On the stage, since the canvas's own outline would fade out with its edges. */
+.network-stage canvas:focus-visible { outline: none; }
+.network-stage:has(canvas:focus-visible) {
   outline: 2px solid var(--c-green);
-  outline-offset: 2px;
+  outline-offset: -4px;
+}
+.network-foot {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 3ch;
 }
 .network-tools {
-  position: absolute;
-  right: 8px;
-  top: 8px;
   display: flex;
-  gap: 4px;
+  margin: 0 -1.2ch 0 auto;
 }
 .network-tools button {
   min-width: 32px;
   height: 32px;
-  padding: 0 1ch;
-  border: 1px solid var(--nv-split);
-  background: var(--nv-float);
+  padding: 0 1.2ch;
+  border: 0;
+  background: none;
   color: var(--nv-dim);
   font-family: var(--font-mono);
   font-size: 0.8125rem;
@@ -3786,8 +3822,8 @@ body.ide::before {
 .network-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 2.4ch;
-  margin: 14px 0 0;
+  gap: 4px 2.4ch;
+  margin: 0;
   padding: 0;
   list-style: none;
   font-family: var(--font-mono);
@@ -3808,11 +3844,12 @@ body.ide::before {
 .network-key .network-topic { background: var(--page-contact); }
 /* Two lines are kept for it, so the page doesn't jump as you move from node to node. */
 .network-note {
-  margin: 10px 0 0;
+  margin: 6px 0 0;
   min-height: 3em;
   font-size: 0.8125rem;
   color: var(--c-ink);
 }
+.network-list { margin-top: 6px; }
 .network-list a {
   display: inline-block;
   padding: 4px 0;
@@ -3824,13 +3861,6 @@ body.ide::before {
 .network-list a.network-hub { color: #a5adff; }
 .network-list a:hover { color: var(--c-gold); }
 @media (max-width: 899.98px) {
-  /* A row of their own, so they don't cover any of the network on a small screen. */
-  .network-tools {
-    position: static;
-    justify-content: flex-end;
-    padding: 4px;
-    border-bottom: 1px solid var(--nv-split);
-  }
   .network-list a { padding: 8px 0; }
   .network-note { min-height: 4.5em; }
 }

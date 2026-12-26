@@ -9,7 +9,6 @@ import static portfolio.Check.test;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -77,19 +76,19 @@ final class NetworkTest {
             lacks(html, "\"y");
         });
 
-        test("the switch only shows when there are two views, and each works without the other", () -> {
-            var month = List.of(new Contributions.Project("shop", new int[] {3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}));
-            LocalDate today = LocalDate.of(2026, 12, 26);
-            String both = Contributions.projects(month, sample(), "2026", today);
-            contains(both, "data-toggle=\"network\"");
-            contains(both, "data-months=\"Commits by project in 2026\"");
-            // On January 1st there are no commits yet, but there are still projects.
-            String january = Contributions.projects(List.of(), sample(), "2027", LocalDate.of(2027, 1, 1));
-            contains(january, "class=\"network\"");
-            lacks(january, "data-toggle");
-            String months = Contributions.projects(month, List.of(), "2026", today);
-            contains(months, "<figcaption>Commits by project in 2026</figcaption>");
-            lacks(months, "network");
+        test("a refresh swaps the network, or keeps the saved one when GitHub sent no projects", () -> {
+            String page = "<h1>hi</h1>" + Network.START + "saved" + Network.END + "after";
+            String fresh = Network.insert(page, sample());
+            contains(fresh, ">shop<");
+            lacks(fresh, "saved");
+            contains(fresh, Network.END + "after");
+            equal(page, Network.insert(page, List.of()));
+        });
+
+        test("the network is the first thing on the activity page, above the contribution graph", () -> {
+            String page = Files.readString(Path.of("activity.html"));
+            isTrue(Network.PATTERN.matcher(page).find(), "it has its markers");
+            isTrue(page.indexOf(Network.START) < page.indexOf(Contributions.START), "it's above the graph");
         });
 
         test("the request to GitHub has as many closing brackets as opening ones", () -> {

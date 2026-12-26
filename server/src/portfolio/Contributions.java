@@ -357,7 +357,7 @@ final class Contributions {
                 + count + " " + noun + " in " + calendar.period() + "\">" + labels + squares + "</svg></div>\n"
                 + "              <p class=\"contrib-legend\" aria-hidden=\"true\">Less <span class=\"contrib-l0\"></span><span class=\"contrib-l1\"></span><span class=\"contrib-l2\"></span><span class=\"contrib-l3\"></span><span class=\"contrib-l4\"></span> More</p>\n"
                 + "            </figure>\n"
-                + projects(calendar.projects(), calendar.network(), calendar.period(), LocalDate.now(ZoneOffset.UTC))
+                + projects(calendar.projects(), calendar.period(), LocalDate.now(ZoneOffset.UTC))
                 + overview(calendar.overview())
                 + activity(days, LocalDate.now(ZoneOffset.UTC))
                 + "          ";
@@ -371,33 +371,8 @@ final class Contributions {
     static final int P_TOP = 20;
     static final int P_MAX = 8; // as many projects as there are colours in style.css
 
-    /** "My projects": the network (Network.java) and the commits month by month, in one panel
-     *  with a switch between them. With only one of the two, there's nothing to switch. */
-    static String projects(List<Project> all, List<Network.Node> network, String period, LocalDate today) {
-        String map = Network.html(network);
-        String months = byMonth(all, period, today);
-        if (map.isEmpty() && months.isEmpty()) {
-            return "";
-        }
-        String commits = "Commits by project in " + period;
-        // Hidden until motion.js runs, since the buttons do nothing without it.
-        String toggle = map.isEmpty() || months.isEmpty() ? ""
-                : "              <div class=\"view-toggle\" role=\"group\" aria-label=\"Show my projects as\" data-toggle=\"network\" hidden>\n"
-                + "                <button type=\"button\" data-view=\"network\" aria-pressed=\"true\">Network</button>\n"
-                + "                <button type=\"button\" data-view=\"months\" aria-pressed=\"false\">By month</button>\n"
-                + "              </div>\n";
-        return "\n"
-                + "            <figure class=\"contrib projects\">\n"
-                + (map.isEmpty() ? "              <figcaption>" + commits
-                // motion.js swaps the caption along with the view.
-                : "              <figcaption data-months=\"" + commits + "\">My projects, and what they're made with")
-                + "</figcaption>\n"
-                + toggle + map + months
-                + "            </figure>\n";
-    }
-
-    /** What I worked on, month by month. Empty without data. */
-    static String byMonth(List<Project> all, String period, LocalDate today) {
+    /** "Commits by project": what I worked on, month by month. Empty without data. */
+    static String projects(List<Project> all, String period, LocalDate today) {
         List<Project> shown = all.subList(0, Math.min(P_MAX, all.size()));
         if (shown.isEmpty()) {
             return "";
@@ -448,10 +423,14 @@ final class Contributions {
             key.append("<li><span class=\"project-").append(row).append("\" aria-hidden=\"true\"></span><b>")
                     .append(Html.escape(project.name())).append("</b> ").append(commits(project.total())).append("</li>");
         }
-        return "              <div class=\"contrib-scroll\"><svg viewBox=\"0 0 " + P_WIDTH + " "
-                + (P_TOP + shown.size() * P_ROW) + "\" role=\"img\" aria-label=\"Commits to each project in " + period + ", month by month. The totals are listed below.\">"
+        return "\n"
+                + "            <figure class=\"contrib projects\">\n"
+                + "              <figcaption>Commits by project in " + period + "</figcaption>\n"
+                + "              <div class=\"contrib-scroll\"><svg viewBox=\"0 0 " + P_WIDTH + " "
+                + (P_TOP + shown.size() * P_ROW) + "\" role=\"img\" aria-label=\"Commits to each project, month by month. The totals are listed below.\">"
                 + labels + cells + "</svg></div>\n"
-                + "              <ul class=\"projects-key\">" + key + "</ul>\n";
+                + "              <ul class=\"projects-key\">" + key + "</ul>\n"
+                + "            </figure>\n";
     }
 
     private static String commits(int count) {
@@ -647,8 +626,10 @@ final class Contributions {
         return PATTERN.matcher(page).find();
     }
 
-    /** Returns the page with the graph between the markers swapped for a fresh one. */
+    /** Returns the page with the graph between the markers swapped for a fresh one, and the
+     *  project network too. */
     static String insertGraph(String page, Calendar calendar) {
-        return PATTERN.matcher(page).replaceAll(Matcher.quoteReplacement(START + graph(calendar) + END));
+        page = PATTERN.matcher(page).replaceAll(Matcher.quoteReplacement(START + graph(calendar) + END));
+        return Network.insert(page, calendar.network());
     }
 }

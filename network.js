@@ -1,12 +1,16 @@
-// The network on the activity page: me in the middle, my projects around me, and the
+// The network at the top of the activity page: me in the middle, my projects around me, and the
 // languages, tools and topics each one uses, floating in 3D like Obsidian's graph view.
 //
 // It reads the plain list of links the server wrote into the page (Network.java) and draws
-// it on a canvas, with no library. motion.js loads this file when the graph is about to be
-// seen, and only on the activity page.
+// it on a canvas, with no library. motion.js loads this file, only on the activity page. The
+// canvas is see-through and fades out at its edges (style.css), so there's no box: the nodes
+// drift in the page itself.
 //
 // - Drag to turn it, scroll or pinch to zoom, point at (or tap) a node to light up what it's
 //   connected to. Clicking a project opens its GitHub page; clicking the middle opens Discord.
+// - It fills most of the first screen, so it never holds on to the page's scrolling: on a
+//   phone, swiping up or down scrolls and swiping sideways turns it. With a mouse, the wheel
+//   only zooms in from the top of the page, and scrolls down as usual unless you've zoomed.
 // - Projects that share a language, tool or topic are pulled together, because both are
 //   pulled toward it.
 // - Every link is also in the list underneath, for keyboards and screen readers. Moving to
@@ -24,6 +28,7 @@
   };
   var MONO = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
   var MAX_ZOOM = 5;
+  var TILT = 0.28; // looking down on it a little, in radians
   var DRIFT = 0.07; // how fast it turns by itself, in radians a second
 
   function el(tag, className, text) {
@@ -121,6 +126,14 @@
       var k = far ? Math.pow(far, 0.8) / far / reach : 0;
       n.x *= k; n.y *= k; n.z *= k;
     });
+    // How far it really reaches sideways (at any turn) and up and down (at the opening tilt),
+    // so it can fill the space it's given.
+    net.across = net.high = 0.01;
+    nodes.forEach(function (n) {
+      var out = Math.sqrt(n.x * n.x + n.z * n.z);
+      net.across = Math.max(net.across, out);
+      net.high = Math.max(net.high, Math.abs(n.y) * Math.cos(TILT) + out * Math.sin(TILT));
+    });
   }
 
   // A soft round light in one colour, drawn once and then stamped, which is much quicker than
@@ -179,7 +192,6 @@
       pause.setAttribute("aria-label", paused ? "Start the drifting" : "Pause the drifting");
       wake();
     });
-    stage.appendChild(tools);
     var key = el("ul", "network-key");
     key.setAttribute("aria-hidden", "true");
     kinds.forEach(function (k) {
@@ -194,13 +206,17 @@
     note.textContent = HINT;
     var list = box.querySelector(".network-list");
     box.insertBefore(stage, list);
-    box.insertBefore(key, list);
+    var under = el("div", "network-foot");
+    under.appendChild(key);
+    under.appendChild(tools);
+    box.insertBefore(under, list);
     box.insertBefore(note, list);
     box.classList.add("is-drawn");
 
     // ----- Turning, zooming and drawing -----
     var W = 0, H = 0;
-    var yaw = 0.5, pitch = 0.28, zoom = 1, panX = 0, panY = 0;
+    var top = 0, foot = 0, midY = 0, scale = 1;       // where the title ends, the middle, and how big nodes are
+    var yaw = 0.5, pitch = TILT, zoom = 1, panX = 0, panY = 0;
     var zoomGoal = 1, aim = { x: 0, y: 0 }; // where the zoom is heading, and the spot it keeps still
     var spinX = 0, spinY = 0;               // what's left of a flick
     var grown = still.matches ? 1 : 0;      // 0..1: it opens out from the middle the first time
@@ -211,9 +227,15 @@
     function size() {
       W = stage.clientWidth;
       if (!W) return false;
-      H = Math.round(clamp(W * 0.62, 360, 580));
+      H = stage.clientHeight; // style.css says how tall
+      // The title floats over the top, so the network keeps to the space under it.
+      var words = document.querySelector(".network-words .lead");
+      var under = words ? words.getBoundingClientRect().bottom - stage.getBoundingClientRect().top : 0;
+      top = clamp(under, 0, H * 0.5);
+      foot = H * 0.94; // the last bit is where it fades into the page
+      midY = (top + foot) / 2;
+      scale = clamp(Math.min(W, foot - top) / 420, 0.85, 1.5);
       var dpr = Math.min(2, window.devicePixelRatio || 1);
-      canvas.style.height = H + "px";
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -225,8 +247,8 @@
       var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
       // As wide as the box allows and as tall as it allows, so it's never a small ball in a
       // wide box. The room at the sides is for the names.
-      var tall = H / 2 - 34;
-      var wide = Math.min(W / 2 - Math.min(56, W * 0.11), tall * 1.6);
+      var tall = ((foot - top) / 2 - 30) / net.high;
+      var wide = Math.min((W / 2 - Math.min(110, W * 0.13)) / net.across, tall * 1.9);
       var open = 1 - Math.pow(1 - grown, 3);
       net.nodes.forEach(function (n, i) {
         // Each node bobs a little on its own, so it floats rather than spins like a globe.
@@ -238,10 +260,10 @@
         var ry = y * cp - rz * sp, near = y * sp + rz * cp;
         var k = 2.9 / (2.9 - near) * open;
         n.sx = W / 2 + panX + rx * wide * k * zoom;
-        n.sy = H / 2 + panY + ry * tall * k * zoom;
+        n.sy = midY + panY + ry * tall * k * zoom;
         n.near01 = clamp((near + 1) / 2, 0, 1);
         n.depth = near;
-        n.sr = n.r * (0.72 + 0.42 * n.near01) * Math.pow(zoom, 0.6) * (0.4 + 0.6 * open) * (W < 500 ? 0.82 : 1);
+        n.sr = n.r * (0.72 + 0.42 * n.near01) * Math.pow(zoom, 0.6) * (0.4 + 0.6 * open) * scale;
       });
     }
 
@@ -276,6 +298,7 @@
     // more important ones go first, and a name that would cover another waits.
     function chooseLabels() {
       // Nothing's name goes over the middle.
+      var edge = W * 0.06; // clear of where the sides fade out
       var hub = net.hub, taken = [[hub.sx - hub.sr, hub.sy - hub.sr, hub.sx + hub.sr, hub.sy + hub.sr]];
       var rank = function (n) { return (n === picked ? 8 : 0) + (n === net.hub ? 4 : n.link ? 2 : 0) + (picked && lit(n) ? 3 : 0) + n.near01; };
       net.nodes.slice().sort(function (a, b) { return rank(b) - rank(a); }).forEach(function (n) {
@@ -299,15 +322,15 @@
           x = places[tries[t]][0];
           y = places[tries[t]][1];
           // A name near an edge slides in, rather than being cut off.
-          if (tries[t] < 2 && n.sx > 0 && n.sx < W) x = clamp(x, 4, W - n.wide - 4);
-          else if (tries[t] > 1 && (x < 4 || x + n.wide > W - 4)) continue;
+          if (tries[t] < 2 && n.sx > 0 && n.sx < W) x = clamp(x, edge, W - n.wide - edge);
+          else if (tries[t] > 1 && (x < edge || x + n.wide > W - edge)) continue;
           clear = !hits(taken, x + slack, y + slack, x + n.wide - slack, y + 16 - slack);
           if (clear) n.side = tries[t];
         }
         // The lit one and the middle always have their name, whatever it covers.
         if (!clear && (n === picked || n === hub)) {
           clear = true;
-          x = clamp(places[0][0], 4, W - n.wide - 4);
+          x = clamp(places[0][0], edge, W - n.wide - edge);
           y = places[0][1];
         }
         n.lx = x;
@@ -342,7 +365,7 @@
         ctx.globalCompositeOperation = "source-over";
         // Solid underneath, so the links don't show through a dimmed node.
         ctx.globalAlpha = 1;
-        ctx.fillStyle = "#101214";
+        ctx.fillStyle = "#0b0c0d";
         ctx.beginPath();
         ctx.arc(n.sx, n.sy, n.sr, 0, Math.PI * 2);
         ctx.fill();
@@ -448,7 +471,7 @@
     function zoomTo(goal, x, y) {
       goal = clamp(goal, 1, MAX_ZOOM);
       aim.x = x == null ? 0 : x - W / 2;
-      aim.y = y == null ? 0 : y - H / 2;
+      aim.y = y == null ? 0 : y - midY;
       zoomGoal = goal;
       wake();
     }
@@ -520,11 +543,11 @@
       f.y = at.y;
       moved += Math.abs(dx) + Math.abs(dy);
       if (fingers.length === 2) {
-        var now = gap(), midX = (fingers[0].x + fingers[1].x) / 2, midY = (fingers[0].y + fingers[1].y) / 2;
+        var now = gap(), midX = (fingers[0].x + fingers[1].x) / 2, handY = (fingers[0].y + fingers[1].y) / 2;
         if (pinch) {
           var next = clamp(zoom * now / pinch, 1, MAX_ZOOM);
           panX = midX - W / 2 - (midX - W / 2 - panX) * next / zoom + dx / 2;
-          panY = midY - H / 2 - (midY - H / 2 - panY) * next / zoom + dy / 2;
+          panY = handY - midY - (handY - midY - panY) * next / zoom + dy / 2;
           zoom = zoomGoal = next;
           keepInside();
         }
@@ -564,13 +587,15 @@
       if (n && n.link && (!byFinger || again || n === net.hub)) n.link.click();
     });
 
-    // The wheel zooms, but only once the mouse has moved on the graph: scrolling down the page
-    // and passing over it shouldn't get you stuck. Zoomed right out, it scrolls the page again.
+    // The wheel zooms, but scrolling the page comes first. It only zooms once the mouse has
+    // moved on the graph since the last scroll, and, coming back up, once the page is at the
+    // top. Zoomed right out, scrolling down goes down the page.
     window.addEventListener("scroll", function () { scrolled = 1; }, { passive: true });
     canvas.addEventListener("wheel", function (e) {
       if (scrolled && !e.ctrlKey) return; // ctrlKey is also how a trackpad pinch arrives
       var goal = clamp(zoomGoal * Math.exp(-clamp(e.deltaY * (e.deltaMode ? 16 : 1), -120, 120) * (e.ctrlKey ? 0.012 : 0.0035)), 1, MAX_ZOOM);
       if (goal === zoomGoal && !e.ctrlKey) return;
+      if (zoomGoal === 1 && window.scrollY > 4 && !e.ctrlKey) return;
       e.preventDefault();
       var at = spot(e);
       zoomTo(goal, at.x, at.y);

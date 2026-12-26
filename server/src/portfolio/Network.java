@@ -7,13 +7,19 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
- * The network of my projects on the activity page: me in the middle, linked to my Discord,
+ * The network of my projects at the top of the activity page: me in the middle, linked to my Discord,
  * my projects around me, and the languages, tools and topics each one uses.
  *
  * What's written into the page is a plain list of links, so it works without a script and
- * from the keyboard. network.js reads that same list and draws it in 3D.
+ * from the keyboard. network.js reads that same list and draws it in 3D. It goes between
+ * these two comments in activity.html:
+ *
+ *     <!-- GITHUB-NETWORK -->
+ *     <!-- /GITHUB-NETWORK -->
  */
 final class Network {
     private Network() {}
@@ -24,6 +30,17 @@ final class Network {
     // which is the link the rest of the site already uses.
     static final String DISCORD_URL = "PUT-THE-DISCORD-INVITE-LINK-HERE";
     static final String DISCORD_PROFILE = "https://discord.com/users/557407919063433217";
+
+    static final String START = "<!-- GITHUB-NETWORK -->";
+    static final String END = "<!-- /GITHUB-NETWORK -->";
+    static final Pattern PATTERN = Pattern.compile(Pattern.quote(START) + ".*?" + Pattern.quote(END), Pattern.DOTALL);
+
+    /** Returns the page with the network swapped for a fresh one. Without any projects (GitHub
+     *  only lists them with a token) the saved one stays, since it's the top of the page. */
+    static String insert(String page, List<Node> projects) {
+        if (projects.isEmpty()) return page;
+        return PATTERN.matcher(page).replaceAll(Matcher.quoteReplacement(START + "\n" + html(projects) + "        " + END));
+    }
 
     static String discord() {
         return DISCORD_URL.startsWith("https://") ? DISCORD_URL : DISCORD_PROFILE;
@@ -121,7 +138,7 @@ final class Network {
             uses.addAll(project.tools());
             uses.addAll(project.topics());
             String commits = String.format(Locale.US, "%,d", project.commits()) + (project.commits() == 1 ? " commit" : " commits") + " on main";
-            items.append("                <li><a href=\"").append(Html.escape(project.url()))
+            items.append("            <li><a href=\"").append(Html.escape(project.url()))
                     .append("\" target=\"_blank\" rel=\"noopener\" data-commits=\"").append(project.commits())
                     .append("\" data-languages=\"").append(joined(project.languages()))
                     .append("\" data-tools=\"").append(joined(project.tools()))
@@ -131,16 +148,16 @@ final class Network {
                     .append(uses.isEmpty() ? "" : ", " + Html.escape(String.join(", ", uses)))
                     .append(" (opens in a new tab)</span></a></li>\n");
         }
-        // data-src, not src: motion.js loads the script when the graph is about to be seen. The
-        // server adds the file's fingerprint to it, like it does for the other scripts.
-        return "              <div class=\"network\" data-src=\"network.js\">\n"
-                + "                <ul class=\"network-list\">\n"
-                + "                <li><a class=\"network-hub\" href=\"" + Html.escape(discord())
+        // data-src, not src: motion.js loads the script once the page is up. The server
+        // adds the file's fingerprint to it, like it does for the other scripts.
+        return "        <div class=\"network\" data-src=\"network.js\">\n"
+                + "          <ul class=\"network-list\">\n"
+                + "            <li><a class=\"network-hub\" href=\"" + Html.escape(discord())
                 + "\" target=\"_blank\" rel=\"noopener\">" + Projects.USER + " on Discord"
                 + "<span class=\"visually-hidden\"> (opens in a new tab)</span></a></li>\n"
                 + items
-                + "                </ul>\n"
-                + "              </div>\n";
+                + "          </ul>\n"
+                + "        </div>\n";
     }
 
     private static String joined(Collection<String> names) {
