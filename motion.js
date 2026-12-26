@@ -4,12 +4,19 @@
 // - Everything is visible without it. If this script fails, the page still works and
 //   looks right; it just doesn't move.
 // - Hardly any text moves. The motion is on the UI: buttons, panels, the graph, the nav.
-// - People who've asked their device for less motion get no sliding or bouncing. They
-//   still get the scroll progress line and the nav highlight, which show where they are.
+// - People who've asked their device for less motion get no sliding or bouncing.
 // - Pointer effects (buttons leaning toward the cursor, the light on the panels) only
 //   run on computers with a mouse, since phones have no cursor to follow.
 
 (function () {
+  // The site used to be one long page, so links to its sections are still out there. These
+  // go to the page that section is on now. (About and strengths are still on the home page.)
+  var MOVED = { "#work": "work", "#activity": "activity", "#contact": "contact" };
+  if (document.body.getAttribute("data-page") === "home" && MOVED[location.hash]) {
+    location.replace(MOVED[location.hash]);
+    return;
+  }
+
   if (!window.gsap) return;
 
   var gsap = window.gsap;
@@ -71,6 +78,33 @@
   var mm = gsap.matchMedia();
   var isHome = !!$(".hero");
   var isTerminal = document.body.classList.contains("term-page");
+  var isIde = document.body.classList.contains("ide");
+
+  // The pages, and the file name each one goes by in the tabs. "here" is the open one.
+  var PAGES = {
+    home: { href: "./", file: "README.md" },
+    work: { href: "work", file: "work.md" },
+    activity: { href: "activity", file: "activity.md" },
+    contact: { href: "contact", file: "contact.md" }
+  };
+  var here = document.body.getAttribute("data-page");
+
+  // Gets a page of this site to read things from: the open one straight away, another by
+  // fetching it (once; after that it's kept). The hero's cube and the agent use this, so
+  // what they show always comes from the real page.
+  var fetched = {};
+  function readPage(name) {
+    if (name === here) return Promise.resolve(document);
+    if (!fetched[name]) {
+      fetched[name] = fetch(PAGES[name].href).then(function (res) {
+        if (!res.ok) throw new Error(name + " page: " + res.status);
+        return res.text();
+      }).then(function (html) { return new DOMParser().parseFromString(html, "text/html"); });
+      // If it didn't work, forget it, so the next question tries again.
+      fetched[name].catch(function () { delete fetched[name]; });
+    }
+    return fetched[name];
+  }
 
   // On the terminal page the open buffer, :terminal, is the last tab; on a phone the tab
   // bar scrolls, so start it scrolled to the end, where that tab is.
@@ -498,24 +532,27 @@
     viewToggle("projects", function (view) { projectGrid.classList.toggle("is-list", view === "list"); }, "list");
   }
 
-  var yearFigure = $(".github-panel .contrib:not(.overview):not(.activity)");
+  var YEAR = ".github-panel .contrib:not(.overview):not(.activity):not(.projects)";
+  var yearFigure = $(YEAR);
 
   // ===== Everyone: the GitHub cube behind the hero =====
   // A faint ASCII cube, turning slowly, whose faces are this year's contribution squares
-  // (ascii.js, heroCube). The days are read from the graph on this page, so it always
+  // (ascii.js, heroCube). The days are read from the graph on the activity page, so it always
   // matches. It's decoration, so screen readers skip it; less motion gets it standing still.
+  // Its space is kept from the start, so nothing moves when the days arrive.
   var heroEl = $(".hero");
-  if (heroEl && yearFigure && window.Ascii) {
-    var dayLevels = $$("svg rect", yearFigure).map(function (r) {
-      return Number(((r.getAttribute("class") || "").match(/contrib-l(\d)/) || [0, 0])[1]);
-    });
-    if (dayLevels.length) {
-      var cubeCanvas = document.createElement("canvas");
-      cubeCanvas.className = "hero-cube";
-      cubeCanvas.setAttribute("aria-hidden", "true");
-      heroEl.appendChild(cubeCanvas); // under the name and buttons
+  if (heroEl && window.Ascii) {
+    var cubeCanvas = document.createElement("canvas");
+    cubeCanvas.className = "hero-cube";
+    cubeCanvas.setAttribute("aria-hidden", "true");
+    heroEl.appendChild(cubeCanvas); // under the name and buttons
+    readPage("activity").then(function (doc) {
+      var dayLevels = $$(YEAR + " svg rect", doc).map(function (r) {
+        return Number(((r.getAttribute("class") || "").match(/contrib-l(\d)/) || [0, 0])[1]);
+      });
+      if (!dayLevels.length) throw new Error("no days in the graph");
       window.Ascii.heroCube(cubeCanvas, dayLevels);
-    }
+    }).catch(function () { cubeCanvas.remove(); });
   }
   var sky = yearFigure && skyline(yearFigure);
   if (sky) {
@@ -525,6 +562,195 @@
       sky.show(view === "2d" ? false : view);
     }, "3d");
   }
+
+  // ===== Blocks, for both 3D graphs =====
+  // A block is { day: what it stands for (with a "label"), faces: [{ points, colour }] }.
+  function darken(hex, f) {
+    var n = parseInt(hex.slice(1), 16);
+    var c = [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { return Math.round(v * f); });
+    return "rgb(" + c.join(",") + ")";
+  }
+  function paintBlocks(ctx, blocks) {
+    blocks.forEach(function (block) {
+      block.faces.forEach(function (f) {
+        ctx.fillStyle = f.colour;
+        ctx.beginPath();
+        f.points.forEach(function (pt, i) { if (i) ctx.lineTo(pt[0], pt[1]); else ctx.moveTo(pt[0], pt[1]); });
+        ctx.closePath();
+        ctx.fill();
+      });
+    });
+  }
+  function inside(x, y, pts) {
+    var is = false;
+    for (var i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      if ((pts[i][1] > y) !== (pts[j][1] > y) &&
+          x < (pts[j][0] - pts[i][0]) * (y - pts[i][1]) / (pts[j][1] - pts[i][1]) + pts[i][0]) is = !is;
+    }
+    return is;
+  }
+  // The block drawn at a point. They're painted back to front, so the last one is nearest.
+  function blockAt(blocks, x, y) {
+    for (var i = blocks.length - 1; i >= 0; i--) {
+      if (blocks[i].faces.some(function (f) { return inside(x, y, f.points); })) return blocks[i];
+    }
+    return null;
+  }
+
+  // ===== Commits by project, as 3D bars =====
+  // Months run one way and projects the other; a bar is as tall as that month's commits. The
+  // numbers come from the flat graph the server drew. Drag it (or use the arrow keys) to turn
+  // it. It only redraws when it's turned, so it costs nothing while it sits there.
+  function projectBars(figure) {
+    var cells = $$(".contrib-scroll rect", figure);
+    var canvas = document.createElement("canvas");
+    var ctx = canvas.getContext && canvas.getContext("2d");
+    if (!cells.length || !ctx) return null;
+
+    var months = cells.map(function (c) { return Number(c.dataset.month); });
+    var from = Math.min.apply(null, months);
+    var cols = Math.max.apply(null, months) - from + 1;
+    var rows = 1 + Math.max.apply(null, cells.map(function (c) { return Number(c.dataset.row); }));
+    var most = Math.max.apply(null, cells.map(function (c) { return Number(c.dataset.count); }));
+    var TALL = 4.2, HALF = 0.36;
+    var bars = cells.map(function (c) {
+      var n = Number(c.dataset.count);
+      var colour = n ? getComputedStyle(c).getPropertyValue("--bar").trim() : "#1b222c";
+      return {
+        x: Number(c.dataset.month) - from - (cols - 1) / 2,
+        z: Number(c.dataset.row) - (rows - 1) / 2,
+        h: n ? Math.max(0.15, TALL * n / most) : 0.04,
+        top: darken(colour, 1), light: darken(colour, 0.78), dark: darken(colour, 0.58),
+        label: $("title", c).textContent
+      };
+    });
+    var NAMES = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+
+    var wrap = document.createElement("div");
+    wrap.className = "contrib-3d";
+    canvas.className = "can-turn";
+    canvas.tabIndex = 0;
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", "The same graph as 3D bars. The arrow keys turn it.");
+    wrap.appendChild(canvas);
+    var hint = document.createElement("p");
+    hint.className = "projects-hint";
+    hint.setAttribute("aria-live", "polite");
+    hint.textContent = "Drag to turn it.";
+    wrap.appendChild(hint);
+    var flat = $(".contrib-scroll", figure);
+    flat.parentNode.insertBefore(wrap, flat.nextSibling);
+
+    var yaw = -0.55, pitch = 0.5;
+    var reach = Math.hypot(cols / 2, rows / 2) + 0.4; // how far the corners get as it turns
+    var drawn = [], queued = false, turned = [];
+
+    function render() {
+      queued = false;
+      var W = wrap.clientWidth;
+      if (!W) return;
+      var H = Math.round(Math.max(250, Math.min(420, W * 0.6)));
+      var dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.style.height = H + "px";
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+      var F = reach * 7;
+      // Sized for the widest and tallest it can be at any angle, so it doesn't grow and shrink.
+      var scale = Math.min((W - 24) / (2.3 * reach), (H - 44) / (2 * reach * Math.sin(0.5) + TALL));
+      var midY = H / 2 + scale * TALL * cp * 0.38;
+      var depth = function (x, z) { return x * sy + z * cy; };
+      var proj = function (x, y, z) {
+        var back = depth(x, z);
+        var k = scale * F / (F - (y * sp + back * cp));
+        return [W / 2 + (x * cy - z * sy) * k, midY - (y * cp - back * sp) * k];
+      };
+      // A side faces you if its corners run clockwise on screen.
+      var facing = function (p) {
+        return (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[1][1] - p[0][1]) * (p[2][0] - p[0][0]) < 0;
+      };
+      drawn = bars.slice().sort(function (a, b) { return depth(a.x, a.z) - depth(b.x, b.z); }).map(function (b) {
+        var x0 = b.x - HALF, x1 = b.x + HALF, z0 = b.z - HALF, z1 = b.z + HALF, h = b.h;
+        var side = function (ax, az, bx, bz, colour) {
+          return { points: [proj(ax, 0, az), proj(bx, 0, bz), proj(bx, h, bz), proj(ax, h, az)], colour: colour };
+        };
+        var faces = [side(x0, z1, x1, z1, b.dark), side(x1, z1, x1, z0, b.light),
+          side(x1, z0, x0, z0, b.dark), side(x0, z0, x0, z1, b.light)].filter(function (f) { return facing(f.points); });
+        faces.push({ points: [proj(x0, h, z0), proj(x1, h, z0), proj(x1, h, z1), proj(x0, h, z1)], colour: b.top });
+        return { day: b, faces: faces };
+      });
+      ctx.clearRect(0, 0, W, H);
+      paintBlocks(ctx, drawn);
+
+      // The months, along whichever long edge is nearest.
+      ctx.fillStyle = "#8b9199";
+      ctx.font = '13px "IBM Plex Mono", ui-monospace, Menlo, monospace';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      var edge = (cy >= 0 ? 1 : -1) * (rows / 2 + 0.35);
+      var last = null;
+      for (var m = 0; m < cols; m++) {
+        var at = proj(m - (cols - 1) / 2, 0, edge);
+        // Seen from the end they bunch up, so skip any that would overlap.
+        if (last && Math.hypot((at[0] - last[0]) / 30, (at[1] - last[1]) / 14) < 1) continue;
+        ctx.fillText(NAMES[from + m], at[0], at[1] + 8);
+        last = at;
+      }
+    }
+    function redraw() { if (!queued) { queued = true; requestAnimationFrame(render); } }
+    function turn(dx, dy) {
+      yaw += dx;
+      pitch = Math.max(0.2, Math.min(1.2, pitch + dy));
+      turned.forEach(function (fn) { fn(); });
+      redraw();
+    }
+
+    var grip = null;
+    canvas.addEventListener("pointerdown", function (e) {
+      grip = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 };
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener("pointermove", function (e) {
+      if (!grip || e.pointerId !== grip.id) return;
+      var dx = e.clientX - grip.x, dy = e.clientY - grip.y;
+      grip.x = e.clientX;
+      grip.y = e.clientY;
+      grip.moved += Math.abs(dx) + Math.abs(dy);
+      if (grip.moved > 4) turn(dx * 0.01, e.pointerType === "touch" ? 0 : dy * 0.006);
+    });
+    canvas.addEventListener("pointerup", function (e) {
+      // A tap, not a drag: say what's under the finger (a mouse gets the tooltip).
+      if (grip && grip.moved <= 4) {
+        var r = canvas.getBoundingClientRect();
+        var hit = blockAt(drawn, e.clientX - r.left, e.clientY - r.top);
+        if (hit) hint.textContent = hit.day.label;
+      }
+      grip = null;
+    });
+    canvas.addEventListener("pointercancel", function () { grip = null; });
+    canvas.addEventListener("keydown", function (e) {
+      var by = { ArrowLeft: [-0.15, 0], ArrowRight: [0.15, 0], ArrowUp: [0, -0.1], ArrowDown: [0, 0.1] }[e.key];
+      if (!by) return;
+      e.preventDefault();
+      turn(by[0], by[1]);
+    });
+    if (window.matchMedia("(pointer: coarse)").matches) hint.textContent = "Swipe to turn it. Tap a bar for its count.";
+    window.addEventListener("resize", redraw);
+    if (document.fonts) document.fonts.ready.then(redraw);
+
+    return {
+      canvas: canvas,
+      dayAt: function (x, y) { return grip && grip.moved > 4 ? null : blockAt(drawn, x, y); },
+      onTurn: function (fn) { turned.push(fn); },
+      show: function (on) { figure.classList.toggle("is-3d", on); if (on) render(); }
+    };
+  }
+  var projectFigure = $(".contrib.projects");
+  var bars = projectFigure && projectBars(projectFigure);
+  // Less motion gets the flat graph.
+  if (bars) mm.add(MOTION_OK, function () { bars.show(true); return function () { bars.show(false); }; });
 
   // ===== The contribution graph as a 3D skyline =====
   // Every day of the year is a block, as tall as that day was busy (the counts come from
@@ -548,7 +774,10 @@
       var title = $("title", r);
       var count = title ? Number((title.textContent.match(/^(\d+)/) || [0, 0])[1]) : 0;
       var level = Number(((r.getAttribute("class") || "").match(/contrib-l(\d)/) || [0, 0])[1]);
-      return { col: Math.round((xs[i] - minX) / PITCH), row: Math.round((ys[i] - minY) / PITCH), n: count, level: level };
+      return {
+        col: Math.round((xs[i] - minX) / PITCH), row: Math.round((ys[i] - minY) / PITCH),
+        n: count, level: level, label: title ? title.textContent : ""
+      };
     });
     var cols = 1 + Math.max.apply(null, days.map(function (d) { return d.col; }));
     var rows = 7;
@@ -561,11 +790,6 @@
 
     // GitHub's dark-theme greens; the sides are the same colour in shade.
     var TOPS = ["#1b222c", "#0e4a20", "#1f7a35", "#2ea043", "#56d364"];
-    var darken = function (hex, f) {
-      var n = parseInt(hex.slice(1), 16);
-      var c = [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { return Math.round(v * f); });
-      return "rgb(" + c.join(",") + ")";
-    };
     var FRONT = TOPS.map(function (c) { return darken(c, 0.62); });
     var SIDE = TOPS.map(function (c) { return darken(c, 0.8); });
 
@@ -611,6 +835,9 @@
     });
 
     var showing = false; // false, "3d" or "ascii"
+
+    // Where each day was last drawn, back to front, so the one under the cursor can be found.
+    var drawn = [];
 
     // ----- The ASCII view -----
     // The year printed like terminal output: each day is a two-character block shaded by
@@ -660,8 +887,11 @@
       dayLabels.forEach(function (d) { ctx.fillText(d.text, 8, top + d.row * lineH); });
 
       var tick = Math.floor(performance.now() / 50);
+      drawn = [];
       days.forEach(function (d) {
         var x = left + d.col * perWeek * cw, y = top + d.row * lineH;
+        var x1 = x + 2 * cw, y0 = y - lineH * 0.08, y1 = y + lineH * 0.92;
+        drawn.push({ day: d, faces: [{ points: [[x, y0], [x1, y0], [x1, y1], [x, y1]], colour: INK[d.level] }] });
         // While decoding, each day shows a flickering code glyph until its column's turn.
         var at = (d.col / cols) * 0.8 + ((d.row * 7 + d.col * 13) % 10) / 50;
         if (asciiBoot < at) {
@@ -700,22 +930,16 @@
         var pt = place(x, y, z);
         return [ox + pt[0] * scale, oy + pt[1] * scale];
       };
-      var poly = function (pts, colour) {
-        ctx.fillStyle = colour;
-        ctx.beginPath();
-        ctx.moveTo(pts[0][0], pts[0][1]);
-        for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-        ctx.closePath();
-        ctx.fill();
-      };
-
-      order.forEach(function (d) {
+      drawn = order.map(function (d) {
         var h = d.h;
         var x0 = d.x - a, x1 = d.x + a, z0 = d.z - a, z1 = d.z + a;
-        poly([proj(x0, 0, z1), proj(x1, 0, z1), proj(x1, h, z1), proj(x0, h, z1)], FRONT[d.level]);
-        poly([proj(x1, 0, z1), proj(x1, 0, z0), proj(x1, h, z0), proj(x1, h, z1)], SIDE[d.level]);
-        poly([proj(x0, h, z0), proj(x1, h, z0), proj(x1, h, z1), proj(x0, h, z1)], TOPS[d.level]);
+        return { day: d, faces: [
+          { points: [proj(x0, 0, z1), proj(x1, 0, z1), proj(x1, h, z1), proj(x0, h, z1)], colour: FRONT[d.level] },
+          { points: [proj(x1, 0, z1), proj(x1, 0, z0), proj(x1, h, z0), proj(x1, h, z1)], colour: SIDE[d.level] },
+          { points: [proj(x0, h, z0), proj(x1, h, z0), proj(x1, h, z1), proj(x0, h, z1)], colour: TOPS[d.level] }
+        ] };
       });
+      paintBlocks(ctx, drawn);
     }
 
     var booting = null;
@@ -725,6 +949,9 @@
     });
 
     return {
+      canvas: canvas,
+      // The day drawn at a point on the canvas (the nearest one, where blocks overlap).
+      dayAt: function (x, y) { return blockAt(drawn, x, y); },
       show: function (on) {
         var was = showing;
         showing = on;
@@ -757,77 +984,6 @@
     $$(".github-panel .contrib, .chips").forEach(function (el) { restWatch.observe(el); });
   }
 
-  // ===== Everyone: show where you are on the page =====
-
-  if (isHome && ScrollTrigger) {
-    var nav = $(".site-nav");
-
-    // A thin rasta-coloured line along the bottom of the nav that fills as you scroll.
-    var progress = document.createElement("div");
-    progress.className = "scroll-progress";
-    progress.setAttribute("aria-hidden", "true");
-    nav.appendChild(progress);
-    gsap.fromTo(progress, { scaleX: 0 }, {
-      scaleX: 1,
-      ease: "none",
-      scrollTrigger: { start: 0, end: "max", scrub: 0.3 }
-    });
-
-    // A glass pill that slides under the nav link for the section you're reading.
-    var links = $(".nav-links");
-    var pill = document.createElement("span");
-    pill.className = "nav-pill";
-    pill.setAttribute("aria-hidden", "true");
-    links.appendChild(pill);
-
-    var current = null;
-    var reduce = window.matchMedia(LESS_MOTION).matches;
-
-    function highlight(link) {
-      if (link === current) return;
-      if (current) current.removeAttribute("aria-current");
-      current = link;
-      if (!link) {
-        gsap.to(pill, { autoAlpha: 0, duration: 0.2, overwrite: true });
-        return;
-      }
-      link.setAttribute("aria-current", "location");
-      var wasHidden = Number(gsap.getProperty(pill, "opacity")) === 0;
-      var place = { x: link.offsetLeft - 10, width: link.offsetWidth + 20 };
-      // The first time it appears, it fades in where it is; after that it slides.
-      if (wasHidden || reduce) gsap.set(pill, place);
-      gsap.to(pill, {
-        x: place.x,
-        width: place.width,
-        autoAlpha: 1,
-        duration: reduce ? 0 : 0.45,
-        ease: ARRIVE,
-        overwrite: true
-      });
-    }
-
-    gsap.set(pill, { autoAlpha: 0 });
-    $$('.nav-links a[href^="#"]').forEach(function (link) {
-      var section = $(link.getAttribute("href"));
-      if (!section) return;
-      ScrollTrigger.create({
-        trigger: section,
-        start: "top 55%",
-        end: "bottom 55%",
-        onToggle: function (self) {
-          if (self.isActive) highlight(link);
-          else if (current === link) highlight(null);
-        }
-      });
-    });
-
-    // Fonts and resizing move the links, so put the pill back under the right one.
-    ScrollTrigger.addEventListener("refresh", function () {
-      if (!current) return;
-      gsap.set(pill, { x: current.offsetLeft - 10, width: current.offsetWidth + 20 });
-    });
-  }
-
   // ===== Full motion =====
 
   mm.add(MOTION_OK, function () {
@@ -835,18 +991,18 @@
     var activityCleanup = null;
     var terminalCleanup = null;
 
-    if (isHome) {
+    if (isIde && !isTerminal) {
       // Hero: the page's one big moment. "Hi, I'm" fades up, then the name types in like a
       // terminal: a gold caret runs ahead of the letters, blinks twice when it's done and
       // goes. Then the line under it, the buttons and the "Open to work" light settle in.
       // With the ASCII intro, this waits until the scan line uncovers the page.
-      if (!introPlaying) startHero();
+      if (isHome && !introPlaying) startHero();
 
-      // Each section's heading decodes from scrambled code glyphs the first time it comes
+      // Each heading decodes from scrambled code glyphs the first time it comes
       // into view, an echo of the intro (ascii.js, decode). The letters keep their places.
       if (window.Ascii) {
         afterIntro(function () {
-          $$("main h2").forEach(function (h) {
+          $$("main h1, main h2:not(.visually-hidden)").forEach(function (h) {
             onFirstView(h, function () { window.Ascii.decode(h, 0.9); }, 24);
           });
         });
@@ -857,7 +1013,7 @@
 
       // The year replays: the contribution squares fill in week by week, January first.
       // Only their size animates, so the CSS twinkle (which uses opacity) carries on.
-      var graph = $(".github-panel .contrib:not(.overview):not(.activity) svg");
+      var graph = $(".github-panel .contrib:not(.overview):not(.activity):not(.projects) svg");
       if (graph) {
         var days = $$("rect", graph);
         var xs = days.map(function (d) { return parseFloat(d.getAttribute("x")) || 0; });
@@ -915,7 +1071,7 @@
 
     // The rasta glow behind the page drifts as you scroll, each colour at its own depth,
     // so the background feels alive instead of painted on.
-    var glow = isHome || isTerminal ? null : makeGlow(); // the editor pages have no glow
+    var glow = isIde ? null : makeGlow(); // the editor pages have no glow
     if (glow && ScrollTrigger) {
       glow.blobs.forEach(function (blob, i) {
         gsap.to(blob, {
@@ -955,24 +1111,27 @@
   mm.add(MOTION_OK + " and " + MOUSE, function () {
     // Buttons lean a little toward the cursor, and squish when pressed.
     $$(".button").forEach(function (button) {
-      var toX = gsap.quickTo(button, "x", { duration: 0.4, ease: "power3.out" });
-      var toY = gsap.quickTo(button, "y", { duration: 0.4, ease: "power3.out" });
+      var toX = gsap.quickTo(button, "x", { duration: 0.16, ease: "power2.out" });
+      var toY = gsap.quickTo(button, "y", { duration: 0.16, ease: "power2.out" });
 
       button.addEventListener("pointermove", function (e) {
+        // Measured from where the button rests, not from where it has leaned to.
         var r = button.getBoundingClientRect();
-        toX((e.clientX - (r.left + r.width / 2)) * 0.2);
-        toY((e.clientY - (r.top + r.height / 2)) * 0.3 - 1);
+        var restX = r.left + r.width / 2 - gsap.getProperty(button, "x");
+        var restY = r.top + r.height / 2 - gsap.getProperty(button, "y");
+        toX((e.clientX - restX) * 0.12);
+        toY((e.clientY - restY) * 0.2 - 2);
       });
       button.addEventListener("pointerleave", function () {
         toX(0);
         toY(0);
-        gsap.to(button, { scale: 1, duration: 0.3, ease: "power3.out" });
+        gsap.to(button, { scale: 1, duration: 0.15, ease: "power2.out" });
       });
       button.addEventListener("pointerdown", function () {
-        gsap.to(button, { scale: 0.94, duration: 0.1, ease: "power2.out" });
+        gsap.to(button, { scale: 0.95, duration: 0.08, ease: "power2.out" });
       });
       button.addEventListener("pointerup", function () {
-        gsap.to(button, { scale: 1, duration: 0.45, ease: "back.out(3)" });
+        gsap.to(button, { scale: 1, duration: 0.2, ease: "back.out(3)" });
       });
     });
 
@@ -994,39 +1153,170 @@
       }, { passive: true });
     }
 
-    // Contribution squares pop when you point at them.
-    var squares = $(".github-panel .contrib:not(.overview):not(.activity) svg");
-    if (squares) {
-      squares.addEventListener("pointerover", function (e) {
-        if (e.target.tagName.toLowerCase() !== "rect") return;
-        gsap.fromTo(e.target, { scale: 1 }, {
-          scale: 1.7, duration: 0.14, ease: "power2.out", yoyo: true, repeat: 1,
-          transformOrigin: "50% 50%", overwrite: true
-        });
-      });
-    }
-
-    // A soft light follows the cursor across the dark panels.
-    $$(".card-grid, .strengths-banner, .github-panel, .qa").forEach(function (panel) {
-      panel.classList.add("spotlight");
-      panel.addEventListener("pointermove", function (e) {
-        var r = panel.getBoundingClientRect();
-        gsap.to(panel, {
-          "--mx": (e.clientX - r.left) + "px",
-          "--my": (e.clientY - r.top) + "px",
-          "--spot": 1,
-          duration: 0.35,
-          ease: "power3.out",
-          overwrite: "auto"
-        });
-      });
-      panel.addEventListener("pointerleave", function () {
-        gsap.to(panel, { "--spot": 0, duration: 0.5, ease: "power2.out" });
-      });
+    // A soft light follows the cursor across the cards and the dark panels. It's a patch of
+    // light that slides (a transform), trimmed to the panel; style.css fades it in and out.
+    var lights = $$(".card, .strength, .github-panel .contrib, .qa").map(function (panel) {
+      var box = document.createElement("span");
+      box.className = "hover-light";
+      box.setAttribute("aria-hidden", "true");
+      var light = document.createElement("i");
+      box.appendChild(light);
+      panel.appendChild(box);
+      var move = function (e) {
+        var r = box.getBoundingClientRect();
+        light.style.transform = "translate(" + (e.clientX - r.left) + "px," + (e.clientY - r.top) + "px)";
+      };
+      panel.addEventListener("pointerenter", move);
+      panel.addEventListener("pointermove", move);
+      return box;
     });
 
     return function () {
-      $$(".spotlight").forEach(function (panel) { panel.classList.remove("spotlight"); });
+      lights.forEach(function (box) { box.remove(); });
+    };
+  });
+
+  // The arrow in "View code →" gets its own <span>, so it can step forward on its own.
+  $$(".card-links a").forEach(function (a) {
+    var words = a.lastChild;
+    if (!words || words.nodeType !== 3 || !/→\s*$/.test(words.nodeValue)) return;
+    words.nodeValue = words.nodeValue.replace(/\s*→\s*$/, "");
+    var arrow = document.createElement("span");
+    arrow.className = "link-go";
+    arrow.textContent = "\u00a0→"; // a space that phones' flex layout can't drop
+    a.appendChild(arrow);
+  });
+
+  // iPhones only show a pressed state (:active, in style.css) if the page listens for touches.
+  document.addEventListener("touchstart", function () {}, { passive: true });
+
+  // The graphs: point at a day and it stands out, with a tooltip that's there at once. Less
+  // motion gets the same, without the movement.
+  mm.add(MOUSE, function () {
+    var panel = $(".github-panel");
+    if (!panel) return;
+    var moves = window.matchMedia(MOTION_OK).matches;
+    var SVG = "http://www.w3.org/2000/svg";
+
+    var tip = document.createElement("div");
+    tip.className = "graph-tip";
+    tip.setAttribute("aria-hidden", "true"); // the graphs describe themselves already
+    var tipText = document.createElement("span");
+    tip.appendChild(tipText);
+    document.body.appendChild(tip);
+
+    // Above the day (r, its box on screen), or below it if there's no room.
+    function showTip(text, r) {
+      tipText.textContent = text;
+      var w = tip.offsetWidth, h = tip.offsetHeight;
+      var x = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+      var y = r.top - h - 10;
+      if (y < 40) y = r.bottom + 10;
+      tip.style.transform = "translate(" + Math.round(x) + "px," + Math.round(y) + "px)";
+      tip.classList.add("is-on");
+    }
+
+    // Only one day stands out at a time. "undo" puts the last one back.
+    var on = null, undo = null, leaving = 0;
+    function clear() {
+      clearTimeout(leaving);
+      leaving = 0;
+      if (undo) undo();
+      on = undo = null;
+      tip.classList.remove("is-on");
+    }
+    // The gaps between days are 3px wide, so wait a moment before letting go of one: moving
+    // to its neighbour shouldn't make the tooltip blink.
+    function leave() {
+      if (on && !leaving) leaving = setTimeout(clear, 70);
+    }
+    function pick(key, text, r, lift) {
+      clearTimeout(leaving);
+      leaving = 0;
+      if (on === key) return;
+      if (undo) undo();
+      on = key;
+      undo = lift();
+      showTip(text, r);
+    }
+
+    // The flat graph, the line and the cross: each day or dot carries its words in a <title>.
+    // That's also the browser's own slow tooltip, so it's taken out while ours is showing.
+    function overMark(e) {
+      var mark = e.target;
+      var title = mark.querySelector && mark.querySelector("title");
+      if (mark === on) { pick(mark); return; }
+      if (!title || !/^(rect|circle)$/.test(mark.tagName)) { leave(); return; }
+      pick(mark, title.textContent, mark.getBoundingClientRect(), function () {
+        title.remove();
+        var copy = mark.cloneNode(false);
+        copy.classList.add("cell-lift");
+        mark.ownerSVGElement.appendChild(copy); // last, so it's on top of its neighbours
+        if (moves) {
+          gsap.fromTo(copy, { scale: 1, transformOrigin: "50% 50%" },
+            { scale: mark.tagName === "rect" ? 1.6 : 2, duration: 0.14, ease: "power2.out" });
+        }
+        return function () {
+          gsap.killTweensOf(copy);
+          copy.remove();
+          mark.appendChild(title);
+        };
+      });
+    }
+
+    // The 3D and ASCII graphs are pictures, so the drawing says which day is under the cursor.
+    function overPicture(e) {
+      var picture = e.currentTarget === (bars && bars.canvas) ? bars : sky;
+      var r = picture.canvas.getBoundingClientRect();
+      var hit = picture.dayAt(e.clientX - r.left, e.clientY - r.top);
+      if (!hit) { leave(); return; }
+      var xs = [], ys = [];
+      hit.faces.forEach(function (f) { f.points.forEach(function (pt) { xs.push(pt[0]); ys.push(pt[1]); }); });
+      var left = r.left + Math.min.apply(null, xs), right = r.left + Math.max.apply(null, xs);
+      var top = r.top + Math.min.apply(null, ys), bottom = r.top + Math.max.apply(null, ys);
+      pick(hit.day, hit.day.label, { left: left, top: top, bottom: bottom, width: right - left }, function () {
+        var svg = document.createElementNS(SVG, "svg");
+        svg.setAttribute("class", "day-lift");
+        svg.setAttribute("aria-hidden", "true");
+        svg.style.width = r.width + "px";
+        svg.style.height = r.height + "px";
+        hit.faces.forEach(function (f) {
+          var shape = document.createElementNS(SVG, "polygon");
+          shape.setAttribute("points", f.points.join(" "));
+          shape.setAttribute("fill", f.colour);
+          svg.appendChild(shape);
+        });
+        picture.canvas.parentNode.appendChild(svg);
+        if (moves) gsap.fromTo(svg, { y: 0 }, { y: -4, duration: 0.14, ease: "power2.out" });
+        return function () { gsap.killTweensOf(svg); svg.remove(); };
+      });
+    }
+
+    var svgs = $$(".contrib-scroll svg, .overview svg", panel);
+    svgs.forEach(function (svg) {
+      svg.addEventListener("pointerover", overMark);
+      svg.addEventListener("pointerleave", leave);
+    });
+    var pictures = [sky, bars].filter(Boolean);
+    pictures.forEach(function (p) {
+      p.canvas.addEventListener("pointermove", overPicture);
+      p.canvas.addEventListener("pointerleave", leave);
+    });
+    if (bars) bars.onTurn(clear); // the bar has moved out from under its tooltip
+    window.addEventListener("scroll", clear, { passive: true });
+
+    return function () {
+      clear();
+      svgs.forEach(function (svg) {
+        svg.removeEventListener("pointerover", overMark);
+        svg.removeEventListener("pointerleave", leave);
+      });
+      pictures.forEach(function (p) {
+        p.canvas.removeEventListener("pointermove", overPicture);
+        p.canvas.removeEventListener("pointerleave", leave);
+      });
+      window.removeEventListener("scroll", clear);
+      tip.remove();
     };
   });
 
@@ -1077,6 +1367,10 @@
     "    return 0;",
     "}"
   ];
+
+  // How many times faster the program is typed than a person would. Only the code itself:
+  // the shell commands, nvim's :wq and the pauses between steps keep their own timings.
+  var CODE_SPEED = 3;
 
   // Splits a line of C++ into coloured pieces: [{ cls, text }]. Leading spaces come out
   // as their own piece, flagged indent, since nvim's autoindent puts them in at once.
@@ -1215,7 +1509,7 @@
 
       var bytes = 0;
       for (var i = 0; i < lines.length; i++) {
-        if (i > 0) { openLine(); statusPos(i + 1, 1); await wait(90 + Math.random() * 90); }
+        if (i > 0) { openLine(); statusPos(i + 1, 1); await wait((90 + Math.random() * 90) / CODE_SPEED); }
         var col = 0;
         var pieces = cppTokens(lines[i]);
         for (var p = 0; p < pieces.length; p++) {
@@ -1233,7 +1527,7 @@
             col++;
             statusPos(i + 1, col + 1);
             if (llFile) llFile.textContent = file + " [+]";
-            await wait((/[;{}]/.test(ch) ? 90 : 0) + 16 + Math.random() * 34);
+            await wait(((/[;{}]/.test(ch) ? 90 : 0) + 16 + Math.random() * 34) / CODE_SPEED);
           }
         }
         bytes += lines[i].length + 1;
@@ -1585,117 +1879,75 @@
     };
   }
 
-  // ===== The nvim session (home page) =====
-  // index.html lays the page out like an agentic coding session in Neovim. This draws
+  // ===== The nvim session =====
+  // The HTML lays each page out like an agentic coding session in Neovim. This draws
   // the parts that need a script:
   // - the gutter's relative line numbers, the cursorline and a thin scrollbar
-  // - the statusline: which buffer you're in, how far down, and the mode
+  // - the statusline: how far down you are, and the mode
   // - the terminal: a command runs the first time you reach each section. What it prints
   //   is read from the page, so it's always the same as what's on screen.
-  // - the agent: it replays its opening, then answers questions about the page and jumps
-  //   the editor to the answer. Its answers are also read from the page; nothing is made up.
+  // - the agent: it replays its opening on the home page, then answers questions. If the
+  //   answer is on this page it jumps there; if not, it reads the page that has it and links
+  //   to it. Its answers are always read from the site; nothing is made up.
   // - on phones, the agent and terminal open as sheets from the statusline.
-  var ide = document.body.classList.contains("ide") ? (function () {
+  var ide = isIde ? (function () {
     var editor = $("#editor");
     var gutter = $(".gutter", editor);
     var agent = $("#agent");
     var log = $(".agent-log", agent);
     var termOut = $("#term .term-out");
     var mode = $(".ll-mode");
-    var fileEl = $(".ll-file");
     var posEl = $(".ll-pos");
-    var metaEl = $(".pane-meta", agent);
     var reduce = window.matchMedia(LESS_MOTION).matches;
     var LINE = 24;
 
-    var BUFFERS = [
-      { id: "top", file: "README.md" },
-      { id: "strengths", file: "strengths.md" },
-      { id: "work", file: "work.md" },
-      { id: "activity", file: "activity.md" },
-      { id: "contact", file: "contact.md" },
-      { id: "about", file: "about.md" }
-    ].filter(function (b) { return $("#" + b.id); });
+    // The sections of the open page, top to bottom, and the terminal command each one runs.
+    var SECTIONS = [
+      { id: "top" },
+      { id: "about", run: "about" },
+      { id: "strengths", run: "strengths" },
+      { id: "work", run: "latest" },
+      { id: "activity" },
+      { id: "contact" }
+    ].filter(function (s) { return $("#" + s.id); });
 
     var text = function (el) { return el ? el.textContent.replace(/\s+/g, " ").trim() : ""; };
-    var texts = function (sel) { return $$(sel).map(text); };
+    var texts = function (sel, doc) { return $$(sel, doc).map(text); };
     var wait = function (ms) { return new Promise(function (r) { setTimeout(r, reduce ? 0 : ms); }); };
 
-    // ----- What the terminal runs, and what the agent says, for each section -----
-    var projects = function () { return texts("#work .card h3"); };
-    var tools = function () { return texts(".chips li"); };
-    var contribs = function () { return text($(".contrib figcaption")); };
-    var github = function () { var a = $("#contact .button"); return a ? a.href : "https://github.com/codingsqurl"; };
+    // ----- What the terminal runs for each section -----
+    // Each is given the page to read from ("doc").
+    var projects = function (doc) { return texts("#work .card h3", doc); };
 
     var COMMANDS = {
-      strengths: function () { return ["grep '^##' strengths.md", texts(".strength h3").map(function (t) { return "## " + t; })]; },
-      work: function () { return ["ls ~/projects", [{ text: projects().join("  "), cls: "out-blue" }]]; },
-      activity: function () { return ["gh contributions --year", [contribs()]]; },
-      tools: function () { return ["ls ~/tools", [tools().join("  ")]]; },
-      contact: function () { return ["./say-hi.sh", ["opening " + github()]]; },
-      about: function () { return ["whatis coding_squrl", ["coding_squrl (1) - " + text($(".qa dd"))]]; }
+      strengths: function (doc) { return ["grep '^##' README.md", texts(".strength h3", doc).map(function (t) { return "## " + t; })]; },
+      latest: function (doc) { return ["ls ~/projects/latest", [{ text: projects(doc).join("  "), cls: "out-blue" }]]; },
+      about: function (doc) { return ["whatis coding_squrl", ["coding_squrl (1) - " + text($("#about .qa dd", doc))]]; }
     };
 
-    var firstSentence = function (t) { var m = t.match(/^.*?[.!?](\s|$)/); return m ? m[0].trim() : t; };
-    var ANSWERS = {
-      work: function () {
-        var p = projects();
-        return p.length + " projects in ~/projects: " + p.join(", ") + ". Each one links to its code; they're in work.md.";
-      },
-      strengths: function () {
-        return "Four things, all in strengths.md: " + texts(".strength h3").join(" ");
-      },
-      tools: function () {
-        var t = tools();
-        return "The stack: " + t.slice(0, 8).join(", ") + (t.length > 8 ? ", and " + (t.length - 8) + " more" : "") + ". The full list is under activity.md.";
-      },
-      activity: function () {
-        return contribs() + ". The graph is in activity.md, drawn from GitHub.";
-      },
-      contact: function () {
-        var url = github();
-        return 'Email <a href="mailto:squrl@codingsqurl.com">squrl@codingsqurl.com</a>, or GitHub: <a href="' + url + '">' + url.replace(/^https?:\/\//, "") + "</a>. LinkedIn, Discord and Buy Me a Coffee are in the links pane (on a phone, tap links in the statusline).";
-      },
-      about: function () {
-        var dd = texts(".qa dd");
-        return (dd[0] || "") + (dd[2] ? " Getting better at: " + firstSentence(dd[2]).toLowerCase() : "");
-      }
+    // Where each topic's answer lives: the page, and the section (or list) on it.
+    var TOPICS = {
+      work: { page: "work", at: "#work" },
+      strengths: { page: "home", at: "#strengths" },
+      tools: { page: "activity", at: ".chips" },
+      activity: { page: "activity", at: "#activity" },
+      // The work page ends with the contact section too, so there's no need to leave it.
+      contact: { page: here === "work" ? "work" : "contact", at: "#contact" },
+      about: { page: "home", at: "#about" }
     };
-    var JUMP = { work: "work", strengths: "strengths", tools: "activity", activity: "activity", contact: "contact", about: "about" };
-    var ROUTES = [
-      ["contact", /contact|reach|email|hire|talk|message|discord|linkedin|\bhi\b|hello/],
-      ["work", /work|project|built|build|portfolio|repo|ship|client/],
-      ["tools", /tool|stack|language|tech|skill|rust|java|\bgo\b|typescript|react|next|python/],
-      ["activity", /activ|contrib|commit|graph|github|busy|code/],
-      ["strengths", /bring|strength|good at|why|best/],
-      ["about", /about|who|you|yourself|learn|better|squrl/]
-    ];
 
-    // The terminal page has its own topics, and no sections to jump to or commands to
-    // run as you scroll (its terminal plays the session instead). The answers come from
-    // the program itself (CPP) and the page.
+    // The terminal page has a few topics of its own, answered from the program itself (CPP),
+    // and no commands to run as you scroll (its terminal plays the session instead).
+    var LOCAL = [];
     if (isTerminal) {
       COMMANDS = {};
-      JUMP = {};
-      ANSWERS = {
-        program: function () {
-          return "codingsqurl.cpp is " + CPP.length + " lines of C++: eat(), sleep() and dead(), and a main() that prints \"coffee && code\" when the first two are true and the last isn't. Then it says there's no place like 127.0.0.1.";
-        },
-        setup: function () {
-          return "zsh, nvim and g++ (C++17), on 127.0.0.1. Everything in the editor and the terminal is typed out live, one key at a time.";
-        },
-        again: function () { return "Running it again from the top."; },
-        contact: ANSWERS.contact,
-        home: function () {
-          return 'The rest is on the home page: <a href="./">README.md</a>, with the projects in <a href="./#work">work.md</a>.';
-        }
-      };
-      ROUTES = [
-        ["again", /again|replay|rerun|restart|repeat/],
-        ["contact", /contact|reach|email|hire|talk|message|discord|linkedin|\bhi\b|hello/],
-        ["setup", /setup|set up|tool|stack|n?vim|zsh|shell|editor|compil|g\+\+|terminal|machine/],
-        ["home", /home|work|project|portfolio|back|other/],
-        ["program", /program|code|cpp|c\+\+|do|does|what|function|main|print|output/]
+      TOPICS = {};
+      LOCAL = [
+        ["again", /\b(again|replay|rerun|restart)\b/, "Running it again from the top."],
+        ["setup", /\b(set ?up|n?vim|neovim|zsh|shell|editor|compiler?|g\+\+|terminal)\b/,
+          "zsh, nvim and g++ (C++17), on 127.0.0.1. Everything in the editor and the terminal is typed out live, one key at a time."],
+        ["program", /\b(program|cpp|codingsqurl\.cpp|this code|what does (it|this)( code)? do|eat|sleep|dead|main)\b/,
+          "codingsqurl.cpp is " + CPP.length + " lines of C++: eat(), sleep() and dead(), and a main() that prints \"coffee && code\" when the first two are true and the last isn't. Then it says there's no place like 127.0.0.1."]
       ];
     }
 
@@ -1717,7 +1969,7 @@
       if (!termOut || ran[key] || !COMMANDS[key]) return;
       ran[key] = true;
       queue = queue.then(function () {
-        var spec = COMMANDS[key]();
+        var spec = COMMANDS[key](document);
         var idle = $(".term-idle", termOut);
         var line = document.createElement("p");
         var cmd = document.createElement("span");
@@ -1783,65 +2035,115 @@
       return { stop: function () { clearInterval(timer); el.remove(); } };
     }
 
-    // Moves the editor to a topic's section and runs its terminal command.
+    // Moves the editor to a topic's section, if it's on this page, and runs its command.
     function jump(topic) {
-      var target = JUMP[topic];
-      if (!target) return; // nothing to jump to (the terminal page has no sections)
-      var buf = BUFFERS.filter(function (b) { return b.id === target; })[0];
-      add("msg-tool", "<b>Jump</b> " + (buf ? buf.file : target));
+      var t = TOPICS[topic];
+      if (!t || t.page !== here) return;
+      add("msg-tool", "<b>Jump</b> " + PAGES[here].file);
       closeSheets();
-      var section = $("#" + target);
-      if (topic === "tools") section = $(".chips") || section;
-      if (section) section.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+      var target = $(t.at);
+      if (target) target.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
       run(topic);
     }
 
-    // The scripted answer for a topic, built from the page (no AI needed).
-    function scripted(topic) {
-      if (!topic) {
-        return stream(add("msg-agent"), "I only know what's on this page. Try asking about the work, the stack, the activity graph, or how to get in touch.");
-      }
-      jump(topic);
-      return wait(350).then(function () { return stream(add("msg-agent"), ANSWERS[topic]()); });
+    // ----- Answers -----
+    // brain.js works out the answer from what's on the site's own pages, right here in the
+    // browser. See the top of that file for how it stays honest and what it refuses.
+    var facts = null;
+    function readFacts() {
+      if (facts) return facts;
+      var names = Object.keys(PAGES);
+      facts = Promise.all(names.map(function (n) { return readPage(n).catch(function () { return null; }); })).then(function (docs) {
+        if (docs.indexOf(null) >= 0) facts = null; // a page didn't load, so try again next time
+        var pages = {};
+        names.forEach(function (n, i) { if (docs[i]) pages[n] = docs[i]; });
+        return window.Brain.read(pages);
+      });
+      return facts;
+    }
+    function findAnswer(question) {
+      return readFacts().then(function (f) {
+        var r = window.Brain.answer(question, f);
+        // The terminal page's own topics, unless it's something to refuse.
+        var mine = r.kind !== "refuse" && LOCAL.filter(function (l) { return l[1].test(question.toLowerCase()); })[0];
+        return mine ? { kind: "answer", topic: mine[0], parts: [mine[2]] } : r;
+      });
     }
 
-    function route(text) {
-      var lower = text.toLowerCase();
-      var hit = ROUTES.filter(function (r) { return r[1].test(lower); })[0];
-      return hit ? hit[0] : null;
+    // Puts an answer on the page, a word at a time. Everything goes in as text, and a link is a
+    // real element with a checked address, so nothing in an answer can become HTML.
+    function speak(parts) {
+      var el = add("msg-agent");
+      var p = Promise.resolve();
+      parts.forEach(function (part) {
+        var into = el;
+        if (typeof part !== "string") {
+          if (!/^(https:\/\/|mailto:|\.\/(#[a-z]+)?$|[a-z]+$)/.test(part.href)) { part = part.text; }
+          else {
+            into = document.createElement("a");
+            into.href = part.href;
+            part = part.text;
+            var link = into;
+            p = p.then(function () { el.appendChild(link); });
+          }
+        }
+        (reduce ? [part] : part.split(/(\s+)/)).forEach(function (w) {
+          p = p.then(function () {
+            into.appendChild(document.createTextNode(w));
+            log.scrollTop = log.scrollHeight;
+            return !w || /^\s/.test(w) ? null : wait(28);
+          });
+        });
+      });
+      return p.then(function () { el.normalize(); });
+    }
+
+    // Shows an answer: goes to its section if that's on this page, or links to the page it's on.
+    function give(r) {
+      var t = r.kind === "answer" && TOPICS[r.topic];
+      if (t && t.page === here) {
+        jump(r.topic);
+        return wait(350).then(function () { return speak(r.parts); });
+      }
+      if (!t) return speak(r.parts);
+      var page = PAGES[t.page];
+      add("msg-tool", "<b>Read</b> " + page.file);
+      return speak(r.parts.concat(" ", { text: "Open " + page.file, href: page.href + (t.page === "home" ? t.at : "") }));
     }
 
     var talking = Promise.resolve();
-    function ask(topic, question) {
+    function ask(question) {
       talking = talking.then(function () {
         work("AGENT");
         add("msg-user").textContent = question;
         var t = think();
-        return wait(650).then(function () {
+        return Promise.all([findAnswer(question), wait(450)]).then(function (got) {
+          var r = got[0];
+          // If the optional AI is switched on, it only gets questions the site's own answers
+          // don't cover. Refusals and "this site doesn't say" never reach it.
+          if (ENDPOINT && r.open) {
+            return askModel(question).then(function (parts) { t.stop(); return speak(parts); }, function () { t.stop(); return give(r); });
+          }
           t.stop();
-          return scripted(topic);
+          return give(r).then(function () {
+            // "run it again" (terminal page): answer, then reload straight into the session
+            // (the #run skips the intro).
+            if (r.topic === "again") setTimeout(function () { location.hash = "run"; location.reload(); }, reduce ? 0 : 700);
+          });
+        }).catch(function () {
+          t.stop();
+          return speak(["Something went wrong there. Try again, or email ", { text: "squrl@codingsqurl.com", href: "mailto:squrl@codingsqurl.com" }, "."]);
         }).then(done);
       });
     }
 
-    // ----- The real agent -----
-    // Typed questions go to a free AI model (agent/worker.js, on Cloudflare), which answers
-    // only from this page's text. Its address is in the page's agent-endpoint meta tag; with
-    // no address, or if it's down, out of its free allowance or slow, the scripted answers
-    // above take over. Its words are shown as plain text (never as HTML), and only links to
-    // my own profiles are made clickable.
+    // ----- The optional AI -----
+    // Off unless a page's agent-endpoint meta tag has an address (agent/worker.js, on
+    // Cloudflare's free plan). Its words are shown as plain text, never as HTML.
     var endpointTag = $('meta[name="agent-endpoint"]');
     var ENDPOINT = endpointTag ? endpointTag.getAttribute("content") : "";
     var turns = []; // the last few questions and answers, for follow-ups
-    var SAFE_LINK = /https:\/\/(?:github\.com\/codingsqurl[\w\/-]*|www\.linkedin\.com\/in\/[\w-]+\/?|discord\.com\/users\/\d+|buymeacoffee\.com\/coding_squrl)/g;
-    function escapeHtml(s) {
-      return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-    }
-    function linkify(s) {
-      return escapeHtml(s).replace(SAFE_LINK, function (url) { return '<a href="' + url + '">' + url.replace(/^https:\/\//, "") + "</a>"; });
-    }
-
-    function fetchAnswer(question) {
+    function askModel(question) {
       var controller = window.AbortController ? new AbortController() : null;
       var timer = setTimeout(function () { if (controller) controller.abort(); }, 15000);
       return fetch(ENDPOINT, {
@@ -1850,77 +2152,45 @@
         body: JSON.stringify({ question: question, history: turns }),
         signal: controller ? controller.signal : undefined
       }).then(function (res) {
-        clearTimeout(timer);
         if (!res.ok) throw new Error("agent " + res.status);
         return res.json();
-      }, function (err) {
-        clearTimeout(timer);
-        throw err;
-      });
+      }).then(function (data) {
+        var answer = String(data.answer || "").trim();
+        if (!answer) throw new Error("empty");
+        turns.push({ q: question, a: answer });
+        if (turns.length > 3) turns.shift();
+        return [answer];
+      }).finally(function () { clearTimeout(timer); });
     }
 
-    function askAgent(question) {
-      talking = talking.then(function () {
-        work("AGENT");
-        add("msg-user").textContent = question;
-        var t = think();
-        return fetchAnswer(question).then(function (data) {
-          t.stop();
-          var answer = String(data.answer || "").trim();
-          if (!answer) throw new Error("empty");
-          turns.push({ q: question, a: answer });
-          if (turns.length > 3) turns.shift();
-          add("msg-tool", "<b>Ask</b> " + escapeHtml(String(data.model || "model")));
-          var topic = route(question) || route(answer);
-          if (topic) jump(topic);
-          return wait(250).then(function () { return stream(add("msg-agent"), linkify(answer)); });
-        }, function () {
-          t.stop();
-          add("msg-tool", "<b>Offline</b> answering from the page");
-          return scripted(route(question));
-        }).then(done);
-      });
-    }
-
-    // The suggestions are links to their sections; with the script, they ask instead.
-    $$(".agent-asks a", agent).forEach(function (a) {
+    // The suggestions are links to their pages; with the script, they ask instead.
+    if (window.Brain) $$(".agent-asks a", agent).forEach(function (a) {
       a.addEventListener("click", function (e) {
         e.preventDefault();
-        var topic = a.getAttribute("data-ask");
-        ask(topic, a.textContent);
-        // "run it again" (terminal page): answer, then reload straight into the session
-        // (the #run skips the intro).
-        if (topic === "again") {
-          setTimeout(function () { location.hash = "run"; location.reload(); }, reduce ? 0 : 1400);
-        }
+        ask(a.textContent);
       });
     });
     var form = $(".agent-input", agent);
-    if (form) {
+    if (form && window.Brain) {
       form.hidden = false;
       var note = $(".agent-note", agent);
       if (note && ENDPOINT) note.hidden = false;
       var input = $("input", form);
-      // On phones, typing :terminal here opens the terminal page, like a command in nvim.
+      // Typing :terminal here opens the terminal page, like a command in nvim.
       // Capitals and a missing colon are fine, since touch keyboards make both easy to do.
       var phoneWidth = window.matchMedia("(max-width: 899.98px)");
       var terminalLink = $(".ll-terminal");
       if (terminalLink && phoneWidth.matches) input.placeholder = "ask, or type :terminal";
       form.addEventListener("submit", function (e) {
         e.preventDefault();
-        var q = input.value.trim().slice(0, 200);
+        var q = input.value.trim().slice(0, window.Brain.MAX);
         if (!q) return;
         input.value = "";
-        if (terminalLink && phoneWidth.matches && /^:?\s*term(inal)?$/i.test(q)) {
+        if (terminalLink && /^:?\s*term(inal)?$/i.test(q)) {
           window.location.href = terminalLink.href;
           return;
         }
-        var topic = route(q);
-        if (ENDPOINT && topic !== "again") askAgent(q);
-        else ask(topic, q);
-        if (topic === "again") {
-          setTimeout(function () { location.hash = "run"; location.reload(); }, reduce ? 0 : 1400);
-        }
+        ask(q);
       });
     }
 
@@ -1965,7 +2235,7 @@
     document.documentElement.classList.add("has-gutter");
 
     var lastLine = -1;
-    var lastBuf = null;
+    var lastSection = null;
 
     // The terminal page: the cursor sits on the line being typed (playTerminal tells it
     // which), not a third of the way down, and the code is kept on the gutter's grid so
@@ -2019,20 +2289,16 @@
         gutter.innerHTML = out.join("\n");
       }
 
-      // Which buffer: the last section whose top is above the cursorline. (The terminal
-      // page has one file open the whole time, so it skips this.)
-      var buf = BUFFERS[0];
-      BUFFERS.forEach(function (b) {
-        if ($("#" + b.id).getBoundingClientRect().top <= cursorY) buf = b;
+      // Which section: the last one whose top is above the cursorline. Its command runs the
+      // first time you get there. (The terminal page has none, so it skips this.)
+      var section = SECTIONS[0];
+      SECTIONS.forEach(function (s) {
+        if ($("#" + s.id).getBoundingClientRect().top <= cursorY) section = s;
       });
-      if (buf && buf !== lastBuf) {
-        lastBuf = buf;
-        if (fileEl) fileEl.textContent = buf.file;
-        if (metaEl) metaEl.textContent = "reading " + buf.file;
-        if (heroStarted || !isHome || !window.matchMedia(MOTION_OK).matches) run(buf.id);
+      if (section && section !== lastSection) {
+        lastSection = section;
+        if (heroStarted || !isHome || !window.matchMedia(MOTION_OK).matches) run(section.run);
       }
-      var chips = $(".chips");
-      if (chips && chips.getBoundingClientRect().top <= cursorY) run("tools");
 
       var max = document.documentElement.scrollHeight - window.innerHeight;
       var pct = max > 0 ? Math.round(y / max * 100) : 0;
