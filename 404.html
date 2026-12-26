@@ -1,23 +1,15 @@
 <!DOCTYPE html>
-<!-- The server (server/src/portfolio/Server.java) shows this page whenever someone visits an address that doesn't exist. -->
 <html lang="en">
-
   <head>
     <meta charset="UTF-8">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; style-src 'self' 'unsafe-inline'; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; object-src 'none'; base-uri 'none'; form-action 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="referrer" content="strict-origin-when-cross-origin">
-    <!-- Tells search engines not to list this page. -->
     <meta name="robots" content="noindex">
-    <!-- Tints the phone's browser bar to match the dark page. -->
     <meta name="theme-color" content="#000000">
     <title>Page not found · coding squrl</title>
-    <!-- The tab icon. The full path is needed here for the same reason as the styles below. -->
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-    <!-- Draws the squirrel. The full path is needed for the same reason as the styles below. -->
     <script src="/ascii.js" defer></script>
-    <!-- This page can show up at any address, even a deep one like /a/b/c, so a link to
-         style.css could point to the wrong place. Keeping the styles here avoids that. -->
     <style>
       /* The same dark look as the rest of the site: the colours from style.css's
          variables, a soft rasta glow behind, and the site's glass pill button. */
@@ -30,7 +22,6 @@
         --rasta-gold: #fcd116;
         --rasta-red: #e8333c;
       }
-
       body {
         font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
         background:
@@ -49,7 +40,6 @@
         padding: 0 clamp(16px, 4vw, 32px);
         -webkit-font-smoothing: antialiased;
       }
-
       h1 {
         font-size: clamp(2.5rem, 7vw, 5rem);
         letter-spacing: -0.02em;
@@ -57,14 +47,12 @@
         margin: 0 0 0.4em;
         text-wrap: balance;
       }
-
       p {
         color: var(--text-muted);
         margin: 0 0 1.5em;
         font-size: clamp(1rem, 1.8vw, 1.2rem);
         text-wrap: balance;
       }
-
       /* The site's liquid-glass pill. */
       .button {
         display: inline-block;
@@ -81,27 +69,22 @@
         text-decoration: none;
         transition: transform 0.14s ease-out;
       }
-
       @media (hover: hover) and (pointer: fine) {
         .button:hover {
           transform: translateY(-2px);
           filter: brightness(1.25);
         }
       }
-
       .button:active {
         transform: scale(0.96);
       }
-
       .button:focus-visible {
         outline: 2px solid #ffffff;
         outline-offset: 3px;
       }
-
       @media (prefers-reduced-motion: reduce) {
         .button, .button:hover, .button:active { transition: none; transform: none; }
       }
-
       /* The squirrel at its desk, in live ASCII (ascii.js draws it on this canvas when
          scripts run; without them it stays hidden and the text below says it all). */
       .squrl404 {
@@ -113,11 +96,9 @@
         border-radius: 14px;
         box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
       }
-
       .squrl404[hidden] {
         display: none;
       }
-
       /* What the squirrel's terminal says. It's code, so it's set in the monospace face. */
       .err404 {
         font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -125,27 +106,20 @@
         color: var(--rasta-green);
         margin: 0 0 1.75rem;
       }
-
       /* The page's one column is as wide as the screen, never wider. Without this the
          column grows to fit the TV's 30em width, and a phone gets a sideways scroll. */
       main {
         width: 100%;
         min-width: 0;
       }
-
-
     </style>
   </head>
-
   <body>
     <main>
-      <!-- The squirrel at its desk in live ASCII (ascii.js), typing at a Rubik's cube on its
-           monitor that only gets more scrambled. It's decoration, so screen readers skip it. -->
       <canvas class="squrl404" aria-hidden="true" hidden></canvas>
       <p class="err404" aria-hidden="true">~ % ./solve --page<br>error 404: no solution found</p>
       <h1>Page not found.</h1>
       <p>That address doesn't lead anywhere. Let's get you back.</p>
-      <!-- "/" means the root of the site, so this works no matter how deep the bad address was. -->
       <a class="button" href="/">Back to the homepage</a>
     </main>
   </body>
