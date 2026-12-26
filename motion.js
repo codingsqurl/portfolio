@@ -727,6 +727,23 @@
   // Less motion gets the flat graph.
   if (bars) mm.add(MOTION_OK, function () { bars.show(true); return function () { bars.show(false); }; });
 
+  // ===== My projects as a network =====
+  // The top of the activity page (network.js). It's the only page that has it, so it's the
+  // only one that fetches the script. If the script can't be fetched, the space kept for the
+  // drawing closes up and its list of links is still there.
+  var networkBox = $(".network");
+  if (networkBox) {
+    var networkScript = document.createElement("script");
+    var noNetwork = function () { networkBox.classList.add("is-plain"); };
+    networkScript.src = networkBox.dataset.src;
+    networkScript.onload = function () {
+      var network = window.projectNetwork(networkBox);
+      if (network) network.show(true); else noNetwork();
+    };
+    networkScript.onerror = noNetwork;
+    document.head.appendChild(networkScript);
+  }
+
   // ===== The contribution graph as a 3D skyline =====
   // Every day of the year is a block, as tall as that day was busy (the counts come from
   // the squares' own tooltips), in GitHub's greens. It's drawn on a canvas with a little

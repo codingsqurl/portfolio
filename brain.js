@@ -283,7 +283,7 @@
     },
     busiest: function (f) {
       var c = f.commits || [];
-      return c.length ? ["By commits this year: " + list(c.map(function (x) { return x.name + " (" + x.count + ")"; })) + ". The 3D graph on the activity page compares them month by month."] : null;
+      return c.length ? ["By commits this year: " + list(c.map(function (x) { return x.name + " (" + x.count + ")"; })) + ". The activity page has them month by month, and a 3D network of what each project is made with."] : null;
     },
     tools: function (f) { return f.tools.length ? ["The tools I work with: " + list(f.tools) + "."] : null; },
     activity: function (f) { return f.year ? [sentence(f.year) + " The graph has a square for every day, straight from GitHub."] : null; },

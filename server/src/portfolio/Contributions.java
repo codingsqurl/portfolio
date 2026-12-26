@@ -68,11 +68,12 @@ final class Contributions {
     record Day(LocalDate date, int level, String label) {}
 
     /** The total, the stretch of time it covers ("2026" or "the last year"), the days, and the
-     *  activity overview and commits per project (null and empty when there's no token, since
-     *  only GitHub's API has them). */
-    record Calendar(int count, String period, List<Day> days, Overview overview, List<Project> projects) {
+     *  activity overview, commits per project and project network (null and empty when there's
+     *  no token, since only GitHub's API has them). */
+    record Calendar(int count, String period, List<Day> days, Overview overview, List<Project> projects,
+                    List<Network.Node> network) {
         Calendar(int count, String period, List<Day> days) {
-            this(count, period, days, null, List.of());
+            this(count, period, days, null, List.of(), List.of());
         }
     }
 
@@ -121,7 +122,8 @@ final class Contributions {
             + " commitContributionsByRepository(maxRepositories: 100) {"
             // Each project's commits, one entry for each day it had any. 100 is GitHub's limit.
             + " repository { nameWithOwner isPrivate }"
-            + " contributions(first: 100) { totalCount nodes { occurredAt commitCount } } } } } }";
+            + " contributions(first: 100) { totalCount nodes { occurredAt commitCount } } } }"
+            + Network.QUERY + " } }";
 
     static Calendar fetchFromApi(String token, int year) throws Exception {
         String variables = "{\"login\": \"" + Projects.USER + "\", \"from\": \"" + year
@@ -168,7 +170,8 @@ final class Contributions {
         days.sort(Comparator.comparing(Day::date));
         int total = ((Double) calendar.get("totalContributions")).intValue();
         Map<String, Object> collection = (Map<String, Object>) dig(reply, "data", "user", "contributionsCollection");
-        return new Calendar(total, String.valueOf(year), days, parseOverview(collection), parseProjects(collection));
+        return new Calendar(total, String.valueOf(year), days, parseOverview(collection), parseProjects(collection),
+                Network.parse((Map<String, Object>) dig(reply, "data", "user")));
     }
 
     /** Commits per month for each of my own public projects, busiest first. Private repos,
@@ -623,8 +626,10 @@ final class Contributions {
         return PATTERN.matcher(page).find();
     }
 
-    /** Returns the page with the graph between the markers swapped for a fresh one. */
+    /** Returns the page with the graph between the markers swapped for a fresh one, and the
+     *  project network too. */
     static String insertGraph(String page, Calendar calendar) {
-        return PATTERN.matcher(page).replaceAll(Matcher.quoteReplacement(START + graph(calendar) + END));
+        page = PATTERN.matcher(page).replaceAll(Matcher.quoteReplacement(START + graph(calendar) + END));
+        return Network.insert(page, calendar.network());
     }
 }

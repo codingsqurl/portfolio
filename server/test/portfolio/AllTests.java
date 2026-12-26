@@ -22,6 +22,7 @@ public final class AllTests {
         MinifyTest.run();
         ProjectsTest.run();
         ContributionsTest.run();
+        NetworkTest.run();
         ServerTest.run();
         LivePagesTest.run();
         PagesTest.run();
