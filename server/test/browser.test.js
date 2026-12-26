@@ -3,6 +3,7 @@
 //   fits. The Java tests can only read the HTML, and the name was in the HTML all along: it
 //   was the stylesheet that hid it on phones.
 // - the two colour schemes: the switch, and that the choice is remembered (theme.js).
+// - the shows that play once a visit, and that the page rests when there's nothing to draw.
 // Node talks to Chrome directly, so there's nothing to install. No Chrome: these are skipped.
 const { test, before, after } = require("node:test");
 const assert = require("node:assert");
@@ -72,6 +73,7 @@ before(async () => {
     waiting.set(++last, { done, fail });
     socket.send(JSON.stringify({ id: last, method, params }));
   });
+  await send("Page.enable"); // or the scripts the tests put in a page before its own never run
 });
 
 after(async () => {
@@ -124,10 +126,11 @@ function problems(phone, terminal) {
 }
 
 // Opens a page and waits for it, its styles and its font.
-async function open(page, width) {
+async function open(page, width, ends = page) {
   await send("Emulation.setDeviceMetricsOverride", { width, height: 844, deviceScaleFactor: 1, mobile: width < 900 });
-  const address = `http://127.0.0.1:${site.address().port}${page}`;
-  await send("Page.navigate", { url: address });
+  const at = `http://127.0.0.1:${site.address().port}`, address = at + ends;
+  await send("Page.navigate", { url: "about:blank" }); // so that opening the same page again is a new load
+  await send("Page.navigate", { url: at + page });
   await run(`(async () => {
     while (location.href !== ${JSON.stringify(address)} || document.readyState !== "complete") await new Promise((r) => setTimeout(r, 20));
     await document.fonts.ready;
@@ -226,4 +229,128 @@ test("if the browser won't keep the choice, or it's nonsense, the site is rasta"
   await open("/work", 1440);
   assert.deepStrictEqual(await run(SCHEME), RASTA);
   await run("localStorage.clear()");
+});
+
+// ===== Once a visit =====
+// Put in every page before its own scripts: writes down what plays, and what the cube's worker
+// is told. Each test starts a new visit by emptying the session's storage.
+const WATCH = `
+  window.seen = { scrambled: 0, typed: 0, cover: false, cube: [] };
+  new MutationObserver((changes) => changes.forEach((c) => {
+    if (c.type === "attributes" && c.target.dataset.decoding) seen.scrambled++;
+    if (c.type === "childList" && c.target.matches && c.target.matches(".agent-log") && c.removedNodes.length) seen.typed++;
+  })).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-decoding"] });
+  (function look() {
+    const cover = document.querySelector(".ascii-intro");
+    if (cover && getComputedStyle(cover).display !== "none" && getComputedStyle(cover).visibility !== "hidden") seen.cover = true;
+    if (document.readyState !== "complete") requestAnimationFrame(look);
+  })();
+  if (window.Worker) {
+    const say = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (said, ...rest) { if ("go" in said) seen.cube.push(said.go); if (said.colours && !said.canvas) seen.tint = said.colours.tint; return say.call(this, said, ...rest); };
+  }`;
+async function watching(test, extra = "") {
+  const { identifier } = await send("Page.addScriptToEvaluateOnNewDocument", { source: extra + WATCH });
+  try {
+    await open("/contact", 1440);
+    if (!extra) await run("sessionStorage.clear()");
+    await test();
+  } finally {
+    await send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+  }
+}
+const SEEN = `new Promise((r) => setTimeout(r, 300)).then(() => ({ scrambled: seen.scrambled > 0, typed: seen.typed > 0, cover: seen.cover }))`;
+const NOTHING = { scrambled: false, typed: false, cover: false };
+// The terminal's finished code is on screen, the way the page's own HTML has it.
+const SESSION = `(() => {
+  const lines = [...document.querySelectorAll(".term-screen .term-lines li")];
+  return lines.length === 18 && lines.every((li) => li.getClientRects().length && getComputedStyle(li).opacity === "1") && !document.querySelector(".term-sr");
+})()`;
+
+test("headings scramble on the first page of a visit, and are just there on the others", { skip: SKIP }, () => watching(async () => {
+  await open("/work", 1440);
+  assert.strictEqual((await run(SEEN)).scrambled, true, "the first page");
+  for (const page of ["/activity", "/contact", "/", "/work"]) {
+    await open(page, 1440);
+    assert.strictEqual((await run(SEEN)).scrambled, false, page);
+  }
+}));
+
+test("the agent types its opening once a visit, and a reload doesn't start it again", { skip: SKIP }, () => watching(async () => {
+  const words = `document.querySelector(".agent-log").textContent.replace(/\\s+/g, " ").trim()`;
+  await open("/", 1440);
+  assert.strictEqual((await run(SEEN)).typed, true);
+  await open("/work", 1440);
+  await open("/", 1440);
+  assert.strictEqual((await run(SEEN)).typed, false);
+  const all = await run(`fetch("/").then((r) => r.text()).then((html) => { const document = new DOMParser().parseFromString(html, "text/html"); return ${words}; })`);
+  assert.strictEqual(await run(words), all);
+}));
+
+test("the terminal's show plays once a visit, or when it's asked for", { skip: SKIP }, () => watching(async () => {
+  await open("/terminal", 1440);
+  assert.strictEqual((await run(SEEN)).cover, true);
+  await open("/terminal", 1440);
+  assert.deepStrictEqual(await run(SEEN), NOTHING);
+  assert.strictEqual(await run(SESSION), true, "it's all there");
+  await open("/work", 1440);
+  await open("/terminal#run", 1440, "/terminal");
+  assert.strictEqual((await run(SEEN)).cover, false, "Run it again goes straight to the session");
+  assert.strictEqual(await run(SESSION), false);
+}));
+
+test("if the browser won't remember the visit, everything is finished from the start", { skip: SKIP }, () => watching(async () => {
+  for (const page of ["/work", "/", "/terminal"]) {
+    await open(page, 1440);
+    assert.deepStrictEqual(await run(SEEN), NOTHING, page);
+  }
+  assert.strictEqual(await run(SESSION), true);
+}, `Object.defineProperty(window, "sessionStorage", { get() { throw new Error("blocked"); } });`));
+
+test("with less motion, nothing scrambles or types", { skip: SKIP }, async () => {
+  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  try {
+    await watching(async () => {
+      for (const page of ["/work", "/"]) {
+        await open(page, 1440);
+        assert.deepStrictEqual(await run(SEEN), NOTHING, page);
+      }
+    });
+  } finally {
+    await send("Emulation.setEmulatedMedia", { features: [] });
+  }
+});
+
+// ===== Resting =====
+test("the cube is drawn off the page, and stops while you scroll or can't see it", { skip: SKIP }, () => watching(async () => {
+  const until = (what) => run(`(async () => {
+    for (let i = 0; i < 100 && !(${what}); i++) await new Promise((r) => setTimeout(r, 50));
+    return ${what};
+  })()`);
+  await open("/", 1440);
+  assert.strictEqual(await until("seen.cube.at(-1) === true"), true, "it turns");
+  await run(`document.querySelector(".ll-scheme").click()`);
+  assert.ok(await run("Array.isArray(seen.tint)"), "it's told the quiet colours");
+  await run(`document.querySelector(".ll-scheme").click()`);
+  assert.strictEqual(await run("seen.tint"), null, "and rasta's again");
+  await run("seen.cube.length = 0; scrollTo({ top: 5, behavior: 'instant' })");
+  assert.strictEqual(await until("seen.cube.length > 1 && seen.cube.at(-1) === true"), true, "it carries on after a scroll");
+  assert.strictEqual(await run("seen.cube[0]"), false, "it stopped for the scroll");
+  await run("scrollTo({ top: document.body.scrollHeight, behavior: 'instant' })");
+  await run("new Promise((r) => setTimeout(r, 400))");
+  assert.strictEqual(await run("seen.cube.at(-1)"), false, "it's off screen");
+}));
+
+test("the line numbers, the cursor's line and the scrollbar follow the page", { skip: SKIP }, async () => {
+  await open("/work", 1440);
+  const look = () => run(`(async () => {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const band = document.querySelector(".cursorline").getBoundingClientRect(), number = document.querySelector(".gutter b").getBoundingClientRect();
+    return { off: Math.abs(band.top + band.height / 2 - number.top - number.height / 2), line: Number(document.querySelector(".gutter b").textContent), bar: document.querySelector(".scrollthumb").getBoundingClientRect().top };
+  })()`);
+  const top = await look();
+  await run("scrollTo({ top: 1500, behavior: 'instant' })");
+  const later = await look();
+  for (const at of [top, later]) assert.ok(at.off < 2, "the number is on the cursor's line, not " + at.off + "px away");
+  assert.ok(later.line > top.line && later.bar > top.bar);
 });

@@ -30,7 +30,7 @@ import java.time.LocalDate;
 public final class Snapshot {
     private Snapshot() {}
 
-    static final String[] FILES = {"style.css", "consent.js", "motion.js", "ascii.js", "brain.js", "network.js", "gsap.min.js", "ScrollTrigger.min.js", "favicon.svg", "favicon.ico", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "site.webmanifest", "og-image.png", "case-woodchuckers.webp", "case-eande.webp", "case-portfolio.webp", "resume.pdf", "squirrel.png", "space-grotesk.woff2", "plex-mono.woff2"};
+    static final String[] FILES = {"style.css", "consent.js", "motion.js", "ascii.js", "brain.js", "network.js", "gsap.min.js", "favicon.svg", "favicon.ico", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "site.webmanifest", "og-image.png", "case-woodchuckers.webp", "case-eande.webp", "case-portfolio.webp", "resume.pdf", "squirrel.png", "plex-mono.woff2"};
     static final String HOME = "https://codingsqurl.com/"; // the address written in the files
 
     public static void main(String[] args) throws Exception {

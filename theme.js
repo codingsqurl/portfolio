@@ -4,6 +4,8 @@
 // The server puts this file inside every page, above the styles (Server.java, finish), so
 // the right colours are there the first time anything is drawn. Keep it short.
 //
+// It also takes the terminal page's intro away if it has already played (see the end).
+//
 // The choice is kept in this browser and sent nowhere. If the browser won't keep it (some
 // private windows won't), the site is rasta.
 
@@ -55,4 +57,11 @@
   // Changed in another tab, or on another page before coming back to this one.
   window.addEventListener("storage", function (e) { if (e.key === KEY) show(e.newValue); });
   window.addEventListener("pageshow", function (e) { if (e.persisted) show(saved()); });
+
+  // The terminal's intro plays once a visit (firstTime, in motion.js). After that, or for an
+  // address with a #, its cover must never be drawn, not even for a moment, so this is here
+  // rather than in motion.js, which runs too late for that. style.css hides the cover.
+  var played = true;
+  try { played = !!sessionStorage.getItem("played-terminal"); } catch (e) { /* then it never plays */ }
+  if (played || location.hash) root.classList.add("intro-played");
 })();

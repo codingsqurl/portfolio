@@ -92,7 +92,8 @@
   // ===== Where everything goes =====
   // Nodes push each other away and links pull like springs, until it settles. It's worked out
   // before the first frame, and starts the same way each time, so it always looks the same.
-  function arrange(net) {
+  // It's done a few milliseconds at a time, so the page can answer in between; then done runs.
+  function arrange(net, done) {
     var nodes = net.nodes;
     nodes.forEach(function (n, i) {
       n.vx = n.vy = n.vz = 0;
@@ -104,7 +105,8 @@
       n.y = y * far;
       n.z = Math.sin(turn) * ring * far;
     });
-    for (var step = 0, heat = 1; step < 320; step++, heat *= 0.988) {
+    var step = 0, heat = 1;
+    function settle() {
       for (var i = 0; i < nodes.length; i++) {
         for (var j = i + 1; j < nodes.length; j++) {
           var a = nodes[i], b = nodes[j];
@@ -130,6 +132,16 @@
         n.x += n.vx; n.y += n.vy; n.z += n.vz;
       });
     }
+    (function some() {
+      for (var from = performance.now(); step < 320 && performance.now() - from < 6; step++, heat *= 0.988) settle();
+      if (step < 320) { setTimeout(some, 0); return; }
+      fit(net);
+      done();
+    })();
+  }
+
+  function fit(net) {
+    var nodes = net.nodes;
     var reach = Math.max.apply(null, nodes.map(function (n) { return Math.sqrt(n.x * n.x + n.y * n.y + n.z * n.z); })) || 1;
     // Sized to fit a ball 1 across the middle, with the inner ones let out a little so the
     // far-flung ones don't squeeze everything else together.
@@ -169,10 +181,10 @@
     var ctx = canvas.getContext && canvas.getContext("2d");
     if (!ctx || !box.querySelector(".network-hub")) return null;
 
-    var still = window.matchMedia("(prefers-reduced-motion: reduce)");
+    var lessMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    var still = lessMotion.matches; // kept here, because asking the browser on every frame is slow
     var touch = window.matchMedia("(pointer: coarse)").matches;
     var net = read(box);
-    arrange(net);
     var kinds = Object.keys(KINDS).filter(function (k) { return net.nodes.some(function (n) { return n.kind === k; }); });
     var stamps = {};
     function recolour() {
@@ -180,7 +192,7 @@
       kinds.forEach(function (k) { stamps[k] = glow(KINDS[k].colour); });
     }
     recolour();
-    window.addEventListener("colorscheme", function () { recolour(); if (W) draw(); });
+    window.addEventListener("colorscheme", function () { recolour(); if (ready && W) draw(); });
     // Discord's logo, the same drawing as in the links pane.
     var logo = document.querySelector(".links-list .discord-web path");
     var logoPath = logo && window.Path2D ? new Path2D(logo.getAttribute("d")) : null;
@@ -236,10 +248,10 @@
     var yaw = 0.5, pitch = TILT, zoom = 1, panX = 0, panY = 0;
     var zoomGoal = 1, aim = { x: 0, y: 0 }; // where the zoom is heading, and the spot it keeps still
     var spinX = 0, spinY = 0;               // what's left of a flick
-    var grown = still.matches ? 1 : 0;      // 0..1: it opens out from the middle the first time
+    var grown = still ? 1 : 0;      // 0..1: it opens out from the middle the first time
     var picked = null, pickedBy = "";       // the lit node, and what lit it: "mouse", "tap" or "key"
-    var showing = false, visible = false, paused = false, turned = false;
-    var frame = 0, before = 0, clock = 0;
+    var showing = false, ready = false, visible = false, scrolling = 0, paused = false, turned = false;
+    var frame = 0, before = 0, clock = 0, drifting = false;
 
     function size() {
       W = stage.clientWidth;
@@ -269,7 +281,7 @@
       var open = 1 - Math.pow(1 - grown, 3);
       net.nodes.forEach(function (n, i) {
         // Each node bobs a little on its own, so it floats rather than spins like a globe.
-        var bob = n === net.hub || still.matches ? 0 : 0.012;
+        var bob = n === net.hub || still ? 0 : 0.012;
         var x = n.x + bob * Math.sin(clock * 0.6 + i * 1.7);
         var y = n.y + bob * 1.6 * Math.sin(clock * 0.5 + i * 2.3);
         var z = n.z + bob * Math.cos(clock * 0.55 + i);
@@ -426,7 +438,7 @@
     // Moves a value toward where it's going, at the same speed on any screen. True while it moves.
     function ease(thing, name, goal, dt, speed) {
       var gap = goal - thing[name];
-      if (still.matches || Math.abs(gap) < 0.004) { thing[name] = goal; return false; }
+      if (still || Math.abs(gap) < 0.004) { thing[name] = goal; return false; }
       thing[name] += gap * (1 - Math.exp(-speed * dt));
       return true;
     }
@@ -440,20 +452,24 @@
 
     function tick(now) {
       frame = 0;
-      if (!showing || !visible || document.hidden) { before = 0; return; }
+      if (!showing || !ready || !visible || document.hidden) { before = 0; return; }
       if (!W && !size()) return;
+      // Still while the page is scrolling, so the scrolling gets all the time there is.
+      if (scrolling && !fingers.length && zoom === zoomGoal) { before = 0; return; }
+      // Drifting this slowly, 30 frames a second looks the same on a phone and saves its battery.
+      if (touch && drifting && now - before < 30) { wake(); return; }
       var dt = before ? Math.min(0.05, (now - before) / 1000) : 0.016;
       before = now;
       var moving = false;
 
       // It holds still while something's lit, so what you're pointing at doesn't slip away.
-      if (!still.matches && !paused && !picked && !fingers.length) {
+      drifting = !still && !paused && !picked && !fingers.length;
+      if (drifting) {
         clock += dt;
         yaw += DRIFT * dt;
-        moving = true;
       }
       if (grown < 1) { grown = Math.min(1, grown + dt / 1.3); moving = true; }
-      if (!fingers.length && (Math.abs(spinX) > 0.02 || Math.abs(spinY) > 0.02) && !still.matches) {
+      if (!fingers.length && (Math.abs(spinX) > 0.02 || Math.abs(spinY) > 0.02) && !still) {
         yaw += spinX * dt;
         pitch = clamp(pitch + spinY * dt, -1.3, 1.3);
         spinX *= Math.exp(-3.5 * dt);
@@ -462,7 +478,7 @@
       }
       if (zoom !== zoomGoal) {
         var was = zoom;
-        if (still.matches || Math.abs(zoomGoal - zoom) < 0.003) zoom = zoomGoal;
+        if (still || Math.abs(zoomGoal - zoom) < 0.003) zoom = zoomGoal;
         else { zoom += (zoomGoal - zoom) * (1 - Math.exp(-14 * dt)); moving = true; }
         // The spot under the cursor stays under the cursor.
         panX = aim.x - (aim.x - panX) * zoom / was;
@@ -480,7 +496,8 @@
         if (ease(l, "light", picked && (l.a === picked || l.b === picked) ? 1 : 0, dt, 12)) moving = true;
       });
       draw();
-      if (moving) wake(); else before = 0;
+      if (moving || drifting) wake(); else before = 0;
+      if (moving) drifting = false; // something else is moving too, so every frame counts
     }
     // Draws the next frame. When nothing's moving it isn't asked for, so it costs nothing.
     function wake() { if (!frame) frame = requestAnimationFrame(tick); }
@@ -607,7 +624,11 @@
     // The wheel zooms, but scrolling the page comes first. It only zooms once the mouse has
     // moved on the graph since the last scroll, and, coming back up, once the page is at the
     // top. Zoomed right out, scrolling down goes down the page.
-    window.addEventListener("scroll", function () { scrolled = 1; }, { passive: true });
+    window.addEventListener("scroll", function () {
+      scrolled = 1;
+      clearTimeout(scrolling);
+      scrolling = setTimeout(function () { scrolling = 0; wake(); }, 150);
+    }, { passive: true });
     canvas.addEventListener("wheel", function (e) {
       if (scrolled && !e.ctrlKey) return; // ctrlKey is also how a trackpad pinch arrives
       var goal = clamp(zoomGoal * Math.exp(-clamp(e.deltaY * (e.deltaMode ? 16 : 1), -120, 120) * (e.ctrlKey ? 0.012 : 0.0035)), 1, MAX_ZOOM);
@@ -651,20 +672,21 @@
     window.addEventListener("resize", function () { if (showing && size()) wake(); });
     if (document.fonts) document.fonts.ready.then(function () { net.nodes.forEach(function (n) { n.wide = 0; }); wake(); });
     function motionChanged() {
-      pause.hidden = still.matches; // nothing drifts, so there's nothing to pause
-      if (still.matches) grown = 1;
+      still = lessMotion.matches;
+      pause.hidden = still; // nothing drifts, so there's nothing to pause
+      if (still) grown = 1;
       wake();
     }
-    if (still.addEventListener) still.addEventListener("change", motionChanged);
+    if (lessMotion.addEventListener) lessMotion.addEventListener("change", motionChanged);
     motionChanged();
 
-    return {
-      show: function (on) {
-        showing = on;
-        if (!on || !size()) return;
-        if (!turned) { turned = true; bestSide(); }
-        wake();
-      }
-    };
+    function begin() {
+      if (!showing || !ready || !size()) return;
+      if (!turned) { turned = true; bestSide(); }
+      wake();
+    }
+    arrange(net, function () { ready = true; begin(); });
+
+    return { show: function (on) { showing = on; begin(); } };
   };
 })();

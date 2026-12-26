@@ -193,7 +193,6 @@ final class ServerTest {
             equal("text/javascript; charset=utf-8", Client.get("/consent.js").header("Content-Type"));
             equal("text/javascript; charset=utf-8", Client.get("/motion.js").header("Content-Type"));
             equal(200, Client.get("/gsap.min.js").status());
-            equal(200, Client.get("/ScrollTrigger.min.js").status());
             equal("text/plain; charset=utf-8", Client.get("/robots.txt").header("Content-Type"));
             equal("public, max-age=86400", Client.get("/robots.txt").header("Cache-Control"));
         });

@@ -61,7 +61,6 @@ public final class Server {
             Map.entry("brain.js", 60 * 60),            // 1 hour (the agent's answers)
             Map.entry("network.js", 60 * 60),          // 1 hour (the project network)
             Map.entry("gsap.min.js", 60 * 60 * 24),    // 1 day (the GSAP animation library)
-            Map.entry("ScrollTrigger.min.js", 60 * 60 * 24),
             Map.entry("favicon.svg", 60 * 60 * 24),    // 1 day
             Map.entry("favicon.ico", 60 * 60 * 24),    // 1 day (older browsers ask for this one)
             Map.entry("apple-touch-icon.png", 60 * 60 * 24), // 1 day (iPhone home screens)
@@ -76,8 +75,7 @@ public final class Server {
             Map.entry("squirrel.png", 60 * 60 * 24),   // 1 day (the intro's squirrel)
             Map.entry("robots.txt", 60 * 60 * 24),     // 1 day
             Map.entry("sitemap.xml", 60 * 60 * 24),    // 1 day
-            Map.entry("space-grotesk.woff2", 60 * 60 * 24 * 30),  // 30 days (fonts never change)
-            Map.entry("plex-mono.woff2", 60 * 60 * 24 * 30));
+            Map.entry("plex-mono.woff2", 60 * 60 * 24 * 30)); // 30 days (fonts never change)
 
     // The pages of the site, and the file each one is. They're kept ready to send, with the
     // latest from GitHub in them (see LivePages). The terminal page has no GitHub data, so
@@ -562,7 +560,7 @@ public final class Server {
     }
 
     static final String[] SCRIPTS =
-            {"gsap.min.js", "ScrollTrigger.min.js", "motion.js", "ascii.js", "brain.js", "consent.js", "network.js"};
+            {"gsap.min.js", "motion.js", "ascii.js", "brain.js", "consent.js", "network.js"};
 
     /** A short code that changes whenever the contents do. */
     static String fingerprint(byte[] body) {
