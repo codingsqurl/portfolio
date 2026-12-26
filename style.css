@@ -358,175 +358,6 @@ a {
 }
 
 
-/* ---------- Text-message chat ----------
-   Only used by the hidden review section now.
-   A "phone screen" panel holding message bubbles.
-   .them = grey bubble on the left, .me = blue bubble on the right. */
-
-.chat {
-  /* The panel's background colour. The bubble tails use it too (see below). */
-  --chat-bg: #ffffff;
-  --bubble-me: #0b84fe;
-  --bubble-them: #e9e9eb;
-
-  max-width: 560px;
-  margin: clamp(24px, 4vw, 40px) auto 0;
-  background-color: var(--chat-bg);
-  border-radius: 28px;
-  /* A soft shadow lifts the panel off the page. */
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.05);
-  overflow: hidden;
-  text-align: left;
-}
-
-/* The top bar with the round avatar and name. */
-.chat-header {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 16px;
-  background-color: rgba(245, 245, 247, 0.9);
-  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
-}
-
-.avatar {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%; /* 50% turns a square into a circle. */
-  display: grid;
-  place-items: center; /* Centres the letter inside the circle. */
-  font-size: 1.3rem;
-  font-weight: 600;
-  color: white;
-}
-
-.avatar-claude {
-  background: linear-gradient(180deg, #e08a5f, #c8643b);
-}
-
-.chat-name {
-  font-size: 0.8rem;
-  color: var(--text);
-}
-
-/* Flexbox in a column stacks the bubbles. align-self (below) pushes them left or right. */
-.chat-body {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 16px clamp(14px, 3vw, 20px) 20px;
-}
-
-.chat-time {
-  text-align: center;
-  font-size: 0.72rem;
-  color: var(--text-muted);
-  margin: 0 0 10px;
-}
-
-/* Every bubble shares these basics. */
-.msg {
-  position: relative; /* Lets the tail position itself against the bubble. */
-  max-width: 78%;
-  margin: 0;
-  padding: 8px 14px;
-  border-radius: 18px;
-  font-size: clamp(0.95rem, 1.6vw, 1.05rem);
-  line-height: 1.35;
-  overflow-wrap: break-word;
-}
-
-.msg.me {
-  align-self: flex-end; /* Right side. */
-  background-color: var(--bubble-me);
-  color: white;
-}
-
-.msg.them {
-  align-self: flex-start; /* Left side. */
-  background-color: var(--bubble-them);
-  color: #000;
-}
-
-/* A little extra space after the last bubble in a group. */
-.msg.tail {
-  margin-bottom: 10px;
-}
-
-/* ----- The bubble "tail" -----
-   Two invisible boxes sit at the bubble's bottom corner:
-   ::before is bubble-coloured with a curved corner (the tail itself),
-   ::after is panel-coloured and curves over it, carving out the hook shape. */
-.msg.tail::before,
-.msg.tail::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  height: 20px;
-}
-
-.msg.me.tail::before {
-  right: -7px;
-  width: 20px;
-  background-color: var(--bubble-me);
-  border-bottom-left-radius: 16px 14px;
-}
-
-.msg.me.tail::after {
-  right: -26px;
-  width: 26px;
-  background-color: var(--chat-bg);
-  border-bottom-left-radius: 10px;
-}
-
-.msg.them.tail::before {
-  left: -7px;
-  width: 20px;
-  background-color: var(--bubble-them);
-  border-bottom-right-radius: 16px 14px;
-}
-
-.msg.them.tail::after {
-  left: -26px;
-  width: 26px;
-  background-color: var(--chat-bg);
-  border-bottom-right-radius: 10px;
-}
-
-/* The tiny "Delivered" / "Read" note under your last message. */
-.msg-status {
-  align-self: flex-end;
-  font-size: 0.7rem;
-  color: var(--text-muted);
-  margin: -6px 4px 8px 0;
-}
-
-/* ----- Typing indicator: three dots that bounce in turn ----- */
-.typing {
-  display: flex;
-  gap: 4px;
-  padding: 12px 14px;
-}
-
-.typing span {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background-color: #8e8e93;
-  animation: typing-bounce 1.2s infinite ease-in-out;
-}
-
-/* Each dot starts a little later than the one before it. */
-.typing span:nth-child(2) { animation-delay: 0.15s; }
-.typing span:nth-child(3) { animation-delay: 0.3s; }
-
-@keyframes typing-bounce {
-  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
-  30%           { transform: translateY(-4px); opacity: 1; }
-}
-
-
 /* ---------- Panels ----------
    Each section's content sits in one solid box: the projects, the "What I bring"
    points, the GitHub graphs and the questions. The things inside have no boxes of
@@ -1134,11 +965,6 @@ a {
     grid-template-columns: 1fr;
   }
 
-  /* Bubbles can use more of the width on a small screen. */
-  .msg {
-    max-width: 85%;
-  }
-
   /* Four nav links plus the name is a squeeze on phones, so tighten them up. */
   .nav-links a {
     font-size: 0.75rem;
@@ -1181,11 +1007,6 @@ a {
     /* The twinkle rule names each shade, so it's more specific than ".contrib rect".
        Naming them here too makes sure the squares really do hold still. */
     animation: none;
-  }
-
-  .typing span {
-    animation: none;
-    opacity: 0.6;
   }
 }
 
@@ -1412,6 +1233,16 @@ a {
 
 .view-toggle[hidden] {
   display: none;
+}
+
+/* motion.js shows these a moment after the page does. Their space is kept until then, so
+   the projects or the graph underneath don't jump down. (Without scripts they never show,
+   so there's no gap for them.) */
+@media (scripting: enabled) and (min-width: 900px) {
+  .view-toggle[hidden] {
+    display: flex;
+    visibility: hidden;
+  }
 }
 
 .view-label {
@@ -1910,8 +1741,7 @@ h3 {
   font-size: clamp(1rem, 1.25vw, 1.1rem);
   line-height: 1.65;
 }
-.card .card-label,
-.strength .card-label {
+.card .card-label {
   font-family: var(--font-mono);
   font-size: 0.74rem;
   font-weight: 400;
@@ -2378,11 +2208,6 @@ body.ide::before {
 .ide .strength h3::before {
   content: "## ";
   color: var(--c-green);
-}
-.ide .strength .card-label::before { content: "<!-- "; }
-.ide .strength .card-label::after { content: " -->"; }
-.ide .strength .card-label {
-  color: var(--nv-dim);
 }
 
 /* Buttons: square, like a selected item in a menu. */
@@ -3299,8 +3124,14 @@ body.ide::before {
   .tabline .nav-links {
     flex: 1 1 auto;
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(6, 1fr); /* five tabs: three, then two wider ones */
     overflow: visible;
+  }
+  .tabline .nav-links li {
+    grid-column: span 2;
+  }
+  .tabline .nav-links li:nth-child(n + 4) {
+    grid-column: span 3;
   }
   .tabline .nav-links li a {
     flex: 1;
@@ -3451,7 +3282,6 @@ body.ide::before {
   }
   .ide .contrib figcaption,
   .ide .contrib-legend,
-  .ide .strength .card-label,
   .ide #work .card-grid .card .card-label,
   .ide .card .card-links a,
   .ide .site-footer,
@@ -3602,12 +3432,14 @@ body.ide::before {
   --page-home: var(--c-gold);
   --page-work: #79c0ff;
   --page-activity: #56d364;
+  --page-resume: #ffa657;
   --page-contact: #ff7b72;
   --page-terminal: #d2a8ff;
 }
 .nav-links a[href="./"], [data-page="home"] { --page: var(--page-home); }
 .nav-links a[href="work"], [data-page="work"] { --page: var(--page-work); }
 .nav-links a[href="activity"], [data-page="activity"] { --page: var(--page-activity); }
+.nav-links a[href="resume"], [data-page="resume"] { --page: var(--page-resume); }
 .nav-links a[href="contact"], [data-page="contact"] { --page: var(--page-contact); }
 .nav-links a[href="terminal"], .tabline-out, .ll-terminal, .term-page { --page: var(--page-terminal); }
 
@@ -4444,5 +4276,268 @@ body.ide::before {
   }
   .tabline-out:hover::after {
     animation: none;
+  }
+}
+
+
+/* =====================================================================
+   Case studies, the resume and testimonials (2026-12-26)
+   ===================================================================== */
+
+/* ----- Case studies, on the work page -----
+   Each is a heading, a line of facts, a picture, then a panel of questions like the one on
+   the home page. */
+.case + .case {
+  margin-top: clamp(3.5rem, 9vh, 6rem);
+}
+.ide .case h2,
+.ide .band h2.looking-title,
+.ide #resume h2 {
+  max-width: 34ch;
+  margin-bottom: 0.4em;
+  font-size: clamp(1.35rem, 2.5vw, 1.9rem);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.ide .case h2::before,
+.ide .band h2.looking-title::before,
+.ide #resume h2::before {
+  content: "## ";
+}
+.case-meta {
+  margin: 0 0 1.4rem;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--accent);
+}
+.case-shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--nv-split);
+}
+.case .qa {
+  margin-top: 1.4rem;
+}
+/* The choices I made: a list, with the dashes Markdown uses. */
+.case ul,
+#resume ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.case li,
+#resume li {
+  position: relative;
+  padding-left: 2.4ch;
+}
+.case li + li {
+  margin-top: 0.7em;
+}
+.case li::before,
+#resume li::before {
+  content: "-";
+  position: absolute;
+  left: 0;
+  color: var(--c-green);
+}
+.case-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 3ch;
+  margin: 0.6rem 0 0;
+}
+.case-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px; /* easy to tap */
+  white-space: pre-wrap;
+}
+
+/* ----- Contact: what I'm looking for ----- */
+.ide #contact h2.looking-title {
+  max-width: none;
+  margin-top: clamp(3rem, 7vh, 4.5rem);
+  font-size: clamp(1.35rem, 2.5vw, 1.9rem);
+}
+
+/* ----- The resume ----- */
+.resume-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 3ch;
+  margin: 0 0 1.4rem;
+}
+.resume-links a,
+#resume h3 a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.ide #resume h2 {
+  margin-top: clamp(3rem, 7vh, 4.5rem);
+}
+.ide #resume h3 {
+  margin: 1.2rem 0 0;
+  font-size: 1.1rem;
+}
+#resume .case-meta {
+  margin-bottom: 0.6rem;
+}
+#resume li,
+.resume-skills dd {
+  max-width: 68ch;
+  line-height: 1.65;
+}
+.resume-skills {
+  margin: 1rem 0 0;
+}
+.resume-skills div {
+  display: grid;
+  grid-template-columns: 20ch minmax(0, 1fr);
+  gap: 0 2ch;
+  padding: 0.5rem 0;
+}
+.resume-skills dt {
+  color: var(--c-gold);
+}
+.resume-skills dd {
+  margin: 0;
+}
+
+/* ----- Testimonials (hidden until there are real ones) ----- */
+.quotes {
+  display: grid;
+  gap: 1.4rem;
+  margin-top: clamp(1.5rem, 3vw, 2.5rem);
+}
+.quote {
+  margin: 0;
+  padding: clamp(20px, 3vw, 32px);
+  border: 1px solid var(--nv-split);
+  background: var(--nv-pane);
+}
+.quote blockquote {
+  margin: 0;
+}
+.quote figcaption {
+  margin-top: 0.8rem;
+  color: var(--nv-dim);
+}
+
+@media (min-width: 900px) {
+  /* Case studies step like the other blocks: the picture left, the panel right. */
+  .case-shot {
+    width: calc(100% - 2 * var(--shift));
+  }
+  .ide .case .qa,
+  .case-links {
+    margin-left: calc(2 * var(--shift));
+  }
+}
+@media (max-width: 600px) {
+  .resume-skills div {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ----- The resume on paper -----
+   How resume.pdf is made (./run.sh resume), and what anyone gets if they print the page:
+   just the words, dark on white, with none of the editor round them. */
+@media print {
+  @page {
+    size: letter;
+    margin: 0.6in 0.7in;
+  }
+  :root:has([data-page="resume"]) {
+    color-scheme: light; /* or the paper's margins come out black */
+  }
+  html:has([data-page="resume"]),
+  body.ide[data-page="resume"] {
+    background: #fff;
+    padding: 0;
+  }
+  [data-page="resume"] :is(.skip-link, .site-nav, .gutter, .cursorline, .agent, .links-pane, .mail-bar, .lualine, .site-footer, .next-page, .contact-actions) {
+    display: none;
+  }
+  [data-page="resume"] :is(.editor, .band, .band-inner) {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    background: none;
+  }
+  .ide #resume :is(h1, h2, h3, p, li, dt, dd, a) {
+    color: #111;
+    font-size: 9.5pt;
+    line-height: 1.5;
+    max-width: none;
+  }
+  .ide #resume h1 {
+    font-size: 24pt;
+    margin: 0 0 4pt;
+  }
+  .ide #resume .lead {
+    margin: 0 0 4pt;
+  }
+  .ide #resume h2 {
+    font-size: 13pt;
+    margin: 16pt 0 4pt;
+    padding-bottom: 3pt;
+    border-bottom: 1px solid #999;
+  }
+  .ide #resume h3 {
+    font-size: 11pt;
+    margin: 9pt 0 0;
+  }
+  .ide #resume :is(h1, h2)::before {
+    content: none;
+  }
+  #resume :is(h2, h3, .case-meta) {
+    break-after: avoid;
+  }
+  #resume li,
+  .resume-skills div {
+    break-inside: avoid;
+  }
+  .ide #resume .case-meta {
+    color: #444;
+    margin: 0 0 3pt;
+  }
+  .resume-links {
+    margin: 0;
+  }
+  .resume-links a,
+  #resume h3 a {
+    min-height: 0;
+  }
+  .resume-skills {
+    margin: 4pt 0 0;
+  }
+  .resume-skills div {
+    padding: 2pt 0;
+  }
+}
+
+/* A link inside a sentence is underlined, since its colour alone is too close to the words
+   round it for some people to tell apart. */
+.ide .lead a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* Small laptops and wide tablets: five tabs need the room, so the email leaves the tab bar.
+   It's still on screen, in the bar just above the statusline. */
+@media (min-width: 900px) and (max-width: 1319.98px) {
+  .tabline .tabline-mail {
+    display: none;
+  }
+  .tabline .nav-links li a,
+  .tabline .tabline-out {
+    padding-inline: 1.1ch;
+  }
+}
+@media (min-width: 900px) and (max-width: 1019.98px) {
+  .tabline .brand {
+    display: none; /* README.md is the way home too */
   }
 }

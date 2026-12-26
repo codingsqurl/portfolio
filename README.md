@@ -5,8 +5,8 @@ animations and a cookie consent banner), and a small Java server that uses only 
 comes with Java 21, with no framework or libraries.
 
 Live at https://codingsqurl.com/ (a static copy on GitHub Pages;
-see "Deploy" below). It has five pages: the
-home page, `/work`, `/activity`, `/contact` and `/terminal`. Each is its own HTML file, and
+see "Deploy" below). It has six pages: the
+home page, `/work`, `/activity`, `/resume`, `/contact` and `/terminal`. Each is its own HTML file, and
 the frame round them (tabs, terminal, links, statusline) is repeated in each, so change it
 in all of them; a test fails if they stop matching.
 
@@ -29,6 +29,10 @@ in all of them; a test fails if they stop matching.
 ## Work on the design
 
 Run `./run.sh dev`, open http://127.0.0.1:8000, and refresh after each save.
+
+After changing `resume.html`, run `./run.sh resume` to print it to `resume.pdf` again (it needs
+Chrome). The share picture, `og-image.png`, is a picture of `art/og-image.html`. Anything marked
+`TODO` in a comment is waiting for a fact from me; visitors never see those.
 
 ## Run the real server locally
 

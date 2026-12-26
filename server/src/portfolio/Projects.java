@@ -35,8 +35,15 @@ final class Projects {
 
     static final String USER = "codingsqurl";
     // Repos that never get a card, even when public: proposals for businesses and a store
-    // preview, which aren't finished projects. Add a repo's name here to keep it off the site.
-    static final Set<String> SKIP = Set.of("proposals", "stash-and-ship-preview");
+    // preview (not finished projects), a repo with nothing in it yet (morningpourcoffee-site),
+    // and a joke page for a friend (cup). Add a repo's name here to keep it off the site.
+    static final Set<String> SKIP =
+            Set.of("proposals", "stash-and-ship-preview", "morningpourcoffee-site", "cup");
+    // What a card says instead of the repo's description on GitHub, for when that's out of
+    // date. Fix the description there, then take the line out of here.
+    static final Map<String, String> SAY_INSTEAD = Map.of(
+            "EandE", "Site for E&E, a Colorado Springs electrician and property maintenance crew: a page for "
+                    + "every service and town, a tap-to-call bar on phones, and a small Java server of its own.");
     // At most this many cards, so the work page can't grow without end.
     static final int MAX_CARDS = 24;
 
@@ -95,17 +102,18 @@ final class Projects {
         String language = Html.escape(rawLanguage.isEmpty() ? "Code" : rawLanguage);
         String updated = LocalDate.parse(text(repo, "pushed_at").substring(0, 10))
                 .format(DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH));
-        String rawDescription = text(repo, "description");
+        String rawDescription = SAY_INSTEAD.getOrDefault(text(repo, "name"), text(repo, "description"));
         String description = Html.escape(rawDescription.isEmpty()
                 ? (rawLanguage.isEmpty() ? "A code project." : "A project in " + rawLanguage + ".")
                 : rawDescription);
 
-        // Every card's links say the same thing, so each also gets a label naming its
-        // project. Screen readers that list a page's links then say which one is which.
-        String links = "<a href=\"" + Html.escape(text(repo, "html_url")) + "\" aria-label=\"View the code for " + name + "\">View code →</a>";
+        // Every card's links say the same thing, so each also names its project, in words only
+        // screen readers get. When they list a page's links, you can tell which one is which.
+        String which = "<span class=\"visually-hidden\"> for " + name + "</span>";
+        String links = "<a href=\"" + Html.escape(text(repo, "html_url")) + "\">View code" + which + " →</a>";
         String homepage = text(repo, "homepage");
         if (!homepage.isEmpty()) {
-            links = "<a href=\"" + Html.escape(homepage) + "\">Visit site →</a> " + links;
+            links = "<a href=\"" + Html.escape(homepage) + "\">Visit site" + which + " →</a> " + links;
         }
 
         return "            <article class=\"card\">\n"

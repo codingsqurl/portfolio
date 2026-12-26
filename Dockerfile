@@ -21,9 +21,11 @@ WORKDIR /srv
 # Only the compiled server and the public site files go in. Notes like README.md
 # and the checklists never reach the live server, and neither does the source code.
 COPY --from=build /build/classes/ classes/
-COPY index.html work.html activity.html contact.html terminal.html 404.html 500.html ./
+COPY index.html work.html activity.html resume.html contact.html terminal.html 404.html 500.html ./
 COPY style.css consent.js motion.js ascii.js brain.js network.js gsap.min.js ScrollTrigger.min.js ./
-COPY favicon.svg og-image.png squirrel.png space-grotesk.woff2 plex-mono.woff2 robots.txt sitemap.xml ./
+COPY favicon.svg favicon.ico apple-touch-icon.png icon-192.png icon-512.png site.webmanifest ./
+COPY case-woodchuckers.webp case-eande.webp case-portfolio.webp resume.pdf ./
+COPY og-image.png squirrel.png space-grotesk.woff2 plex-mono.woff2 robots.txt sitemap.xml ./
 
 # Run as a regular user rather than root, so a bug in the server can't take over the container.
 RUN adduser -S -H web

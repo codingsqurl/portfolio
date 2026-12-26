@@ -135,13 +135,13 @@
     var ctx = canvas.getContext("2d");
     var small = document.createElement("canvas");
     var sctx = small.getContext("2d", { willReadFrequently: true });
-    var g = { canvas: canvas, ctx: ctx, cols: 0, rows: 0, cw: 0, ch: 0, W: 0, H: 0, glyphs: null };
+    var g = { canvas: canvas, ctx: ctx, cols: 0, rows: 0, cw: 0, ch: 0, W: 0, H: 0, glyphs: null, maxDpr: maxDpr || 2 };
 
     g.resize = function () {
       var W = canvas.clientWidth, H = canvas.clientHeight;
       if (!W || !H) return false;
       var fs = typeof font === "function" ? font(W, H) : font;
-      var dpr = Math.min(maxDpr || 2, window.devicePixelRatio || 1);
+      var dpr = Math.min(g.maxDpr, window.devicePixelRatio || 1);
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -192,7 +192,14 @@
       var wipeRow = fx.wipe == null ? -1 : fx.wipe * (rows + 10) - 4;
       var tint = fx.tint;
       var glyphs = g.glyphs;
-      var last = -1;
+
+      // Neighbours in the same colour are drawn as one piece of text. The font is monospace,
+      // so they land exactly where they would one at a time, with far fewer calls to draw.
+      var last = -1, run = "", runX = 0, runY = 0, runEnd = -1;
+      function flush() {
+        if (run) ctx.fillText(run, runX * cw, runY * ch);
+        run = "";
+      }
 
       ctx.clearRect(0, 0, g.W, g.H);
       if (fx.bg) {
@@ -203,7 +210,6 @@
 
       for (var y = 0; y < rows; y++) {
         if (y < wipeRow - 3) continue; // already wiped: the page shows through
-        var py = y * ch;
         for (var x = 0; x < cols; x++) {
           // The background noise for this cell, where the scene is empty.
           var n = 0;
@@ -282,17 +288,24 @@
             }
           }
 
-          // Colours are rounded to 32 steps a channel (smooth to the eye), so the brush
-          // changes colour less often.
+          // Colours are rounded to 16 steps a channel (still smooth to the eye, in characters
+          // this small), so more neighbours share one and the runs are longer.
           R = R > 255 ? 255 : R; G = G > 255 ? 255 : G; B = B > 255 ? 255 : B;
-          var key = ((R >> 3) << 10) | ((G >> 3) << 5) | (B >> 3);
-          if (key !== last) {
-            last = key;
-            ctx.fillStyle = "rgb(" + ((R >> 3) * 8 + 4) + "," + ((G >> 3) * 8 + 4) + "," + ((B >> 3) * 8 + 4) + ")";
+          var key = ((R >> 4) << 8) | ((G >> 4) << 4) | (B >> 4);
+          if (key !== last || x !== runEnd || y !== runY) {
+            flush();
+            runX = x;
+            runY = y;
+            if (key !== last) {
+              last = key;
+              ctx.fillStyle = "rgb(" + ((R >> 4) * 16 + 8) + "," + ((G >> 4) * 16 + 8) + "," + ((B >> 4) * 16 + 8) + ")";
+            }
           }
-          ctx.fillText(chr, x * cw, py);
+          run += chr;
+          runEnd = x + 1;
         }
       }
+      flush();
 
       if (g.bloom) glow();
     };

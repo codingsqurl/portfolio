@@ -35,7 +35,7 @@ The whole site is a working demonstration of the person's craft. It's laid out a
 
 - Visitors read it in a browser on desktop and phones. On phones, the statusline is the only fixed bar: it links back to the page tabs and to the `:terminal` page, and opens the agent and links as sheets.
 - Live at https://codingsqurl.com/ (a static copy on GitHub Pages, published with `./run.sh pages`, which is the only refresh of its GitHub data). The Java server (`./run.sh`) refreshes project cards and the contribution graph from GitHub every 10 minutes when it's running.
-- Pages: home (`index.html`: intro, about, strengths and the newest projects), work (`work.html`: every project, then contact), activity (`activity.html`), contact (`contact.html`), the terminal page (`terminal.html`), and the 404 page (`404.html`). Phones and computers get the same pages.
+- Pages: home (`index.html`: intro, about, strengths and the newest projects), work (`work.html`: three case studies, every project, then contact), activity (`activity.html`), resume (`resume.html`, also printed as `resume.pdf`), contact (`contact.html`), the terminal page (`terminal.html`), and the 404 page (`404.html`). Phones and computers get the same pages.
 
 ## Capabilities and Constraints
 
@@ -61,7 +61,7 @@ The whole site is a working demonstration of the person's craft. It's laid out a
 - The live GitHub contribution graph and activity overview.
 - Links: GitHub, LinkedIn, Discord, Buy Me a Coffee.
 - The squirrel artwork: `squirrel.png`, currently a 96px copy. A full-size original is to be supplied.
-- No client testimonials, metrics or press exist. Don't invent any. The "An honest review" section (an AI pair-programmer's take) is hidden in the markup.
+- No client testimonials, metrics or press exist. Don't invent any. The testimonials section on the home page stays hidden until there are real quotes.
 
 ## Product Principles
 
