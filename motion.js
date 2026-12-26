@@ -485,13 +485,9 @@
   // A faint ASCII cube, turning slowly, whose faces are this year's contribution squares
   // (ascii.js, heroCube). The days are read from the graph on the activity page, so it always
   // matches. It's decoration, so screen readers skip it; less motion gets it standing still.
-  // Its space is kept from the start, so nothing moves when the days arrive.
-  var heroEl = $(".hero");
-  if (heroEl && window.Ascii) {
-    var cubeCanvas = document.createElement("canvas");
-    cubeCanvas.className = "hero-cube";
-    cubeCanvas.setAttribute("aria-hidden", "true");
-    heroEl.appendChild(cubeCanvas); // under the name and buttons
+  // Its canvas is in the page from the start, so the headline doesn't move when it's drawn.
+  var cubeCanvas = $(".hero-cube");
+  if (cubeCanvas && window.Ascii) {
     readPage("activity").then(function (doc) {
       var dayLevels = $$(YEAR + " svg rect", doc).map(function (r) {
         return Number(((r.getAttribute("class") || "").match(/contrib-l(\d)/) || [0, 0])[1]);

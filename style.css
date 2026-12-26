@@ -2311,6 +2311,10 @@ body.ide::before {
   margin-top: 1.5rem;
   pointer-events: none;
 }
+/* Without scripts there's no cube to draw, so don't leave a gap for it. */
+@media (scripting: none) {
+  .hero-cube { display: none; }
+}
 /* On computers the terminal pane takes the bottom of the screen, so the cube is shorter
    to stay above it. */
 @media (min-width: 900px) {
