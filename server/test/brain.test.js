@@ -24,12 +24,12 @@ const FACTS = {
     { name: "portfolio", language: "JavaScript", updated: "Dec 2026", text: "This site: hand-written HTML, CSS and a little JavaScript, plus a Java server I wrote with no framework.", code: "https://github.com/codingsqurl/portfolio", site: "" },
     { name: "floorburn", language: "TypeScript", updated: "Dec 2026", text: "Marketing site for the roller-skate floor projectors", code: "https://github.com/codingsqurl/floorburn", site: "" },
     { name: "EandE", language: "HTML", updated: "Nov 2026", text: "Site for E&E Electrical & Property Maintenance, a Colorado Springs electrician.", code: "https://github.com/codingsqurl/EandE", site: "https://codingsqurl.github.io/EandE/" },
-    { name: "Woodchuckers719", language: "TypeScript", updated: "Jul 2026", text: "Marketing site and gated staff portal for a Colorado Springs tree service. A Next.js port of the original Go server.", code: "https://github.com/codingsqurl/Woodchuckers719", site: "" },
+    { name: "Woodchuckers", language: "TypeScript", updated: "Jul 2026", text: "Marketing site and gated staff portal for a Colorado Springs tree service. A Next.js port of the original Go server.", code: "", site: "https://woodchuckertrees.com" },
     { name: "woodlinktree", language: "CSS", updated: "Jul 2026", text: "Link-in-bio page for a tree service, in English and Spanish.", code: "https://github.com/codingsqurl/woodlinktree", site: "" }
   ],
   tools: ["Rust", "TypeScript", "Java", "Go", "HTML", "CSS", "JavaScript", "Python", "C", "Next.js", "React", "SQLite", "PostgreSQL", "Docker", "Git & GitHub"],
   year: "502 contributions in 2026",
-  commits: [{ name: "Woodchuckers719", count: "82 commits" }, { name: "portfolio", count: "41 commits" }],
+  commits: [{ name: "portfolio", count: "41 commits" }, { name: "EandE", count: "34 commits" }],
   links: { github: "https://github.com/codingsqurl", linkedin: "https://www.linkedin.com/in/x/", discord: "https://discord.com/users/1", coffee: "https://buymeacoffee.com/coding_squrl" }
 };
 const ask = (q) => {
@@ -44,12 +44,12 @@ test("answers real questions from the site", () => {
     "show me your projects": /5 projects/,
     "what's in your portfolio?": /5 projects/,
     "tell me about floorburn": /^floorburn: Marketing site for the roller-skate/,
-    "whats woodchukers": /^Woodchuckers719: .*82 commits this year/,
+    "whats woodchukers": /^Woodchuckers: .*Visit the site\. The code is private\.$/,
     "what is e&e": /^EandE: /,
     "the roller skate one": /^floorburn/,
     "did you do anything for an electrician?": /^EandE/,
     "do you know rust?": /^Yes, Rust/,
-    "can you use nextjs": /^Yes, Next\.js.*Woodchuckers719/,
+    "can you use nextjs": /^Yes, Next\.js.*Woodchuckers/,
     "do you write c++": /^Yes, C\+\+/,
     "what's your tech stack": /^The tools I work with: Rust/,
     "what programing langauges do you use": /^The tools I work with/,
@@ -60,7 +60,7 @@ test("answers real questions from the site", () => {
     "whats your emial": /Email is best/,
     "are you on linkedin": /LinkedIn/,
     "how active are you on github?": /502 contributions/,
-    "which project has the most commits?": /Woodchuckers719 \(82 commits\)/,
+    "which project has the most commits?": /portfolio \(41 commits\)/,
     "what are you working on lately": /most recently updated is portfolio/,
     "who are you?": /self-taught developer/,
     "why should I choose you": /What I bring: I ship/,
@@ -85,7 +85,16 @@ test("answers real questions from the site", () => {
 });
 
 test("a vague description that fits two projects names both", () => {
-  assert.match(ask("the tree service one").text, /Woodchuckers719 and woodlinktree/);
+  assert.match(ask("the tree service one").text, /Woodchuckers and woodlinktree/);
+});
+
+test("private work never gets an empty code link, even when it's the newest", () => {
+  const woodchuckers = FACTS.projects.find((p) => p.name === "Woodchuckers");
+  for (const q of ["tell me about woodchuckers", "what did you update recently?"]) {
+    const got = Brain.answer(q, { ...FACTS, projects: [woodchuckers] });
+    assert.deepEqual(got.parts.filter((p) => p.href !== undefined).map((p) => p.href), ["https://woodchuckertrees.com"], q);
+    assert.equal(got.parts.at(-1), "The code is private.", q);
+  }
 });
 
 test("points to the resume", () => {

@@ -210,13 +210,17 @@
   function strength(q, f) {
     return (f.strengths || []).filter(function (s) { return q.test(s.title + " " + s.text); })[0];
   }
+  // Where to see a project. Private client work has a site but no code to link to.
+  function links(p) {
+    var site = p.site ? [{ text: "Visit the site", href: p.site }] : [];
+    if (!p.code) return site.concat(site.length ? [". "] : [], ["The code is private."]);
+    return site.concat(site.length ? [" or "] : [], [{ text: p.site ? "read the code" : "Read the code", href: p.code }, "."]);
+  }
   function project(p, f) {
     var parts = [p.name + ": " + sentence(p.text)];
     var count = (f.commits || []).filter(function (c) { return c.name === p.name; })[0];
     parts[0] += " " + p.language + ", updated " + p.updated + (count ? ", " + count.count + " this year" : "") + ". ";
-    if (p.site) parts.push({ text: "Visit the site", href: p.site }, " or ");
-    if (p.code) parts.push({ text: p.site ? "read the code" : "Read the code", href: p.code }, ".");
-    return reply("answer", "work", parts);
+    return reply("answer", "work", parts.concat(links(p)));
   }
   function names(projects) { return list(projects.map(function (p) { return p.name; })); }
 
@@ -279,7 +283,7 @@
     },
     latest: function (f) {
       var p = f.projects[0];
-      return p && ["The most recently updated is " + p.name + " (" + p.updated + "): " + sentence(p.text) + " ", { text: "Read the code", href: p.code }, "."];
+      return p && ["The most recently updated is " + p.name + " (" + p.updated + "): " + sentence(p.text) + " "].concat(links(p));
     },
     busiest: function (f) {
       var c = f.commits || [];
