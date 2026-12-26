@@ -101,6 +101,8 @@ requests, so they cover:
 
 - That pages never wait for GitHub, and keep the last good data if it goes down
 - The agent, both the built-in answers and the optional AI (these need Node)
+- The top of every page in a real Chrome at phone sizes: my name shows and everything fits
+  (needs Node and Chrome)
 
 They never call GitHub, so they work offline. They also run on every pull request
 (`.github/workflows/test.yml`).
