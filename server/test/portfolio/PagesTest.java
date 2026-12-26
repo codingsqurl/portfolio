@@ -84,6 +84,30 @@ final class PagesTest {
             }
         });
 
+        test("both colour schemes set every colour, and nothing else sets one", () -> {
+            String css = Files.readString(Path.of("style.css"));
+            String quiet = between(css, ":root[data-colorscheme=\"quiet\"] {", "\n}");
+            String rasta = between(css, "/* ----- The palette", "\n}");
+            var names = colours(rasta);
+            // My name keeps its own three in both. The rest of these are made from other colours.
+            names.removeAll(List.of("--rasta-green", "--rasta-gold", "--rasta-red", "--grad-brand", "--text", "--text-muted", "--c-line", "--c-glow"));
+            isTrue(names.size() > 50, "found the colours");
+            equal(names, colours(quiet));
+            // The scripts can only read colours written like #1fb954.
+            isTrue(quiet.replaceAll("(?s)/\\*.*?\\*/", "").strip().matches("(?s)(--[a-z0-9-]+: #[0-9a-f]{6};\\s*)+"), "quiet's colours are all like #1fb954");
+        });
+
+        test("theme.js gives the phone browser's bar the top bar's colour, in both schemes", () -> {
+            String css = Files.readString(Path.of("style.css"));
+            String theme = Files.readString(Path.of("theme.js"));
+            String rasta = between(between(css, "/* ----- The palette", "\n}"), "--nv-pane: ", ";");
+            String quiet = between(between(css, ":root[data-colorscheme=\"quiet\"] {", "\n}"), "--nv-pane: ", ";");
+            contains(theme, "{ rasta: \"" + rasta + "\", quiet: \"" + quiet + "\" }");
+            for (String file : List.of("index.html", "work.html", "activity.html", "resume.html", "contact.html", "terminal.html", "404.html", "500.html")) {
+                contains(Files.readString(Path.of(file)), "<meta name=\"theme-color\" content=\"" + rasta + "\">");
+            }
+        });
+
         // Each page is a complete file, so the frame round it is written out in all five.
         test("the frame is the same on every page", () -> {
             String home = frame("index.html");
@@ -171,5 +195,13 @@ final class PagesTest {
         int from = text.indexOf(start);
         isTrue(from >= 0, "found " + start);
         return text.substring(from + start.length(), text.indexOf(end, from + start.length()));
+    }
+
+    /** The names of the colours a block of styles sets. */
+    private static java.util.Set<String> colours(String block) {
+        var names = new java.util.TreeSet<String>();
+        var found = java.util.regex.Pattern.compile("(?m)^  (--[a-z0-9-]+):").matcher(block);
+        while (found.find()) names.add(found.group(1));
+        return names;
     }
 }

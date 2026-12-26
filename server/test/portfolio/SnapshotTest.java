@@ -24,12 +24,14 @@ final class SnapshotTest {
         test("the home page carries the security policy in a meta tag", () -> {
             String page = Snapshot.forPages(Server.finish(Files.readString(Path.of("index.html"))), BASE);
             contains(page, "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self';");
-            // Only this site's own script and Google Analytics may run, never inline scripts.
-            contains(page, "script-src 'self' https://www.googletagmanager.com;");
+            // Only this site's own scripts and Google Analytics may run. The one inside the page
+            // (theme.js) is allowed by its fingerprint, so nothing else written into it can.
+            isTrue(page.matches("(?s).*script-src 'self' 'sha256-[^']+' https://www\\.googletagmanager\\.com;.*"), "the scripts allowed");
             lacks(page, "unsafe-inline");
             // It allows the styles inside the page, and comes before them, or browsers would block them.
             contains(page, "style-src 'self' 'sha256-");
             isTrue(page.indexOf("Content-Security-Policy") < page.indexOf("<style>"), "the policy is before the styles");
+            isTrue(page.indexOf("Content-Security-Policy") < page.indexOf("<script>"), "and before the script");
         });
 
         test("the Pages copy includes the cookie banner script", () -> {
@@ -44,9 +46,10 @@ final class SnapshotTest {
 
         test("the headers for Cloudflare in docs/cloudflare.md match the server's", () -> {
             Map<String, String> expected = new LinkedHashMap<>(Server.SECURITY_HEADERS);
-            // Inline styles are allowed in the header because each page's meta tag, which browsers
-            // enforce as well, names the exact styles. docs/cloudflare.md explains why.
-            expected.put("Content-Security-Policy", Server.CSP_OWN_STYLES);
+            // The header allows inline styles and scripts because each page's meta tag, which browsers
+            // enforce as well, names the exact ones. docs/cloudflare.md explains why.
+            expected.put("Content-Security-Policy",
+                    Server.CSP_OWN_STYLES.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'"));
             expected.put("X-Frame-Options", "DENY");
 
             String doc = Files.readString(Path.of("docs/cloudflare.md"));
@@ -84,7 +87,10 @@ final class SnapshotTest {
         });
 
         test("the 404 page's links stay at the root of the custom domain", () -> {
-            String page = Snapshot.notFoundForPages(Files.readString(Path.of("404.html")), BASE);
+            String page = Snapshot.notFoundForPages(Server.ownStyles("404.html"), BASE);
+            // theme.js is inside it, exactly as the policy names it.
+            contains(page, "<script>" + new String(Server.publicFile("theme.js"), java.nio.charset.StandardCharsets.UTF_8) + "</script>");
+            contains(page, "script-src 'self' 'sha256-");
             contains(page, "href=\"/favicon.svg\"");
             contains(page, "src=\"/ascii.js\"");
             contains(page, "href=\"/\"");

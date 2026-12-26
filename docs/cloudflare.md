@@ -24,7 +24,7 @@ One rule sends these on every response. `SnapshotTest` checks they match `SECURI
 changing one here, change it in the Cloudflare rule too: nothing does that for you.
 
 ```headers
-Content-Security-Policy: default-src 'self'; img-src 'self' data: https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; style-src 'self' 'unsafe-inline'; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+Content-Security-Policy: default-src 'self'; img-src 'self' data: https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 X-Content-Type-Options: nosniff
 Referrer-Policy: strict-origin-when-cross-origin
 Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
@@ -34,12 +34,13 @@ Strict-Transport-Security: max-age=31536000; includeSubDomains
 X-Frame-Options: DENY
 ```
 
-- **Why the header's `style-src` says `'unsafe-inline'`:** each page carries its styles inside it, and
-  its meta tag names their exact fingerprint. That fingerprint changes whenever `style.css` does, so
-  a copy in Cloudflare would go stale and the next publish would lose its styles. Browsers enforce
-  the header and the meta tag together, so the meta tag's stricter rule still wins on every page.
-  Never take the meta tag out. Everything else matches it, plus `frame-ancestors`, which only
-  works as a header.
+- **Why the header says `'unsafe-inline'` for styles and scripts:** each page carries its styles and
+  `theme.js` inside it, and its meta tag names their exact fingerprints. Those change whenever the
+  files do, so a copy in Cloudflare would go stale, and the next publish would lose its styles or
+  its colour switch. Browsers enforce the header and the meta tag together, so the meta tag's
+  stricter rule still wins on every page: no other inline script can run. Never take the meta tag
+  out. Everything else matches it, plus `frame-ancestors`, which only works as a header. A
+  scanner that only reads headers may mark this down.
 - **`X-Frame-Options`** says the same as `frame-ancestors 'none'`, for old browsers.
 - **`Strict-Transport-Security`** makes browsers refuse plain http for a year, on every subdomain
   too. It can't be taken back quickly, so any subdomain added later has to have https.

@@ -27,7 +27,7 @@ Hardening means shrinking what an attacker can reach and what they can do if the
 
 ## 3. Browser protections
 The Java server sends all of these. The live site has only the Content-Security-Policy, in a meta tag, without the rule against framing, until Cloudflare is on.
-- [x] Content-Security-Policy: only this site's files load (plus Google Analytics, once a visitor accepts cookies), inline scripts never run, and no other site can frame it
+- [x] Content-Security-Policy: only this site's files load (plus Google Analytics, once a visitor accepts cookies), the only inline script that can run is `theme.js` (named by its fingerprint), and no other site can frame it
 - [x] Strict-Transport-Security, on subdomains too, so browsers never fall back to plain http
 - [x] X-Content-Type-Options, Referrer-Policy, Permissions-Policy and Cross-Origin-Opener-Policy
 - [x] Refusals from the firewall carry the same headers

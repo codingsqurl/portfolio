@@ -41,10 +41,10 @@ run_tests() {
   javac -d build-test --release 21 $(find server/src server/test -name '*.java')
   # The agent's answers (brain.js) and its AI (worker.js) are JavaScript, so Node runs their tests.
   if command -v node >/dev/null 2>&1; then
-    # phone-bar.test.js opens the pages in Chrome, to check my name shows on phones.
-    node --test --test-reporter=spec server/test/brain.test.js server/test/worker.test.js server/test/phone-bar.test.js
+    # browser.test.js opens the pages in Chrome, to check the phone bar and the colour schemes.
+    node --test --test-reporter=spec server/test/brain.test.js server/test/worker.test.js server/test/browser.test.js
   else
-    echo "Skipped the agent's and the phone bar's tests (server/test/*.test.js): they need Node."
+    echo "Skipped the agent's and the browser's tests (server/test/*.test.js): they need Node."
   fi
   java -cp build-test portfolio.AllTests
 }

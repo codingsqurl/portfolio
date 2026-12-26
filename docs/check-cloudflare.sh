@@ -56,6 +56,7 @@ done
 echo "The home page itself"
 page="$(curl -s -m 20 "$SITE/")"
 case "$page" in
+  *"'unsafe-inline'"*) fail "still has its own stricter policy (it allows any inline code)" ;;
   *'http-equiv="Content-Security-Policy"'*"'sha256-"*) ok "still has its own stricter policy" ;;
   *) fail "still has its own stricter policy" ;;
 esac

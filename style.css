@@ -25,25 +25,192 @@
   /* The whole site is dark, so tell the browser: scrollbars and form bits match. */
   color-scheme: dark;
 
-  --text: #f5f5f7;
-  --text-muted: #a1a1a6;
-  /* Three near-blacks: the page, a slightly lifted section, and cards. */
-  --bg-white: #000000;
-  --bg-light: #0a0a0c;
-  --bg-dark: #000000;
-  --card-dark: #111113;
-  /* Hairline borders: thin, faint white lines that separate things without shouting. */
-  --border: rgba(255, 255, 255, 0.1);
-  --border-strong: rgba(255, 255, 255, 0.18);
-  --accent: #2997ff;
-  --accent-hover: #4da9ff;
+  /* ----- The palette: "rasta" -----
+     Every colour on the site is here, and only here: green, gold and red on black, with
+     plain greys. The other scheme, "quiet", is just below. The scripts read the graph, network
+     and ASCII colours from here too (window.cssColour, in ascii.js), so those must be written
+     like #1fb954. */
 
-  /* The rasta colours the lights use: the headline, the skill chips and the
-     terminal page. Change them here and they all change together. */
+  /* My name's own three colours. Nothing else uses them, so it stays the brightest thing. */
   --rasta-green: #1fb954;
   --rasta-gold: #fcd116;
   --rasta-red: #e8333c;
+  --grad-brand: linear-gradient(100deg, var(--rasta-green) 0%, var(--rasta-gold) 50%, var(--rasta-red) 100%);
 
+  /* Words, from brightest to quietest. All are 4.5:1 or better on every pane. */
+  --c-ink: #ecece8;
+  --c-ink-dim: #a3a3a0;
+  --nv-dim: #969693;
+  --nv-gutter: #434341;    /* the line numbers: decoration, not reading */
+  --text: var(--c-ink);
+  --text-muted: var(--c-ink-dim);
+
+  /* The panes, from the page itself up to the things that float over it. */
+  --c-bg: #000000;
+  --nv-bg: #080808;
+  --nv-pane: #0e0e0e;
+  --nv-float: #161616;
+  --nv-bar: #141414;
+  --nv-chip: #222222;
+  --nv-split: #2b2b2a;
+  --nv-lit: #14251a;       /* behind a link you've tabbed to */
+  --c-line: rgba(255, 255, 255, 0.1);
+
+  /* Green is for doing and for "yes", gold for links and for where you are. Red is only ever
+     a page's name or a small mark, so a link never looks like an error. */
+  --c-green: #1fb954;
+  --c-gold: #fcd116;
+  --c-red: #f5474a;
+  --c-glow: color-mix(in srgb, var(--c-green) 45%, transparent);
+  --accent: #e6c02a;       /* links */
+  --focus: #fcd116;        /* the ring round whatever you've tabbed to */
+
+  /* The main button, and the coffee one. */
+  --btn: #1fb954;
+  --btn-ink: #000000;
+  --btn-hover: #fcd116;
+  --btn-hover-ink: #000000;
+  --coffee: #fcd116;
+  --coffee-ink: #000000;
+  --coffee-hover: #ffe25a;
+
+  /* The page names: five steps along my name's gradient. */
+  --page-home: #1fb954;
+  --page-work: #8ec535;
+  --page-activity: #fcd116;
+  --page-resume: #f98f27;
+  --page-contact: #f5474a;
+  --page-terminal: #1fb954; /* a shell prompt's green */
+
+  /* The statusline's mode, when it isn't the usual green. */
+  --mode-agent: #c4252e;
+  --mode-agent-ink: #ffffff;
+  --mode-insert: #f98f27;
+  --mode-command: #8ec535;
+
+  /* The code on the terminal page. */
+  --sx-k: #f5474a;
+  --sx-t: #8ec535;
+  --sx-f: #fcd116;
+  --sx-s: #3fc96f;
+  --sx-n: #f98f27;
+  --sx-p: #f98f27;
+  --sx-c: #8a8a87;
+
+  /* The contribution graphs: a quiet day, then more and more commits. */
+  --day-0: #1b1b1a;
+  --day-1: #0c4420;
+  --day-2: #14722f;
+  --day-3: #1fa54b;
+  --day-4: #4fdb7e;
+
+  /* Commits by project: one colour each, light next to dark so neighbours never match. */
+  --bar-0: #1fb954;
+  --bar-1: #fcd116;
+  --bar-2: #c4252e;
+  --bar-3: #a5d63f;
+  --bar-4: #f98f27;
+  --bar-5: #14722f;
+  --bar-6: #a88408;
+  --bar-7: #f3e39a;
+
+  /* The ASCII art keeps its own colours, less any blue (ascii.js). A colour here instead of
+     "none" draws all of it in that one. */
+  --ascii-tint: none;
+
+  /* The project network. */
+  --net-hub: #1fb954;
+  --net-project: #fcd116;
+  --net-language: #a5d63f;
+  --net-tool: #f98f27;
+  --net-topic: #f5474a;
+}
+
+/* The other colour scheme, "quiet": plain greys, with the gradient only on my name. It sets
+   every colour above except my name's (a test checks none is missing). theme.js says which is on. */
+:root[data-colorscheme="quiet"] {
+  /* Words. */
+  --c-ink: #e4e4e2;
+  --c-ink-dim: #a0a09e;
+  --nv-dim: #949492;
+  --nv-gutter: #434342;
+
+  /* The panes. */
+  --c-bg: #080808;
+  --nv-bg: #0a0a0a;
+  --nv-pane: #0f0f0f;
+  --nv-float: #181818;
+  --nv-bar: #151515;
+  --nv-chip: #242424;
+  --nv-split: #2e2e2d;
+  --nv-lit: #242424;
+
+  /* Accents, links and focus: lighter greys. */
+  --c-green: #b4b4b1;
+  --c-gold: #d6d6d3;
+  --c-red: #a0a09e;
+  --accent: #d6d6d3;
+  --focus: #e4e4e2;
+
+  /* The buttons: green for the main one, and nowhere else. */
+  --btn: #1fb954;
+  --btn-ink: #000000;
+  --btn-hover: #35cf69;
+  --btn-hover-ink: #000000;
+  --coffee: #2b2b2a;
+  --coffee-ink: #e4e4e2;
+  --coffee-hover: #3a3a39;
+
+  /* The page names. */
+  --page-home: #c9c9c6;
+  --page-work: #c9c9c6;
+  --page-activity: #c9c9c6;
+  --page-resume: #c9c9c6;
+  --page-contact: #c9c9c6;
+  --page-terminal: #c9c9c6;
+
+  /* The statusline's mode. */
+  --mode-agent: #3a3a39;
+  --mode-agent-ink: #e4e4e2;
+  --mode-insert: #a0a09e;
+  --mode-command: #d6d6d3;
+
+  /* The code. */
+  --sx-k: #e4e4e2;
+  --sx-t: #b4b4b1;
+  --sx-f: #e4e4e2;
+  --sx-s: #a0a09e;
+  --sx-n: #b4b4b1;
+  --sx-p: #a0a09e;
+  --sx-c: #868684;
+
+  /* The graphs. */
+  --day-0: #1c1c1c;
+  --day-1: #3a3a39;
+  --day-2: #5e5e5c;
+  --day-3: #8f8f8c;
+  --day-4: #cfcfcc;
+  --bar-0: #cfcfcc;
+  --bar-1: #6a6a68;
+  --bar-2: #a8a8a5;
+  --bar-3: #4c4c4a;
+  --bar-4: #bcbcb9;
+  --bar-5: #5b5b59;
+  --bar-6: #8f8f8c;
+  --bar-7: #e4e4e2;
+
+  /* The network. */
+  --net-hub: #e4e4e2;
+  --net-project: #c4c4c1;
+  --net-language: #999996;
+  --net-tool: #777774;
+  --net-topic: #5c5c5a;
+
+  /* The ASCII art, all in one grey. */
+  --ascii-tint: #d6d6d3;
+}
+
+:root {
   --content-width: 980px;
 
   /* Side padding that is 16px on phones and grows to 32px on big screens. */
@@ -83,7 +250,7 @@ html {
 
 body {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  background-color: var(--bg-white);
+  background-color: var(--c-bg);
   font-feature-settings: "ss01", "cv11";
   color: var(--text);
   line-height: 1.5;
@@ -100,9 +267,9 @@ body::before {
   z-index: -1;
   pointer-events: none;
   background-image:
-    radial-gradient(45% 50% at 12% 25%, rgba(31, 185, 84, 0.22), transparent 70%),
-    radial-gradient(45% 50% at 88% 70%, rgba(232, 51, 60, 0.18), transparent 70%),
-    radial-gradient(40% 40% at 50% 50%, rgba(252, 209, 22, 0.13), transparent 70%);
+    radial-gradient(45% 50% at 12% 25%, color-mix(in srgb, var(--c-green) 22%, transparent), transparent 70%),
+    radial-gradient(45% 50% at 88% 70%, color-mix(in srgb, var(--c-red) 18%, transparent), transparent 70%),
+    radial-gradient(40% 40% at 50% 50%, color-mix(in srgb, var(--c-gold) 13%, transparent), transparent 70%);
 }
 
 h1,
@@ -202,7 +369,7 @@ a {
   width: 0.07em;
   height: 0.82em;
   border-radius: 1px;
-  background: var(--rasta-gold);
+  background: var(--c-gold);
   opacity: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -228,7 +395,7 @@ a {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--rasta-green);
+  background: var(--c-green);
 }
 
 .status-dot::after {
@@ -236,7 +403,7 @@ a {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: var(--rasta-green);
+  background: var(--c-green);
   animation: status-ping 1.8s cubic-bezier(0.16, 1, 0.3, 1) 1.6s 4;
   opacity: 0;
 }
@@ -337,7 +504,7 @@ a {
   gap: 8px clamp(16px, 4vw, 48px);
   align-items: baseline; /* Lines the question up with the first line of its answer. */
   padding: clamp(20px, 3vw, 28px) 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--c-line);
 }
 
 /* The panel's own edge frames the first and last pairs, so only the lines between show. */
@@ -361,14 +528,14 @@ a {
 /* ---------- Panels ----------
    Each section's content sits in one solid box: the projects, the "What I bring"
    points, the GitHub graphs and the questions. The things inside have no boxes of
-   their own. The colours are GitHub's dark theme: #0d1117 behind, #30363d for the edge.
+   their own. The colours are GitHub's dark theme: var(--nv-pane) behind, var(--nv-split) for the edge.
    No glass and no blur, so every section reads as one clean block. */
 .card-grid,
 .strengths-banner,
 .github-panel,
 .qa {
-  background-color: #0d1117;
-  border: 1px solid #30363d;
+  background-color: var(--nv-pane);
+  border: 1px solid var(--nv-split);
   border-radius: 18px;
   text-align: left;
 }
@@ -522,12 +689,12 @@ a {
   flex-direction: row-reverse;
   overflow-x: auto;
   scrollbar-width: thin;
-  scrollbar-color: #3a3a3c transparent;
+  scrollbar-color: var(--nv-split) transparent;
   border-radius: 6px;
 }
 
 .contrib-scroll:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 4px;
 }
 
@@ -552,14 +719,12 @@ a {
   }
 }
 
-/* Shades from "no commits" (0) to "lots of commits" (4). These are GitHub's exact
-   dark-mode colours, copied from its own stylesheet (--contribution-default-bgColor-0
-   to -4 in github.com's dark theme, November 2026). If GitHub changes them, update these. */
-.contrib-l0 { fill: #151b23; background-color: #151b23; }
-.contrib-l1 { fill: #033a16; background-color: #033a16; }
-.contrib-l2 { fill: #196c2e; background-color: #196c2e; }
-.contrib-l3 { fill: #2ea043; background-color: #2ea043; }
-.contrib-l4 { fill: #56d364; background-color: #56d364; }
+/* Shades from "no commits" (0) to "lots of commits" (4), from the palette at the top. */
+.contrib-l0 { fill: var(--day-0); background-color: var(--day-0); }
+.contrib-l1 { fill: var(--day-1); background-color: var(--day-1); }
+.contrib-l2 { fill: var(--day-2); background-color: var(--day-2); }
+.contrib-l3 { fill: var(--day-3); background-color: var(--day-3); }
+.contrib-l4 { fill: var(--day-4); background-color: var(--day-4); }
 
 .contrib-legend {
   display: flex;
@@ -605,7 +770,7 @@ a {
 }
 
 .overview-repos {
-  color: #d2d2d7;
+  color: var(--text);
   margin: 0;
   overflow-wrap: anywhere; /* repo names like codingsqurl/Woodchuckers719 break if they must */
 }
@@ -634,50 +799,50 @@ a {
 }
 
 .overview-arm {
-  stroke: #2ea043;
+  stroke: var(--day-3);
   stroke-width: 1.5;
 }
 
 .overview-shape {
-  fill: #2ea043;
+  fill: var(--day-3);
   fill-opacity: 0.35;
-  stroke: #56d364;
+  stroke: var(--day-4);
   stroke-width: 3;
   stroke-linejoin: round;
 }
 
 .overview-dot {
-  fill: #151b23;
-  stroke: #56d364;
+  fill: var(--day-0);
+  stroke: var(--day-4);
   stroke-width: 2;
 }
 
 
 /* ---------- Activity graph ----------
    A line under the squares: how many contributions each of the last 31 days had.
-   In the same panel as the contribution graph, in the same GitHub greens. */
+   In the same panel as the contribution graph, in the same greens. */
 
 .activity-grid {
-  stroke: #2c2c2e;
+  stroke: var(--nv-split);
   stroke-width: 1;
 }
 
 .activity-area {
-  fill: #2ea043;
+  fill: var(--day-3);
   fill-opacity: 0.15;
 }
 
 .activity-line {
   fill: none;
-  stroke: #56d364;
+  stroke: var(--day-4);
   stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
 
 .activity-dot {
-  fill: #56d364;
-  stroke: #151b23;
+  fill: var(--day-4);
+  stroke: var(--day-0);
   stroke-width: 1.5;
 }
 
@@ -712,9 +877,9 @@ a {
 .chips li {
   padding: 7px 17px;
   border-radius: 980px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--c-line);
   background-color: rgba(255, 255, 255, 0.03);
-  color: #d2d2d7;
+  color: var(--text);
   font-size: 1.08rem;
 }
 
@@ -746,8 +911,8 @@ a {
    so there's no jump when it starts again. */
 .hero-name {
   background: linear-gradient(90deg,
-    var(--rasta-green), var(--rasta-gold), var(--rasta-red),
-    var(--rasta-gold), var(--rasta-green)) 0 0 / 200% 100%;
+    var(--c-green), var(--c-gold), var(--c-red),
+    var(--c-gold), var(--c-green)) 0 0 / 200% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -787,7 +952,7 @@ a {
 
 /* ----- Skill chips: a wave of light runs along them, one after another ----- */
 .chips li {
-  --bulb: var(--rasta-green);
+  --bulb: var(--c-green);
   animation: chip-light 6.65s ease-in-out infinite;
 }
 
@@ -797,8 +962,8 @@ a {
   animation: none;
 }
 
-.chips li:nth-child(3n + 2) { --bulb: var(--rasta-gold); }
-.chips li:nth-child(3n + 3) { --bulb: var(--rasta-red); }
+.chips li:nth-child(3n + 2) { --bulb: var(--c-gold); }
+.chips li:nth-child(3n + 3) { --bulb: var(--c-red); }
 
 /* Each chip waits 0.35s longer than the one before, so the light runs along the row. */
 .chips li:nth-child(1)  { animation-delay: 0s; }
@@ -825,7 +990,7 @@ a {
   0%, 30%, 100% {
     border-color: rgba(255, 255, 255, 0.2);
     box-shadow: none;
-    color: #d2d2d7;
+    color: var(--text);
   }
   12% {
     border-color: var(--bulb);
@@ -845,7 +1010,7 @@ a {
   right: 0;
   bottom: 0;
   height: 2px;
-  background: linear-gradient(90deg, var(--rasta-green), var(--rasta-gold), var(--rasta-red));
+  background: linear-gradient(90deg, var(--c-green), var(--c-gold), var(--c-red));
   transform-origin: 0 50%;
   transform: scaleX(0);
   pointer-events: none;
@@ -895,9 +1060,9 @@ a {
   inset: 0;
 }
 
-.glow-green { background: radial-gradient(45% 50% at 12% 25%, rgba(31, 185, 84, 0.22), transparent 70%); }
-.glow-red   { background: radial-gradient(45% 50% at 88% 70%, rgba(232, 51, 60, 0.18), transparent 70%); }
-.glow-gold  { background: radial-gradient(40% 40% at 50% 50%, rgba(252, 209, 22, 0.13), transparent 70%); }
+.glow-green { background: radial-gradient(45% 50% at 12% 25%, color-mix(in srgb, var(--c-green) 22%, transparent), transparent 70%); }
+.glow-red   { background: radial-gradient(45% 50% at 88% 70%, color-mix(in srgb, var(--c-red) 18%, transparent), transparent 70%); }
+.glow-gold  { background: radial-gradient(40% 40% at 50% 50%, color-mix(in srgb, var(--c-gold) 13%, transparent), transparent 70%); }
 
 
 /* ---------- Cookie banner ----------
@@ -1016,7 +1181,7 @@ a {
 /* A clear focus ring on everything you can Tab to, visible on the dark and light bands. */
 :focus-visible {
   /* Outline only: the buttons animate box-shadow, which would make the ring fade in late. */
-  outline: 2px solid #ffffff;
+  outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
 
@@ -1089,7 +1254,7 @@ a {
   margin: 0;
   font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
   font-size: 0.75rem;
-  color: #8b9199;
+  color: var(--nv-dim);
   opacity: 0;
   animation: ascii-hint-in 0.6s 1.2s ease-out forwards;
 }
@@ -1129,7 +1294,7 @@ a {
   right: 0;
   top: 0;
   text-align: center;
-  color: var(--rasta-green);
+  color: var(--c-green);
   font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
   font-weight: 400;
 }
@@ -1288,7 +1453,7 @@ a {
   align-items: baseline;
   column-gap: clamp(12px, 2vw, 24px);
   padding: 15px 0;
-  border-top: 1px solid #30363d;
+  border-top: 1px solid var(--nv-split);
 }
 
 #work .card-grid.is-list > .card:first-child,
@@ -1429,17 +1594,6 @@ a {
 }
 
 :root {
-  /* This site's own colours: black, soft white, and rasta green, gold and red. */
-  --c-bg: #000000;
-  --c-bg-soft: #0a0a0c;
-  --c-ink: #f5f5f7;
-  --c-ink-dim: #a1a1a6;
-  --c-green: #1fb954;
-  --c-gold: #fcd116;
-  --c-red: #e8333c;
-  --c-line: rgba(255, 255, 255, 0.1);
-  --c-glow: rgba(31, 185, 84, 0.45);
-  --grad-brand: linear-gradient(100deg, var(--c-green) 0%, var(--c-gold) 50%, var(--c-red) 100%);
   --font-sans: "Space Grotesk", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", "Plex Stand-in Windows", "Plex Stand-in", ui-monospace, SFMono-Regular, Menlo, monospace;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -1487,8 +1641,14 @@ h3 {
   margin: 0 0 1.25rem;
 }
 
-/* The brand gradient, painted into text. */
+/* A word picked out of a heading. Only my name gets the gradient. */
 .t-grad {
+  color: var(--c-gold);
+}
+/* The resume's heading is my name. As wide as the words, so they get the whole gradient. */
+.ide #resume h1 {
+  width: fit-content;
+  padding-bottom: 0.15em; /* room for the tails of the g and q */
   background: var(--grad-brand);
   -webkit-background-clip: text;
   background-clip: text;
@@ -1635,7 +1795,7 @@ h3 {
   line-height: 0.98;
   padding-bottom: 0.1em;
   background: linear-gradient(90deg,
-    var(--c-green), var(--c-gold), var(--c-red), var(--c-gold), var(--c-green)) 0 0 / 200% 100%;
+    var(--rasta-green), var(--rasta-gold), var(--rasta-red), var(--rasta-gold), var(--rasta-green)) 0 0 / 200% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -1757,7 +1917,7 @@ h3 {
   text-transform: uppercase;
 }
 
-/* Projects as a list: hairlines in the new line colour, numbers in mono blue. */
+/* Projects as a list: hairlines in the new line colour, numbers in mono. */
 #work .card-grid.is-list > .card {
   border-top-color: var(--c-line);
 }
@@ -1881,9 +2041,13 @@ h3 {
 }
 
 
-/* ----- Keyboard focus: a blue ring ----- */
+/* ----- Keyboard focus: a ring ----- */
 :focus-visible {
   outline-color: var(--accent);
+}
+/* On the tabs it goes inside, or the bar's own edges cut the top and bottom off. */
+.tabline a:focus-visible {
+  outline-offset: -2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1911,14 +2075,6 @@ h3 {
   --links-w: clamp(220px, 18vw, 280px); /* the links split, beside the terminal */
   --line-h: 24px;      /* one row of the gutter */
   --gutter-w: 5ch;
-
-  /* The colour scheme: near-black panes, faint split lines, rasta accents. */
-  --nv-bg: #0b0c0d;
-  --nv-pane: #101214;
-  --nv-float: #15181b;
-  --nv-split: #2a2e33;
-  --nv-dim: #8b9199;   /* 5.5:1 or better on every pane */
-  --nv-blue: #58a6ff;
 }
 
 .visually-hidden {
@@ -2038,11 +2194,11 @@ body.ide::before {
   color: var(--nv-dim);
   border-right: 1px solid var(--nv-split);
 }
-/* The buffer you're reading: lit, with a green bar on top like bufferline's indicator. */
+/* The buffer you're reading: lit, with a bar in the page's colour on top like bufferline's indicator. */
 .tabline .nav-links li a[aria-current] {
   color: var(--c-ink);
   background: var(--nv-bg);
-  box-shadow: inset 0 2px 0 var(--c-green);
+  box-shadow: inset 0 2px 0 var(--page);
 }
 .tabline .nav-pill,
 .tabline .scroll-progress {
@@ -2073,7 +2229,7 @@ body.ide::before {
   line-height: var(--line-h);
   text-align: right;
   white-space: pre;
-  color: #3d4248;
+  color: var(--nv-gutter);
   border-right: 1px solid rgba(255, 255, 255, 0.04);
   pointer-events: none;
   user-select: none;
@@ -2211,8 +2367,8 @@ body.ide::before {
   letter-spacing: 0.06em;
 }
 .ide .button {
-  background: var(--c-green);
-  color: #000;
+  background: var(--btn);
+  color: var(--btn-ink);
 }
 
 /* Panels: square splits with a hairline edge. */
@@ -2241,7 +2397,7 @@ body.ide::before {
   opacity: 1;
 }
 .ide #work .card-grid.is-list .card h3 {
-  color: var(--nv-blue);
+  color: var(--accent);
 }
 .ide #work .card-grid.is-list .card h3::after {
   content: "/";
@@ -2398,7 +2554,7 @@ body.ide::before {
   color: var(--c-ink-dim);
 }
 .msg-agent a {
-  color: var(--nv-blue);
+  color: var(--accent);
 }
 /* While the agent "thinks": a spinner where its answer will go. */
 .msg-think {
@@ -2502,7 +2658,7 @@ body.ide::before {
   color: var(--c-ink-dim);
 }
 .term-out .out-blue {
-  color: var(--nv-blue);
+  color: var(--accent);
 }
 .ps1::before {
   content: "squrl@web";
@@ -2510,7 +2666,7 @@ body.ide::before {
 }
 .ps1::after {
   content: ":~/portfolio $\00a0";
-  color: var(--nv-blue);
+  color: var(--accent);
 }
 .term-cursor,
 .term-out .is-typing::after {
@@ -2608,13 +2764,13 @@ body.ide::before {
 }
 .links-list a:focus-visible {
   border-color: var(--c-green);
-  background: #1b2a20;
+  background: var(--nv-lit);
 }
 .links-list a:focus-visible svg {
   color: var(--c-green);
 }
 .links-list a:focus-visible {
-  outline: 2px solid var(--c-green);
+  outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 /* The small "web" link beside the Discord app link. */
@@ -2628,18 +2784,18 @@ body.ide::before {
 }
 /* Buy me a coffee: a solid gold button, since supporting me is one of the asks. */
 .links-list .ln-coffee a {
-  border-color: var(--c-gold);
-  background: var(--c-gold);
-  color: #000;
+  border-color: var(--coffee);
+  background: var(--coffee);
+  color: var(--coffee-ink);
   font-weight: 500;
 }
 .links-list .ln-coffee svg,
 .links-list .ln-coffee a:focus-visible svg {
-  color: #000;
+  color: var(--coffee-ink);
 }
 .links-list .ln-coffee a:focus-visible {
-  border-color: #ffe25a;
-  background: #ffe25a;
+  border-color: var(--coffee-hover);
+  background: var(--coffee-hover);
 }
 
 /* Which Discord link shows: the web one on phones and tablets (it opens the app if
@@ -2666,7 +2822,7 @@ body.ide::before {
   height: var(--ll-h);
   display: flex;
   align-items: stretch;
-  background: #16191c;
+  background: var(--nv-bar);
   font-family: var(--font-mono);
   font-size: 0.74rem;
   white-space: nowrap;
@@ -2684,9 +2840,9 @@ body.ide::before {
   transition: background-color 0.2s;
 }
 .ll-mode[data-mode="TERMINAL"] { background: var(--c-gold); }
-.ll-mode[data-mode="AGENT"] { background: var(--c-red); color: #fff; }
+.ll-mode[data-mode="AGENT"] { background: var(--mode-agent); color: var(--mode-agent-ink); }
 .ll-branch {
-  background: #22262a;
+  background: var(--nv-chip);
   color: var(--c-ink);
 }
 .ll-branch::before {
@@ -2701,8 +2857,67 @@ body.ide::before {
   margin-left: auto;
   gap: 1ch;
 }
+/* The colour scheme, like the setting in an editor: click it for the other one. (theme.js) */
+.ll-scheme {
+  gap: 1ch;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.ll-scheme:hover {
+  background: var(--nv-chip);
+  color: var(--c-ink);
+}
+.ll-scheme:focus-visible {
+  outline-offset: -2px; /* inside, or the edge of the screen cuts it off */
+}
+.ll-scheme .for-rasta,
+.ll-scheme .for-quiet {
+  color: var(--c-ink);
+}
+.ll-scheme .for-quiet,
+[data-colorscheme="quiet"] .ll-scheme .for-rasta { display: none; }
+[data-colorscheme="quiet"] .ll-scheme .for-quiet { display: inline; }
+/* Phones have it at the end of the links sheet instead. */
+.scheme { display: none; }
+@media (max-width: 899.98px) {
+  .lualine .ll-scheme { display: none; }
+  .scheme {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px 12px;
+    font-size: 0.8125rem;
+  }
+  .scheme-label {
+    margin-right: auto;
+    color: var(--nv-dim);
+  }
+  .scheme button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 1.6ch;
+    border: 1px solid var(--nv-split);
+    background: none;
+    color: var(--nv-dim);
+    font-size: inherit;
+    cursor: pointer;
+  }
+  .scheme button[aria-pressed="true"] {
+    border-color: var(--c-green);
+    background: var(--nv-lit);
+    color: var(--c-ink);
+  }
+}
+/* It needs the script, so without scripts it isn't offered. */
+@media (scripting: none) {
+  .scheme,
+  .lualine .ll-scheme { display: none; }
+}
 .ll-pos {
-  background: #22262a;
+  background: var(--nv-chip);
   color: var(--c-ink);
   min-width: 6ch;
   justify-content: center;
@@ -2714,7 +2929,7 @@ body.ide::before {
   display: none;
   border: 0;
   border-left: 1px solid #000;
-  background: #22262a;
+  background: var(--nv-chip);
   color: var(--c-ink);
   font-size: 0.74rem;
   cursor: pointer;
@@ -2897,14 +3112,14 @@ body.ide::before {
 }
 .nv[data-mode="insert"] .nv-caret { width: 2px; }
 
-/* C++ colours, in the rasta palette where it fits. */
-.sx-k { color: #ff7b72; }                         /* bool, if, return… */
-.sx-t { color: #79c0ff; }                         /* std, cout */
-.sx-f { color: var(--rasta-gold); }               /* function names */
-.sx-s { color: #7ee787; }                         /* strings and <iostream> */
-.sx-n { color: #d2a8ff; }                         /* numbers */
-.sx-p { color: #ff9e64; }                         /* #include */
-.sx-c { color: #6e7681; font-style: italic; }     /* comments */
+/* C++ colours: which part of the code each is. The colours are at the top (--sx-). */
+.sx-k { color: var(--sx-k); }                         /* bool, if, return… */
+.sx-t { color: var(--sx-t); }                         /* std, cout */
+.sx-f { color: var(--sx-f); }               /* function names */
+.sx-s { color: var(--sx-s); }                         /* strings and <iostream> */
+.sx-n { color: var(--sx-n); }                         /* numbers */
+.sx-p { color: var(--sx-p); }                         /* #include */
+.sx-c { color: var(--sx-c); font-style: italic; }     /* comments */
 
 /* The boot noise before the shell (motion.js, "boot"): code glyphs settling away. */
 .term-boot {
@@ -2945,8 +3160,8 @@ body.ide::before {
 }
 
 /* nvim's modes, in the statusline as the session plays. */
-.ll-mode[data-mode="INSERT"] { background: var(--nv-blue); color: #000; }
-.ll-mode[data-mode="COMMAND"] { background: #d2a8ff; color: #000; }
+.ll-mode[data-mode="INSERT"] { background: var(--mode-insert); }
+.ll-mode[data-mode="COMMAND"] { background: var(--mode-command); }
 
 /* nvim's command line (:wq, "written"), in the statusline next to the file. */
 .ll-cmd {
@@ -3170,7 +3385,7 @@ body.ide::before {
     justify-content: center;
     padding: 0 1ch;
     border-left: 1px solid #000;
-    background: #22262a;
+    background: var(--nv-chip);
     color: var(--c-ink);
     font-size: 0.875rem;
   }
@@ -3404,19 +3619,12 @@ body.ide::before {
 
 /* =====================================================================
    Page names in colour (2026-12-26)
-   Each page has its own colour, from the palette the code on the terminal page uses. Only
-   the letters are coloured: its tab, its big heading, and its file name in the statusline.
+   Each page has its own colour (--page-, at the top). The five tabs walk along the same
+   gradient as my name: green, through gold, to red. Only the letters are coloured: its tab,
+   its big heading, and its file name in the statusline.
    The tabs you aren't on are a shade darker, so the open one is the brightest. Every one
    is 4.5:1 or better on the panes.
    ===================================================================== */
-:root {
-  --page-home: var(--c-gold);
-  --page-work: #79c0ff;
-  --page-activity: #56d364;
-  --page-resume: #ffa657;
-  --page-contact: #ff7b72;
-  --page-terminal: #d2a8ff;
-}
 .nav-links a[href="./"], [data-page="home"] { --page: var(--page-home); }
 .nav-links a[href="work"], [data-page="work"] { --page: var(--page-work); }
 .nav-links a[href="activity"], [data-page="activity"] { --page: var(--page-activity); }
@@ -3427,7 +3635,7 @@ body.ide::before {
 .tabline .nav-links li a,
 .tabline-out {
   color: var(--page);
-  color: color-mix(in srgb, var(--page) 80%, var(--nv-pane));
+  color: color-mix(in srgb, var(--page) 90%, var(--nv-pane));
 }
 .tabline .nav-links li a[aria-current],
 .lualine .ll-terminal,
@@ -3465,16 +3673,16 @@ body.ide::before {
    up as 3D bars you can turn (projectBars). Each project keeps its colour in both, and the
    list underneath says which is which.
    ===================================================================== */
-.project-0 { --bar: #58a6ff; }
-.project-1 { --bar: #fcd116; }
-.project-2 { --bar: #3fb950; }
-.project-3 { --bar: #ff7b72; }
-.project-4 { --bar: #d2a8ff; }
-.project-5 { --bar: #ff9e64; }
-.project-6 { --bar: #39c5cf; }
-.project-7 { --bar: #f778ba; }
+.project-0 { --bar: var(--bar-0); }
+.project-1 { --bar: var(--bar-1); }
+.project-2 { --bar: var(--bar-2); }
+.project-3 { --bar: var(--bar-3); }
+.project-4 { --bar: var(--bar-4); }
+.project-5 { --bar: var(--bar-5); }
+.project-6 { --bar: var(--bar-6); }
+.project-7 { --bar: var(--bar-7); }
 .projects rect { fill: var(--bar); }
-.projects rect.project-none { fill: #1b222c; }
+.projects rect.project-none { fill: var(--day-0); }
 .contrib.projects svg:not(.day-lift) {
   min-width: 0;
   max-width: 640px;
@@ -3597,7 +3805,7 @@ body.ide::before {
 /* On the stage, since the canvas's own outline would fade out with its edges. */
 .network-stage canvas:focus-visible { outline: none; }
 .network-stage:has(canvas:focus-visible) {
-  outline: 2px solid var(--c-green);
+  outline: 2px solid var(--focus);
   outline-offset: -4px;
 }
 .network-foot {
@@ -3650,11 +3858,11 @@ body.ide::before {
   margin-right: 0.8ch;
   border-radius: 50%;
 }
-.network-key .network-hub { background: #5865f2; }
-.network-key .network-project { background: var(--c-gold); }
-.network-key .network-language { background: var(--page-work); }
-.network-key .network-tool { background: var(--page-activity); }
-.network-key .network-topic { background: var(--page-contact); }
+.network-key .network-hub { background: var(--net-hub); }
+.network-key .network-project { background: var(--net-project); }
+.network-key .network-language { background: var(--net-language); }
+.network-key .network-tool { background: var(--net-tool); }
+.network-key .network-topic { background: var(--net-topic); }
 /* Two lines are kept for it, so the page doesn't jump as you move from node to node. */
 .network-note {
   margin: 6px 0 0;
@@ -3671,7 +3879,7 @@ body.ide::before {
   text-decoration-color: var(--nv-dim);
   text-underline-offset: 4px;
 }
-.network-list a.network-hub { color: #a5adff; }
+.network-list a.network-hub { color: var(--net-hub); }
 .network-list a:hover { color: var(--c-gold); }
 @media (max-width: 899.98px) {
   .network-list a { padding: 8px 0; }
@@ -3862,7 +4070,7 @@ body.ide::before {
   .site-footer a:hover,
   .qa dd a:hover,
   .next-page .link-arrow:hover {
-    color: #7cc0ff;
+    color: var(--c-gold);
     text-decoration: none;
   }
   .mail-bar a:hover {
@@ -3904,9 +4112,9 @@ body.ide::before {
     position: absolute;
     inset: -14px;
     z-index: -1;
-    border: 1px solid rgba(31, 185, 84, 0.6);
+    border: 1px solid color-mix(in srgb, var(--c-green) 60%, transparent);
     border-radius: 2px;
-    background: rgba(31, 185, 84, 0.07);
+    background: color-mix(in srgb, var(--c-green) 7%, transparent);
     box-shadow: 0 14px 34px -14px var(--c-glow);
     opacity: 0;
     transition: opacity var(--quick), translate var(--quick);
@@ -3960,7 +4168,7 @@ body.ide::before {
     background: radial-gradient(closest-side, rgba(255, 255, 255, 0.08), transparent);
   }
   .card > .hover-light i {
-    background: radial-gradient(closest-side, rgba(31, 185, 84, 0.26), transparent);
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--c-green) 26%, transparent), transparent);
   }
   :hover > .hover-light {
     opacity: 1;
@@ -4049,7 +4257,7 @@ body.ide::before {
   }
   .ide .button::before {
     inset: 0;
-    box-shadow: 0 10px 32px -6px rgba(252, 209, 22, 0.55), 0 0 0 3px rgba(252, 209, 22, 0.22);
+    box-shadow: 0 10px 32px -6px color-mix(in srgb, var(--btn-hover) 55%, transparent), 0 0 0 3px color-mix(in srgb, var(--btn-hover) 22%, transparent);
   }
   .ide .button:hover::before,
   .hero .link-arrow:hover::before,
@@ -4057,7 +4265,8 @@ body.ide::before {
     opacity: 1;
   }
   .ide .button:hover {
-    background: var(--c-gold);
+    background: var(--btn-hover);
+    color: var(--btn-hover-ink);
     text-decoration: none;
   }
   .hero .link-arrow,
@@ -4066,7 +4275,7 @@ body.ide::before {
   }
   .hero .link-arrow:hover,
   #contact .contact-actions .link-arrow:hover {
-    background: rgba(31, 185, 84, 0.1);
+    background: color-mix(in srgb, var(--c-green) 10%, transparent);
     border-color: var(--c-green);
     text-decoration: none;
     translate: 0 -2px;
@@ -4082,7 +4291,7 @@ body.ide::before {
   /* ----- The links pane: the logo grows and the name steps aside ----- */
   .links-list a:hover {
     border-color: var(--c-green);
-    background: #1b2a20;
+    background: var(--nv-lit);
     text-decoration: none;
   }
   .links-list a:hover svg {
@@ -4092,11 +4301,11 @@ body.ide::before {
     color: var(--c-ink);
   }
   .links-list .ln-coffee a:hover {
-    border-color: #ffe25a;
-    background: #ffe25a;
+    border-color: var(--coffee-hover);
+    background: var(--coffee-hover);
   }
   .links-list .ln-coffee a:hover svg {
-    color: #000;
+    color: var(--coffee-ink);
   }
   .links-list svg,
   .links-list .ln-name {
@@ -4116,7 +4325,7 @@ body.ide::before {
   .agent-asks a:hover {
     color: var(--c-ink);
     border-color: var(--c-green);
-    background: rgba(31, 185, 84, 0.12);
+    background: color-mix(in srgb, var(--c-green) 12%, transparent);
     text-decoration: none;
   }
   .ll-link,
@@ -4455,6 +4664,7 @@ body.ide::before {
   }
   .ide #resume h1 {
     font-size: 24pt;
+    background: none;
     margin: 0 0 4pt;
   }
   .ide #resume .lead {
