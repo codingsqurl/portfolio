@@ -19,6 +19,7 @@ public final class AllTests {
 
         JsonTest.run();
         HtmlTest.run();
+        MinifyTest.run();
         ProjectsTest.run();
         ContributionsTest.run();
         ServerTest.run();

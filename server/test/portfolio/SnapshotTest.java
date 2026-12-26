@@ -19,11 +19,14 @@ final class SnapshotTest {
         section("Snapshot");
 
         test("the home page carries the security policy in a meta tag", () -> {
-            String page = Snapshot.forPages(Files.readString(Path.of("index.html")), BASE);
+            String page = Snapshot.forPages(Server.finish(Files.readString(Path.of("index.html"))), BASE);
             contains(page, "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self';");
             // Only this site's own script and Google Analytics may run, never inline scripts.
             contains(page, "script-src 'self' https://www.googletagmanager.com;");
             lacks(page, "unsafe-inline");
+            // It allows the styles inside the page, and comes before them, or browsers would block them.
+            contains(page, "style-src 'self' 'sha256-");
+            isTrue(page.indexOf("Content-Security-Policy") < page.indexOf("<style>"), "the policy is before the styles");
         });
 
         test("the Pages copy includes the cookie banner script", () -> {
@@ -37,14 +40,14 @@ final class SnapshotTest {
         });
 
         test("link previews point at the Pages address, not fly.dev", () -> {
-            String page = Snapshot.forPages(Files.readString(Path.of("index.html")), BASE);
+            String page = Snapshot.forPages(Server.finish(Files.readString(Path.of("index.html"))), BASE);
             contains(page, "property=\"og:url\" content=\"" + BASE + "\"");
             contains(page, "property=\"og:image\" content=\"" + BASE + "og-image.png\"");
             lacks(page, "codingsqurl.fly.dev");
         });
 
         test("the canonical address and structured data point at the Pages address too", () -> {
-            String page = Snapshot.forPages(Files.readString(Path.of("index.html")), BASE);
+            String page = Snapshot.forPages(Server.finish(Files.readString(Path.of("index.html"))), BASE);
             contains(page, "<link rel=\"canonical\" href=\"" + BASE + "\">");
             contains(page, "\"url\": \"" + BASE + "\"");
         });
@@ -71,8 +74,8 @@ final class SnapshotTest {
         });
 
         test("nothing in the Pages copy points at the old github.io address", () -> {
-            String page = Snapshot.forPages(Files.readString(Path.of("index.html")), BASE);
-            String terminal = Snapshot.forPages(Files.readString(Path.of("terminal.html")), BASE);
+            String page = Snapshot.forPages(Server.finish(Files.readString(Path.of("index.html"))), BASE);
+            String terminal = Snapshot.forPages(Server.finish(Files.readString(Path.of("terminal.html"))), BASE);
             lacks(page, "codingsqurl.github.io/portfolio");
             lacks(terminal, "codingsqurl.github.io/portfolio");
             lacks(page, "\"/portfolio/");

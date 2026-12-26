@@ -92,6 +92,7 @@ final class PagesTest {
         test("only the README has the terminal along the bottom, and every page can open :terminal", () -> {
             for (String path : Server.PAGES.keySet()) {
                 String html = Client.get(path).text();
+                html = html.substring(html.indexOf("</style>")); // the styles name these too
                 equal(path.equals("/"), html.contains("class=\"term-pane\""));
                 equal(path.equals("/"), html.contains("data-sheet=\"term\""));
                 contains(html, "<a class=\"tabline-out\" href=\"terminal\">");

@@ -56,6 +56,7 @@ All in `server/src/portfolio/`:
 - `Contributions.java`: the contribution graph
 - `Json.java`: reads GitHub's repo list (Java has no JSON reader built in)
 - `Html.java`: makes text from GitHub safe to put in the page
+- `Minify.java`: takes the comments out of the pages, styles and scripts as they're sent, so they load faster
 - `Refresh.java`: what `./run.sh refresh` runs
 
 ## Deploy (GitHub Pages)

@@ -4,7 +4,6 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 
 /**
@@ -15,7 +14,7 @@ import java.time.LocalDate;
  * graph. Then it adjusts the pages for their new home:
  *
  * - Pages can't send headers, so the no-scripts security policy goes in a
- *   meta tag instead. (frame-ancestors only works as a header, so it's left out.)
+ *   meta tag instead, with the fingerprint of the styles inside that page. (frame-ancestors only works as a header, so it's left out.)
  * - Every full address (link previews, the canonical address, the structured data,
  *   the sitemap and robots.txt) points at the Pages address instead of fly.dev.
  * - A CNAME file names the custom domain (codingsqurl.com) for GitHub Pages.
@@ -47,18 +46,17 @@ public final class Snapshot {
         // On GitHub Pages, /work serves work.html, and so on, so the same links work there.
         for (String file : Server.PAGES.values()) {
             String page = Files.readString(Server.SITE.resolve(file), StandardCharsets.UTF_8);
-            page = Server.withCards(file, Server.withStyleVersion(page), repos);
-            page = Contributions.insertGraph(page, calendar);
-            Files.writeString(out.resolve(file), forPages(page, base), StandardCharsets.UTF_8);
+            page = Contributions.insertGraph(Server.withCards(file, page, repos), calendar);
+            Files.writeString(out.resolve(file), forPages(Server.finish(page), base), StandardCharsets.UTF_8);
         }
 
         // The terminal page has no GitHub data in it.
         String terminal = Files.readString(Server.SITE.resolve("terminal.html"), StandardCharsets.UTF_8);
-        Files.writeString(out.resolve("terminal.html"), forPages(Server.withStyleVersion(terminal), base),
+        Files.writeString(out.resolve("terminal.html"), forPages(Server.finish(terminal), base),
                 StandardCharsets.UTF_8);
 
         String notFound = Files.readString(Server.SITE.resolve("404.html"), StandardCharsets.UTF_8);
-        Files.writeString(out.resolve("404.html"), notFoundForPages(notFound, base), StandardCharsets.UTF_8);
+        Files.writeString(out.resolve("404.html"), notFoundForPages(Minify.html(notFound), base), StandardCharsets.UTF_8);
 
         String robots = Files.readString(Server.SITE.resolve("robots.txt"), StandardCharsets.UTF_8);
         Files.writeString(out.resolve("robots.txt"), robots.replace(FLY, base), StandardCharsets.UTF_8);
@@ -66,7 +64,7 @@ public final class Snapshot {
         Files.writeString(out.resolve("sitemap.xml"), sitemapForPages(sitemap, base, LocalDate.now()), StandardCharsets.UTF_8);
 
         for (String name : FILES) {
-            Files.copy(Server.SITE.resolve(name), out.resolve(name), StandardCopyOption.REPLACE_EXISTING);
+            Files.write(out.resolve(name), Server.publicFile(name));
         }
         // Tells GitHub Pages to serve the files as they are, without running Jekyll on them.
         Files.writeString(out.resolve(".nojekyll"), "");
@@ -84,9 +82,9 @@ public final class Snapshot {
     }
 
     /** A page, adjusted for GitHub Pages. */
-    static String forPages(String page, String base) {
-        return page
-                .replace("<meta charset=\"UTF-8\">", "<meta charset=\"UTF-8\">\n    " + cspMeta(Server.CSP))
+    static String forPages(Server.Ready page, String base) {
+        return page.html()
+                .replace("<meta charset=\"UTF-8\">", "<meta charset=\"UTF-8\">\n    " + cspMeta(page.csp()))
                 .replace(FLY, base);
     }
 
