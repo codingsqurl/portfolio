@@ -25,11 +25,9 @@ final class Network {
     private Network() {}
 
     // ---------- Where the middle of the network goes ----------
-    // TODO: put the Discord invite link here, like "https://discord.gg/...", then run
-    // ./run.sh refresh. Until it starts with https://, the middle goes to my Discord profile,
-    // which is the link the rest of the site already uses.
-    static final String DISCORD_URL = "PUT-THE-DISCORD-INVITE-LINK-HERE";
-    static final String DISCORD_PROFILE = "https://discord.com/users/557407919063433217";
+    // My Discord profile, the same link the rest of the site uses. To send people somewhere
+    // else, like a server invite, change it here and run ./run.sh refresh.
+    static final String DISCORD_URL = "https://discord.com/users/557407919063433217";
 
     static final String START = "<!-- GITHUB-NETWORK -->";
     static final String END = "<!-- /GITHUB-NETWORK -->";
@@ -40,10 +38,6 @@ final class Network {
     static String insert(String page, List<Node> projects) {
         if (projects.isEmpty()) return page;
         return PATTERN.matcher(page).replaceAll(Matcher.quoteReplacement(START + "\n" + html(projects) + "        " + END));
-    }
-
-    static String discord() {
-        return DISCORD_URL.startsWith("https://") ? DISCORD_URL : DISCORD_PROFILE;
     }
 
     /** The part of the request to GitHub (Contributions.QUERY) that asks for each project. The
@@ -152,7 +146,7 @@ final class Network {
         // adds the file's fingerprint to it, like it does for the other scripts.
         return "        <div class=\"network\" data-src=\"network.js\">\n"
                 + "          <ul class=\"network-list\">\n"
-                + "            <li><a class=\"network-hub\" href=\"" + Html.escape(discord())
+                + "            <li><a class=\"network-hub\" href=\"" + Html.escape(DISCORD_URL)
                 + "\" target=\"_blank\" rel=\"noopener\">" + Projects.USER + " on Discord"
                 + "<span class=\"visually-hidden\"> (opens in a new tab)</span></a></li>\n"
                 + items

@@ -57,9 +57,10 @@ final class NetworkTest {
 
         test("the middle is a link to Discord that opens in a new tab, and comes first", () -> {
             String html = Network.html(sample());
-            contains(html, "<a class=\"network-hub\" href=\"" + Network.discord() + "\" target=\"_blank\" rel=\"noopener\">");
+            contains(html, "<a class=\"network-hub\" href=\"" + Network.DISCORD_URL + "\" target=\"_blank\" rel=\"noopener\">");
             isTrue(html.indexOf("network-hub") < html.indexOf(">shop<"), "the hub is first");
-            isTrue(Network.discord().startsWith("https://"), "a real address, even before DISCORD_URL is filled in");
+            // The same place as the Discord link in the links pane.
+            contains(Files.readString(Path.of("activity.html")), "<li class=\"discord-web\">\n          <a href=\"" + Network.DISCORD_URL + "\">");
         });
 
         test("each project links to its GitHub page and says what it uses", () -> {
@@ -97,7 +98,7 @@ final class NetworkTest {
 
         test("the saved page has the network, going to the same Discord link as DISCORD_URL", () -> {
             // If this fails after changing DISCORD_URL, run ./run.sh refresh.
-            contains(Files.readString(Path.of("activity.html")), "class=\"network-hub\" href=\"" + Network.discord() + "\"");
+            contains(Files.readString(Path.of("activity.html")), "class=\"network-hub\" href=\"" + Network.DISCORD_URL + "\"");
         });
 
         test("network.js is only asked for by the activity page, with its fingerprint", () -> {
