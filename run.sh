@@ -5,6 +5,7 @@
 #   ./run.sh dev       same, but edits show up on refresh (for working on the site)
 #   ./run.sh refresh   update the backup cards and graph saved in the HTML files
 #   ./run.sh test      run the tests (they never call GitHub)
+#   ./run.sh resume    make resume.pdf again, after changing resume.html (needs Chrome)
 #   ./run.sh pages     test, then rebuild the GitHub Pages copy with fresh GitHub data and publish
 #                      it. Only from an up-to-date main with nothing uncommitted.
 #
@@ -49,6 +50,18 @@ run_tests() {
 
 if [ "$1" = "test" ]; then
   run_tests
+  exit 0
+fi
+
+# Prints resume.html to resume.pdf, using the print styles at the end of style.css. It prints a
+# copy with the scripts taken out, because the heading's animation would be caught halfway.
+# Set CHROME if yours is somewhere else.
+if [ "$1" = "resume" ]; then
+  CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
+  trap 'rm -f .resume-print.html' EXIT
+  grep -v '<script src=' resume.html > .resume-print.html
+  "$CHROME" --headless --no-pdf-header-footer \
+    --print-to-pdf="$PWD/resume.pdf" "file://$PWD/.resume-print.html"
   exit 0
 fi
 

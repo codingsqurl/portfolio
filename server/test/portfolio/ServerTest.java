@@ -9,6 +9,7 @@ import static portfolio.Check.test;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.zip.GZIPInputStream;
 
@@ -181,6 +182,10 @@ final class ServerTest {
         test("the public files load with the right types", () -> {
             equal("image/svg+xml", Client.get("/favicon.svg").header("Content-Type"));
             equal("image/png", Client.get("/og-image.png").header("Content-Type"));
+            equal("image/x-icon", Client.get("/favicon.ico").header("Content-Type"));
+            equal("application/manifest+json", Client.get("/site.webmanifest").header("Content-Type"));
+            equal("application/pdf", Client.get("/resume.pdf").header("Content-Type"));
+            for (String icon : List.of("/apple-touch-icon.png", "/icon-192.png", "/icon-512.png")) equal(200, Client.get(icon).status());
             equal("text/javascript; charset=utf-8", Client.get("/consent.js").header("Content-Type"));
             equal("text/javascript; charset=utf-8", Client.get("/motion.js").header("Content-Type"));
             equal(200, Client.get("/gsap.min.js").status());
@@ -269,7 +274,7 @@ final class ServerTest {
         });
 
         test("/work/ and /work.html go to /work, and the same for every page", () -> {
-            for (String page : new String[] {"/work", "/activity", "/contact", "/terminal"}) {
+            for (String page : new String[] {"/work", "/activity", "/resume", "/contact", "/terminal"}) {
                 for (String other : new String[] {page + "/", page + ".html"}) {
                     Client.Reply reply = Client.get(other);
                     equal(301, reply.status());

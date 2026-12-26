@@ -85,6 +85,7 @@
     home: { href: "./", file: "README.md" },
     work: { href: "work", file: "work.md" },
     activity: { href: "activity", file: "activity.md" },
+    resume: { href: "resume", file: "resume.md" },
     contact: { href: "contact", file: "contact.md" }
   };
   var here = document.body.getAttribute("data-page");
@@ -2028,7 +2029,8 @@
     var facts = null;
     function readFacts() {
       if (facts) return facts;
-      var names = Object.keys(PAGES);
+      // Everything but the resume, which only repeats what the other pages say.
+      var names = Object.keys(PAGES).filter(function (n) { return n !== "resume"; });
       facts = Promise.all(names.map(function (n) { return readPage(n).catch(function () { return null; }); })).then(function (docs) {
         if (docs.indexOf(null) >= 0) facts = null; // a page didn't load, so try again next time
         var pages = {};

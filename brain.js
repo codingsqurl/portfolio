@@ -92,7 +92,7 @@
     [/\b(how old|age|birthday|born|married|wife|husband|girlfriend|boyfriend|kids|family|religio\w+|gender|real name|full name|last name|surname)\b/, "That's personal, and it isn't on this site."],
     [/\b(price|prices|pricing|cost|costs|rate|rates|charge|charges|fee|fees|quote|budget|salary|how much (do|does|would|is|for|to))\b/, "There are no prices on this site, so I won't guess."],
     [/\b(how (many|much) (years|experience)|years of|how long have|since when|degree|university|college|school|certificat\w+|diploma|graduat\w+)\b/, "This site says self-taught, and nothing about years or schools."],
-    [/\b(resume|cv|curriculum|references?|testimonials?|reviews?)\b/, "There isn't one on this site."],
+    [/\b(references?|testimonials?|reviews?)\b/, "There aren't any on this site yet."],
     [/\b(speak|fluent|bilingual)\b/, "This site doesn't say which languages I speak."],
     [/\b(work|worked|working|job) at\b|\b(past|previous|former|last) (job|employer|company)/, "This site doesn't list any employers."],
     [/\b(how long (does|would|will)|turnaround|deadline|when can you (start|finish)|start date|notice period)\b/, "This site doesn't give any dates."]
@@ -343,6 +343,10 @@
     // "What's in your portfolio?" means all of it, not the repo that happens to have that name.
     if (p && p.name === "portfolio" && !/\b(site|repo|repository|code|project)\b/.test(text)) p = null;
     if (p) return project(p, f);
+
+    if (/\b(resume|cv|curriculum vitae)\b/.test(text)) {
+      return reply("answer", null, ["It's here: ", { text: "coding_squrl's resume", href: "resume" }, ". There's a PDF to download too."]);
+    }
 
     var tool = toolsIn(words, f);
     if (tool) return toolAnswer(tool, f);

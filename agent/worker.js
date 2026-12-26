@@ -14,7 +14,7 @@
 // Deploy: cd agent && npx wrangler deploy   (see agent/README.md)
 
 // The pages it reads. The first is the home page.
-const PAGES = ["", "work", "activity", "contact"].map((name) => "https://codingsqurl.com/" + name);
+const PAGES = ["", "work", "activity", "resume", "contact"].map((name) => "https://codingsqurl.com/" + name);
 const MAX_BODY = 8000; // bytes: room for a question and the last few turns
 const MODEL = "@cf/meta/llama-3.1-8b-instruct";
 

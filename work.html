@@ -27,6 +27,10 @@
     <meta name="agent-endpoint" content="">
     <!-- The little icon on the browser tab. -->
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <!-- The same icon for older browsers, for iPhone home screens, and for Android (the manifest). -->
+    <link rel="icon" href="favicon.ico" sizes="32x32">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="site.webmanifest">
     <!-- Tints the phone's browser bar to match the page. -->
     <meta name="theme-color" content="#000000">
     <!-- Open Graph: the title, text and picture shown when someone shares your link
@@ -40,7 +44,7 @@
     <meta property="og:image" content="https://codingsqurl.com/og-image.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="Hi, I'm coding squrl. Real software for real small businesses, from the terminal to the web.">
+    <meta property="og:image:alt" content="Hi, I'm coding_squrl. I build real software for real small businesses, from the terminal to the web. Shown as a file open in Neovim, with a squirrel at a laptop.">
     <!-- Tells X (Twitter) to show the big picture version of the preview. -->
     <meta name="twitter:card" content="summary_large_image">
     <!-- This connects our CSS file, which controls how everything looks. -->
@@ -74,6 +78,7 @@
         <li><a href="./">README.md</a></li>
         <li><a href="work" aria-current="page">work.md</a></li>
         <li><a href="activity">activity.md</a></li>
+        <li><a href="resume">resume.md</a></li>
         <li><a href="contact">contact.md</a></li>
       </ul>
       <!-- My email, in the tabline so it's on screen from the first glance. -->
@@ -89,15 +94,121 @@
 
     <main id="main">
 
+      <!-- ===== CASE STUDIES: three projects, explained =====
+           For each: the problem, what I did, the choices I made and how it turned out. Everything
+           here comes from the code, its history or a test anyone can run. What I can't show yet
+           is marked TODO rather than guessed. -->
+      <section class="band band-dark" id="case-studies">
+        <div class="band-inner">
+          <h1>Things I've built.</h1>
+          <p class="lead lead-dark">Three of them explained, then <a href="#work">every project.</a></p>
+
+          <article class="case" id="woodchuckers">
+            <h2>A tree service's website and staff portal.</h2>
+            <p class="case-meta">Woodchuckers · TypeScript, Next.js, SQLite · Live</p>
+            <img class="case-shot" src="case-woodchuckers.webp" width="1200" height="750" loading="lazy" decoding="async"
+                 alt="The Woodchuckers home page: a climber roped between two pines, above a list of the tree work on offer.">
+            <!-- TODO: what changed for the business (calls, leads, time saved), why it moved to Next.js, and
+                 how I'm connected to it. The repo doesn't say, so this doesn't either. -->
+            <dl class="qa">
+              <div class="qa-item">
+                <dt>The problem</dt>
+                <dd>A Colorado Springs tree service already had a site running on a Go server, with its staff logins and customer records in one database file. It had to move to Next.js and keep all of it.</dd>
+              </div>
+              <div class="qa-item">
+                <dt>My role</dt>
+                <dd>The only developer. Every commit in the repo is mine: the public pages, the staff portal, the database work and the security.</dd>
+              </div>
+              <div class="qa-item">
+                <dt>Decisions</dt>
+                <dd>
+                  <ul>
+                    <li>Keep the database. The new app opens the same SQLite file with the same tables, so nothing had to be converted and old passwords still work.</li>
+                    <li>Never lose an enquiry. A lead and the job of sending it to the CRM are saved together, and a failed send is tried again later.</li>
+                    <li>Hide the staff area. Without admin rights, its pages answer "not found", so they give nothing away.</li>
+                  </ul>
+                </dd>
+              </div>
+              <div class="qa-item">
+                <dt>The result</dt>
+                <dd>It's live, in English and Spanish, and the staff portal installs like an app. In December 2026 the home page scored 95 or better for speed, and 100 for accessibility, in Google's Lighthouse phone test.</dd>
+              </div>
+            </dl>
+            <p class="case-links card-links"><a href="https://woodchuckertrees.com">Visit site<span class="visually-hidden"> for Woodchuckers</span> →</a> <a href="https://github.com/codingsqurl/Woodchuckers719">View code<span class="visually-hidden"> for Woodchuckers</span> →</a></p>
+          </article>
+          <article class="case" id="eande">
+            <h2>A site for an electrical and maintenance crew.</h2>
+            <p class="case-meta">E&amp;E · HTML, CSS, JavaScript, Java · Preview</p>
+            <img class="case-shot" src="case-eande.webp" width="1200" height="750" loading="lazy" decoding="async"
+                 alt="The E&amp;E home page: the headline One call handles it all, beside the crew's hammer-and-wrench logo.">
+            <!-- TODO: the launch date and address, and what it did for the crew once it's live. -->
+            <dl class="qa">
+              <div class="qa-item">
+                <dt>The problem</dt>
+                <dd>E&amp;E does electrical work, property maintenance and remodelling across several towns. Someone searching for one job in one town should land on a page about exactly that, and be able to call from it.</dd>
+              </div>
+              <div class="qa-item">
+                <dt>My role</dt>
+                <dd>The only developer. Every commit is mine: the pages, the design in code, and the server.</dd>
+              </div>
+              <div class="qa-item">
+                <dt>Decisions</dt>
+                <dd>
+                  <ul>
+                    <li>One page per service and one per town, with a bar on phones that calls the crew in one tap. The whole site is 37 pages.</li>
+                    <li>No made-up details. Anything the owner hasn't confirmed is marked, and the server's build refuses to run until it's filled in.</li>
+                    <li>A small Java server with no libraries, cut down from the one I wrote for this site, with the same kind of firewall and tests.</li>
+                  </ul>
+                </dd>
+              </div>
+              <div class="qa-item">
+                <dt>The result</dt>
+                <dd>The full site is up as a preview. It hasn't launched on its own address yet, so there are no results to show.</dd>
+              </div>
+            </dl>
+            <p class="case-links card-links"><a href="https://codingsqurl.github.io/EandE/">Visit preview site<span class="visually-hidden"> for E&amp;E</span> →</a> <a href="https://github.com/codingsqurl/EandE">View code<span class="visually-hidden"> for E&amp;E</span> →</a></p>
+          </article>
+          <article class="case" id="this-site">
+            <h2>This site.</h2>
+            <p class="case-meta">coding_squrl · HTML, CSS, JavaScript, Java · Live</p>
+            <img class="case-shot" src="case-portfolio.webp" width="1200" height="750" loading="lazy" decoding="async"
+                 alt="This site's home page, laid out like a code editor: file tabs on top, line numbers down the side, an agent pane on the right and a terminal below.">
+            <!-- TODO: anything it led to (interviews, enquiries). -->
+            <dl class="qa">
+              <div class="qa-item">
+                <dt>The problem</dt>
+                <dd>I'm self-taught, so a list of skills isn't worth much on its own. The site had to be the proof.</dd>
+              </div>
+              <div class="qa-item">
+                <dt>My role</dt>
+                <dd>All of it: the idea, the design, the code and the server.</dd>
+              </div>
+              <div class="qa-item">
+                <dt>Decisions</dt>
+                <dd>
+                  <ul>
+                    <li>Write it by hand, with no framework. The one library is GSAP, for the animations, and every page still works with JavaScript off.</li>
+                    <li>Keep the agent honest. It isn't an AI: it looks answers up in this site's own pages, and says so when it doesn't know.</li>
+                    <li>Never make the first screen wait. The headline and buttons arrive with the first paint, and nothing may hide them to animate them in.</li>
+                  </ul>
+                </dd>
+              </div>
+              <div class="qa-item">
+                <dt>The result</dt>
+                <dd>On a simulated slow phone, the first paint went from 2.0 seconds to 0.9 in December 2026. Tests run on every change. The live pages are a static copy built by the Java server's code.</dd>
+              </div>
+            </dl>
+            <p class="case-links card-links"><a href="https://github.com/codingsqurl/portfolio">View code<span class="visually-hidden"> for this site</span> →</a></p>
+          </article>
+        </div>
+      </section>
+
       <!-- ===== WORK: project cards ===== -->
       <section class="band band-dark" id="work">
         <div class="band-inner">
-          <h1>Things I've built.</h1>
-          <p class="lead lead-dark">Real projects, many of them for real clients.</p>
+          <h2>Every project.</h2>
+          <p class="lead lead-dark">Newest first, straight from my GitHub.</p>
 
-          <!-- For screen readers: a heading between the page's title and the project names, so
-               the outline doesn't skip a level. -->
-          <h2 class="visually-hidden">Projects</h2>
           <!-- List or Grid: the same projects as rows (the default) or as cards. motion.js
                shows these buttons and switches the view; without it, you get the rows. -->
           <div class="view-toggle" role="group" aria-label="Show projects as" data-toggle="projects" hidden>
@@ -151,11 +262,11 @@
       <section class="band band-white" id="contact">
         <div class="band-inner">
           <h2>Let's build <span class="t-grad">something.</span></h2>
-          <p class="lead">Got a project, or want a teammate? Email me, or say hi on GitHub.</p>
-          <!-- GitHub stays first: motion.js reads the first button for the agent's answer. -->
+          <p class="lead">Got a project, or want a teammate? Email is the best way to reach me: <a href="mailto:squrl@codingsqurl.com">squrl@codingsqurl.com</a></p>
           <div class="contact-actions">
-            <a class="button" href="https://github.com/codingsqurl">Say hi on GitHub</a>
-            <a class="link-arrow" href="mailto:squrl@codingsqurl.com">squrl@codingsqurl.com</a>
+            <a class="button" href="mailto:squrl@codingsqurl.com">Email me</a>
+            <a class="link-arrow" href="resume">Read my resume</a>
+            <a class="link-arrow" href="https://github.com/codingsqurl">Say hi on GitHub</a>
           </div>
         </div>
       </section>
@@ -181,7 +292,7 @@
       <div class="agent-log" role="log" aria-live="polite">
         <div class="msg-user">what's in here?</div>
         <div class="msg-tool"><b>Read</b> work.md</div>
-        <div class="msg-agent">Every project, newest first, straight from GitHub. Each one links to its code.</div>
+        <div class="msg-agent">Three projects explained, then every project, newest first, straight from GitHub.</div>
         <div class="msg-agent">Ask me about the projects, the stack, or how to get in touch.</div>
       </div>
       <nav class="agent-asks" aria-label="Ask the agent">

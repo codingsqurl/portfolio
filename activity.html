@@ -27,6 +27,10 @@
     <meta name="agent-endpoint" content="">
     <!-- The little icon on the browser tab. -->
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <!-- The same icon for older browsers, for iPhone home screens, and for Android (the manifest). -->
+    <link rel="icon" href="favicon.ico" sizes="32x32">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="site.webmanifest">
     <!-- Tints the phone's browser bar to match the page. -->
     <meta name="theme-color" content="#000000">
     <!-- Open Graph: the title, text and picture shown when someone shares your link
@@ -40,7 +44,7 @@
     <meta property="og:image" content="https://codingsqurl.com/og-image.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="Hi, I'm coding squrl. Real software for real small businesses, from the terminal to the web.">
+    <meta property="og:image:alt" content="Hi, I'm coding_squrl. I build real software for real small businesses, from the terminal to the web. Shown as a file open in Neovim, with a squirrel at a laptop.">
     <!-- Tells X (Twitter) to show the big picture version of the preview. -->
     <meta name="twitter:card" content="summary_large_image">
     <!-- This connects our CSS file, which controls how everything looks. -->
@@ -74,6 +78,7 @@
         <li><a href="./">README.md</a></li>
         <li><a href="work">work.md</a></li>
         <li><a href="activity" aria-current="page">activity.md</a></li>
+        <li><a href="resume">resume.md</a></li>
         <li><a href="contact">contact.md</a></li>
       </ul>
       <!-- My email, in the tabline so it's on screen from the first glance. -->
@@ -163,7 +168,7 @@
       </section>
 
       <!-- On to the next page, so nobody has to go back up to the tabs. -->
-      <p class="next-page"><a class="link-arrow" href="contact">Next: contact.md</a></p>
+      <p class="next-page"><a class="link-arrow" href="resume">Next: resume.md</a></p>
 
     </main>
 
