@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * Builds the Work section's project cards from GitHub.
  *
  * Every public repo on the account that isn't a fork, archived or in SKIP gets a card,
- * newest first. The cards go between these two comments in index.html (the
+ * newest first. So does the client work in PRIVATE, whose repos GitHub doesn't list. The cards go between these two comments in index.html (the
  * newest three) and work.html (all of them),
  * replacing whatever was there before:
  *
@@ -39,6 +39,13 @@ final class Projects {
     // and a joke page for a friend (cup). Add a repo's name here to keep it off the site.
     static final Set<String> SKIP =
             Set.of("proposals", "stash-and-ship-preview", "morningpourcoffee-site", "cup");
+    // Client work whose repo is private. GitHub no longer lists it, so its card is written here,
+    // with no link to the code (it would be a 404). pushed_at sets its place and its month.
+    static final List<Map<String, Object>> PRIVATE = List.of(Map.of(
+            "name", "Woodchuckers", "private", true, "language", "TypeScript",
+            "pushed_at", "2026-07-24T01:31:37Z", "homepage", "https://woodchuckertrees.com",
+            "description", "Marketing site and gated staff portal for a Colorado Springs tree service. A Next.js "
+                    + "port of the original Go server, running on the same SQLite database."));
     // What a card says instead of the repo's description on GitHub, for when that's out of
     // date. Fix the description there, then take the line out of here.
     static final Map<String, String> SAY_INSTEAD = Map.of(
@@ -75,7 +82,7 @@ final class Projects {
         if (response.statusCode() != 200) {
             throw new IllegalStateException("GitHub answered " + response.statusCode());
         }
-        return parseRepos(response.body());
+        return withPrivate(parseRepos(response.body()));
     }
 
     /** Picks the repos that get a card out of GitHub's JSON, newest first. Separate from
@@ -95,6 +102,16 @@ final class Projects {
         return repos.size() > MAX_CARDS ? repos.subList(0, MAX_CARDS) : repos;
     }
 
+    /** GitHub's repos plus the private client work, newest first. If that makes too many, it's
+     *  the oldest of GitHub's that go, never the client work. */
+    static List<Map<String, Object>> withPrivate(List<Map<String, Object>> repos) {
+        List<Map<String, Object>> all = new ArrayList<>(
+                repos.subList(0, Math.min(repos.size(), MAX_CARDS - PRIVATE.size())));
+        all.addAll(PRIVATE);
+        all.sort((a, b) -> text(b, "pushed_at").compareTo(text(a, "pushed_at")));
+        return all;
+    }
+
     static String card(Map<String, Object> repo) {
         // Everything from GitHub is escaped, so a description can't inject HTML into the page.
         String rawLanguage = text(repo, "language");
@@ -110,7 +127,8 @@ final class Projects {
         // Every card's links say the same thing, so each also names its project, in words only
         // screen readers get. When they list a page's links, you can tell which one is which.
         String which = "<span class=\"visually-hidden\"> for " + name + "</span>";
-        String links = "<a href=\"" + Html.escape(text(repo, "html_url")) + "\">View code" + which + " →</a>";
+        String links = isTrue(repo.get("private")) ? "<span>Private client code</span>"
+                : "<a href=\"" + Html.escape(text(repo, "html_url")) + "\">View code" + which + " →</a>";
         String homepage = text(repo, "homepage");
         if (!homepage.isEmpty()) {
             links = "<a href=\"" + Html.escape(homepage) + "\">Visit site" + which + " →</a> " + links;

@@ -215,7 +215,7 @@ final class ContributionsTest {
             equal("1 contribution on January 3rd.", calendar.days().get(2).label());
         });
 
-        test("the overview names only public repos, and counts private ones as others", () -> {
+        test("the overview names only public repos, and counts private and skipped ones as others", () -> {
             String json = """
                     {"data": {"user": {"contributionsCollection": {
                       "contributionCalendar": {"totalContributions": 3, "weeks": [{"contributionDays": [
@@ -225,7 +225,8 @@ final class ContributionsTest {
                       "commitContributionsByRepository": [
                         {"repository": {"nameWithOwner": "me/secret", "isPrivate": true}, "contributions": {"totalCount": 50}},
                         {"repository": {"nameWithOwner": "me/one", "isPrivate": false}, "contributions": {"totalCount": 30}},
-                        {"repository": {"nameWithOwner": "me/two", "isPrivate": false}, "contributions": {"totalCount": 17}}]
+                        {"repository": {"nameWithOwner": "me/two", "isPrivate": false}, "contributions": {"totalCount": 17}},
+                        {"repository": {"nameWithOwner": "me/cup", "isPrivate": false}, "contributions": {"totalCount": 1}}]
                     }}}}
                     """;
             Contributions.Overview overview = Contributions.parseApi(json, 2026).overview();
@@ -233,7 +234,7 @@ final class ContributionsTest {
             equal(List.of("me/one", "me/two"), overview.publicRepos());
             String html = Contributions.overview(overview);
             lacks(html, "secret");
-            contains(html, ">me/one</a>, <a href=\"https://github.com/me/two\">me/two</a> and 1 other repository");
+            contains(html, ">me/one</a>, <a href=\"https://github.com/me/two\">me/two</a> and 2 other repositories");
             contains(html, ">97%</text>");
             contains(html, ">3%</text>");
             contains(html, ">Pull requests</text>");

@@ -217,8 +217,10 @@ final class Contributions {
         List<String> publicRepos = new ArrayList<>();
         for (Object item : byRepo) {
             Map<String, Object> repo = (Map<String, Object>) ((Map<String, Object>) item).get("repository");
-            // Private repo names never go on the page; they only add to the "other repositories" count.
-            if (repo != null && Boolean.FALSE.equals(repo.get("isPrivate")) && repo.get("nameWithOwner") instanceof String name) {
+            // Private repo names, and the ones kept off the site (Projects.SKIP), never go on the page;
+            // they only add to the "other repositories" count.
+            if (repo != null && Boolean.FALSE.equals(repo.get("isPrivate")) && repo.get("nameWithOwner") instanceof String name
+                    && !Projects.SKIP.contains(name.substring(name.indexOf('/') + 1))) {
                 publicRepos.add(name);
             }
         }

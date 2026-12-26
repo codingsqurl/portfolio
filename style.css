@@ -772,7 +772,7 @@ a {
 .overview-repos {
   color: var(--text);
   margin: 0;
-  overflow-wrap: anywhere; /* repo names like codingsqurl/Woodchuckers719 break if they must */
+  overflow-wrap: anywhere; /* repo names like codingsqurl/woodlinktree break if they must */
 }
 
 .overview-repos a {
@@ -1910,7 +1910,8 @@ h3 {
 .card p {
   line-height: 1.6;
 }
-.card .card-links a {
+.card .card-links a,
+.card .card-links > span {
   font-family: var(--font-mono);
   font-size: 0.78rem;
   letter-spacing: 0.08em;

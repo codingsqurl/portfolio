@@ -56,7 +56,7 @@ The whole site is a working demonstration of the person's craft. It's laid out a
 
 ## Evidence on Hand
 
-- Client work: Woodchuckers719 (marketing site and staff portal for a Colorado Springs tree service, a Next.js port of a Go server on the same SQLite database), EandE (site for an electrical and property maintenance crew), woodlinktree (bilingual link-in-bio), and a mobile notary's CRM mentioned in the copy.
+- Client work: Woodchuckers (private repo; marketing site and staff portal for a Colorado Springs tree service, a Next.js port of a Go server on the same SQLite database), EandE (site for an electrical and property maintenance crew), woodlinktree (bilingual link-in-bio), and a mobile notary's CRM mentioned in the copy.
 - This site itself, with its source public at github.com/codingsqurl/portfolio.
 - The live GitHub contribution graph and activity overview.
 - Links: GitHub, LinkedIn, Discord, Buy Me a Coffee.

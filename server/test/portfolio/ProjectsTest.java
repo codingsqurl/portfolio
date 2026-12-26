@@ -7,6 +7,8 @@ import static portfolio.Check.lacks;
 import static portfolio.Check.section;
 import static portfolio.Check.test;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -71,6 +73,32 @@ final class ProjectsTest {
             equal(Projects.MAX_CARDS, repos.size());
             equal("r28", repos.get(0).get("name")); // newest first
             equal("r5", repos.get(Projects.MAX_CARDS - 1).get("name")); // r4 and older dropped
+        });
+
+        test("private client work keeps its card, in date order, with its site and no code link", () -> {
+            List<Map<String, Object>> repos = Projects.withPrivate(Projects.parseRepos(REPOS));
+            equal(List.of("portfolio", "Woodchuckers", "newer", "older"), repos.stream().map(r -> (String) r.get("name")).toList());
+            String card = Projects.card(repos.get(1));
+            contains(card, "<a href=\"https://woodchuckertrees.com\">Visit site");
+            contains(card, "<span>Private client code</span>");
+            lacks(card, "View code");
+            lacks(card, "github.com");
+        });
+
+        test("private client work isn't dropped when there are too many cards", () -> {
+            List<Map<String, Object>> many = java.util.Collections.nCopies(Projects.MAX_CARDS, Map.of("name", "r", "pushed_at", "2026-12-01T00:00:00Z"));
+            List<Map<String, Object>> all = Projects.withPrivate(many);
+            equal(Projects.MAX_CARDS, all.size());
+            equal("Woodchuckers", all.get(Projects.MAX_CARDS - 1).get("name"));
+        });
+
+        test("no page links to the private client repo, and the work page still shows the work", () -> {
+            for (String file : Server.PAGES.values()) {
+                lacks(Files.readString(Path.of(file)), "Woodchuckers719");
+            }
+            String work = Files.readString(Path.of("work.html"));
+            contains(work, "id=\"woodchuckers\"");
+            contains(work, "<h3>Woodchuckers</h3>");
         });
 
         test("a card shows the language, month, name, description and code link", () -> {
