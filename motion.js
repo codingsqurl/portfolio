@@ -75,6 +75,11 @@
     if (el.getBoundingClientRect().top < editorBottom() - lift) run();
   }
 
+  // A colour from the palette at the top of style.css, like cssColour("--day-4").
+  function cssColour(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
   var mm = gsap.matchMedia();
   var isHome = !!$(".hero");
   var isTerminal = document.body.classList.contains("term-page");
@@ -590,7 +595,7 @@
     var TALL = 4.2, HALF = 0.36;
     var bars = cells.map(function (c) {
       var n = Number(c.dataset.count);
-      var colour = n ? getComputedStyle(c).getPropertyValue("--bar").trim() : "#1b222c";
+      var colour = n ? getComputedStyle(c).getPropertyValue("--bar").trim() : cssColour("--day-0");
       return {
         x: Number(c.dataset.month) - from - (cols - 1) / 2,
         z: Number(c.dataset.row) - (rows - 1) / 2,
@@ -660,7 +665,7 @@
       paintBlocks(ctx, drawn);
 
       // The months, along whichever long edge is nearest.
-      ctx.fillStyle = "#8b9199";
+      ctx.fillStyle = cssColour("--nv-dim");
       ctx.font = '13px "IBM Plex Mono", ui-monospace, Menlo, monospace';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -780,8 +785,8 @@
       d.z = d.row - (rows - 1) / 2; // the top row (Sunday) is at the back
     });
 
-    // GitHub's dark-theme greens; the sides are the same colour in shade.
-    var TOPS = ["#1b222c", "#0e4a20", "#1f7a35", "#2ea043", "#56d364"];
+    // The flat graph's own colours (style.css, --day-); the sides are the same in shade.
+    var TOPS = [0, 1, 2, 3, 4].map(function (level) { return cssColour("--day-" + level); });
     var FRONT = TOPS.map(function (c) { return darken(c, 0.62); });
     var SIDE = TOPS.map(function (c) { return darken(c, 0.8); });
 
@@ -833,12 +838,13 @@
 
     // ----- The ASCII view -----
     // The year printed like terminal output: each day is a two-character block shaded by
-    // how busy it was ("··" for none, then "░░ ▒▒ ▓▓ ██"), in GitHub's greens, with the
+    // how busy it was ("··" for none, then "░░ ▒▒ ▓▓ ██"), in the same colours, with the
     // month names along the top and Mon/Wed/Fri down the side (read from the 2D graph's
     // own labels). It's drawn straight from the days, so it's sharp at any size.
     var MONO = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
     var SHADES = ["··", "░░", "▒▒", "▓▓", "██"];
-    var INK = ["#3d444d", "#0e6b34", "#1f9e45", "#39d353", "#7ee787"];
+    // Characters are thin, so they're a little brighter than the blocks.
+    var INK = TOPS.map(function (c, level) { return level ? darken(c, 1.25) : cssColour("--nv-gutter"); });
     var monthLabels = $$("svg text", figure).filter(function (t) { return /^[A-Z][a-z]{2}$/.test(t.textContent) && Number(t.getAttribute("y")) < 20; })
       .map(function (t) { return { col: Math.round((Number(t.getAttribute("x")) - minX) / PITCH), text: t.textContent }; });
     var dayLabels = [{ row: 1, text: "Mon" }, { row: 3, text: "Wed" }, { row: 5, text: "Fri" }];
@@ -874,7 +880,7 @@
       ctx.font = fs + "px " + MONO;
       ctx.textBaseline = "top";
 
-      ctx.fillStyle = "#8b9199";
+      ctx.fillStyle = cssColour("--nv-dim");
       monthLabels.forEach(function (m) { ctx.fillText(m.text, left + m.col * perWeek * cw, 4); });
       dayLabels.forEach(function (d) { ctx.fillText(d.text, 8, top + d.row * lineH); });
 
@@ -888,7 +894,7 @@
         var at = (d.col / cols) * 0.8 + ((d.row * 7 + d.col * 13) % 10) / 50;
         if (asciiBoot < at) {
           if ((d.col + d.row + tick) % 3 === 0) return;
-          ctx.fillStyle = asciiBoot > at - 0.06 ? "#aaffc8" : "#1e5c36";
+          ctx.fillStyle = asciiBoot > at - 0.06 ? TOPS[4] : TOPS[2];
           ctx.fillText(NOISE[(d.col * 7 + d.row * 3 + tick) % NOISE.length], x, y);
           return;
         }
@@ -1646,7 +1652,7 @@
     size();
     window.addEventListener("resize", size);
 
-    var COLORS = ["#1fb954", "#fcd116", "#e8333c", "#1fb954", "#fcd116", "#e8333c", "#f5f5f7"];
+    var COLORS = ["--rasta-green", "--rasta-gold", "--rasta-red", "--rasta-green", "--rasta-gold", "--rasta-red", "--c-ink"].map(cssColour);
     var pieces = [];
     function fire(x, y, count, angle, spread, speed) {
       for (var i = 0; i < count; i++) {
@@ -1779,9 +1785,10 @@
     var defs = el("defs", {});
     var clip = el("clipPath", { id: id }, defs);
     var reveal = el("rect", { x: 0, y: 0, width: x0, height: 200 }, clip);
+    var lit = cssColour("--day-4");
     var grad = el("linearGradient", { id: id + "-scan", x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
-    el("stop", { offset: "0", "stop-color": "#56d364", "stop-opacity": "0" }, grad);
-    el("stop", { offset: "1", "stop-color": "#56d364", "stop-opacity": "0.35" }, grad);
+    el("stop", { offset: "0", "stop-color": lit, "stop-opacity": "0" }, grad);
+    el("stop", { offset: "1", "stop-color": lit, "stop-opacity": "0.35" }, grad);
     line.setAttribute("clip-path", "url(#" + id + ")");
     if (area) {
       area.setAttribute("clip-path", "url(#" + id + ")");
@@ -1792,13 +1799,13 @@
 
     // The scanner: a soft beam down to the baseline and a glowing head riding the line.
     var beam = el("rect", { x: x0 - 1, y: 10, width: 2, height: base - 10, fill: "url(#" + id + "-scan)" });
-    var halo = el("circle", { cx: x0, cy: base, r: 11, fill: "#56d364", "fill-opacity": 0.18 });
-    var head = el("circle", { cx: x0, cy: base, r: 4.5, fill: "#d2ffd8" });
+    var halo = el("circle", { cx: x0, cy: base, r: 11, fill: lit, "fill-opacity": 0.18 });
+    var head = el("circle", { cx: x0, cy: base, r: 4.5, fill: cssColour("--c-ink") });
     [beam, halo, head].forEach(function (n) { n.style.pointerEvents = "none"; });
     gsap.set([beam, halo, head], { opacity: 0 });
 
     function burst(p) {
-      var ring = el("circle", { cx: p.x, cy: p.y, r: 3, fill: "none", stroke: "#56d364", "stroke-width": 2 });
+      var ring = el("circle", { cx: p.x, cy: p.y, r: 3, fill: "none", stroke: lit, "stroke-width": 2 });
       var label = el("text", {
         x: p.x, y: p.y - 12, "text-anchor": "middle", class: "activity-burst"
       });
@@ -1854,7 +1861,7 @@
     tl.to([beam, halo, head], { opacity: 0, duration: 0.4, ease: "power1.out" }, sweep + 0.05);
     if (area) tl.to(area, { opacity: 1, duration: 1, ease: "power2.out" }, sweep);
     var last = pts[pts.length - 1];
-    var pulse = el("circle", { cx: last.x, cy: last.y, r: 3, fill: "none", stroke: "#56d364", "stroke-width": 1.5 });
+    var pulse = el("circle", { cx: last.x, cy: last.y, r: 3, fill: "none", stroke: lit, "stroke-width": 1.5 });
     pulse.style.pointerEvents = "none";
     gsap.set(pulse, { opacity: 0 });
     tl.add(function () {

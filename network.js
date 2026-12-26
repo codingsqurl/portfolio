@@ -18,13 +18,19 @@
 // - With less motion it stands still: no drifting, no fades. You can still turn and zoom it.
 
 (function () {
-  // Each kind of node: its colour (the same ones the page names use) and what it's called.
+  // A colour from the palette at the top of style.css, like cssColour("--net-hub").
+  function cssColour(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+  var INK = cssColour("--c-ink"), INK_DIM = cssColour("--c-ink-dim"), PAGE = cssColour("--nv-bg");
+
+  // Each kind of node: its colour and what it's called.
   var KINDS = {
-    hub: { colour: "#5865f2", name: "Discord" }, // Discord's own blue
-    project: { colour: "#fcd116", name: "Projects" },
-    language: { colour: "#79c0ff", name: "Languages" },
-    tool: { colour: "#56d364", name: "Tools" },
-    topic: { colour: "#ff7b72", name: "Topics" }
+    hub: { colour: cssColour("--net-hub"), name: "Discord" },
+    project: { colour: cssColour("--net-project"), name: "Projects" },
+    language: { colour: cssColour("--net-language"), name: "Languages" },
+    tool: { colour: cssColour("--net-tool"), name: "Tools" },
+    topic: { colour: cssColour("--net-topic"), name: "Topics" }
   };
   var MONO = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
   var MAX_ZOOM = 5;
@@ -365,7 +371,7 @@
         ctx.globalCompositeOperation = "source-over";
         // Solid underneath, so the links don't show through a dimmed node.
         ctx.globalAlpha = 1;
-        ctx.fillStyle = "#0b0c0d";
+        ctx.fillStyle = PAGE;
         ctx.beginPath();
         ctx.arc(n.sx, n.sy, n.sr, 0, Math.PI * 2);
         ctx.fill();
@@ -377,13 +383,13 @@
           ctx.save();
           ctx.translate(n.sx - 12 * s, n.sy - 12 * s);
           ctx.scale(s, s);
-          ctx.fillStyle = "#ffffff";
+          ctx.fillStyle = PAGE;
           ctx.fill(logoPath);
           ctx.restore();
         }
         if (n === picked) {
           ctx.globalAlpha = 1;
-          ctx.strokeStyle = "#f5f5f7";
+          ctx.strokeStyle = INK;
           ctx.lineWidth = 1.5;
           ctx.beginPath();
           ctx.arc(n.sx, n.sy, n.sr + 3, 0, Math.PI * 2);
@@ -398,9 +404,9 @@
         ctx.globalAlpha = n.label * grown;
         ctx.font = n.font;
         ctx.lineWidth = 4;
-        ctx.strokeStyle = "rgba(11,12,13,0.85)";
+        ctx.strokeStyle = "rgba(" + rgb(PAGE) + ",0.85)";
         ctx.strokeText(n.name, n.lx, n.ly);
-        ctx.fillStyle = n.link ? "#f5f5f7" : "#b9c0c8";
+        ctx.fillStyle = n.link ? INK : INK_DIM;
         ctx.fillText(n.name, n.lx, n.ly);
       });
       ctx.globalAlpha = 1;

@@ -35,6 +35,14 @@
     screen: { x0: 0.0, y0: 0.0, x1: 0.33, y1: 0.225 },
     cube: { x: 0.165, y: 0.112, size: 0.2 }
   };
+  // A colour from the palette at the top of style.css, as [r, g, b], or null if it isn't one.
+  function cssColour(name) {
+    var hex = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    if (!/^#[0-9a-f]{6}$/i.test(hex)) return null;
+    return [1, 3, 5].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); });
+  }
+  var TINT = cssColour("--ascii-tint");
+
   var FUR = "#b4521c"; // the squirrel's face, for painting the eyelids shut
 
   function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -286,6 +294,15 @@
               var m = Math.max(sr, sg, sb, 1);
               R = sr * kk / m; G = sg * kk / m; B = sb * kk / m;
             }
+          }
+
+          // The site's palette is green, gold and red, so blue never gets to lead: a blue or
+          // teal part of the picture comes out green, and white and orange stay as they are.
+          if (TINT) {
+            var shine = Math.max(R, G, B) / 255;
+            R = TINT[0] * shine; G = TINT[1] * shine; B = TINT[2] * shine;
+          } else {
+            B = Math.min(B, Math.max(Math.min(R, G), G * 0.45));
           }
 
           // Colours are rounded to 16 steps a channel (still smooth to the eye, in characters
@@ -736,17 +753,21 @@
 
   // ---------- The hero's GitHub cube ----------
   // A slowly turning cube whose six faces are my real contribution graph: every day of
-  // the year is one square, in GitHub's greens, wrapped around the faces in order. It's
+  // the year is one square, in the graph's greens, wrapped around the faces in order. It's
   // drawn in ASCII and sits faintly behind the hero (style.css, ".hero-cube"). No GitHub
   // logo: GitHub doesn't allow its logo to be altered or combined with other designs.
   //
   // levels: one number per day, 0 (no contributions) to 4 (busiest).
   // Returns { stop } to end it. Less motion: one still frame.
-  // GitHub's greens, brightened for ASCII: quiet days are a dim slate so the cube still
-  // reads as a solid shape, and busy days glow.
-  var GH = [[130, 146, 165], [60, 190, 110], [50, 225, 115], [110, 250, 140], [190, 255, 200]];
+  // The graph's colours (style.css, --day-), brightened for ASCII: quiet days are a dim grey
+  // so the cube still reads as a solid shape, and busy days glow.
+  var SHINE = [150, 190, 225, 250, 255]; // how bright each level's strongest channel is
   function heroCube(canvas, levels) {
     var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var GH = SHINE.map(function (most, level) {
+      var c = cssColour("--day-" + level) || [27, 165, 75];
+      return c.map(function (v) { return v * most / Math.max.apply(null, c); });
+    });
     var N = Math.max(4, Math.ceil(Math.sqrt(levels.length / 6))); // squares along each edge
     var faces = SIDES.map(function (side, f) {
       var a = side.n[0] ? [0, 1, 0] : [1, 0, 0];
@@ -787,7 +808,7 @@
         }
         // The face itself, a little lighter than the page, so the cube has a body.
         var q0 = at(-0.5, -0.5), q1 = at(0.5, -0.5), q2 = at(0.5, 0.5), q3 = at(-0.5, 0.5);
-        ctx.fillStyle = rgb([70, 82, 96], light);
+        ctx.fillStyle = rgb([82, 82, 80], light);
         ctx.beginPath();
         ctx.moveTo(q0[0], q0[1]);
         ctx.lineTo(q1[0], q1[1]);

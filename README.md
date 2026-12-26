@@ -14,7 +14,7 @@ in all of them; a test fails if they stop matching.
 
 - Serves the pages, plus an explicit list of public files. Nothing else in the repo is reachable.
 - Fills the work page with cards for my public GitHub repos (the home page gets the newest three), refreshed every 10 minutes.
-- Draws my GitHub contribution graph for the current year (January to December, like picking the year on my GitHub profile) in GitHub's own colours, refreshed every 10 minutes. With a `GITHUB_TOKEN` that has the `read:user` permission it includes private work, so it matches my profile exactly. `./run.sh` uses my `gh` login for that automatically; on Fly.io, set it with `fly secrets set GITHUB_TOKEN=...` (a classic token with only `read:user`).
+- Draws my GitHub contribution graph for the current year (January to December, like picking the year on my GitHub profile) in the site's own green, refreshed every 10 minutes. With a `GITHUB_TOKEN` that has the `read:user` permission it includes private work, so it matches my profile exactly. `./run.sh` uses my `gh` login for that automatically; on Fly.io, set it with `fly secrets set GITHUB_TOKEN=...` (a classic token with only `read:user`).
 - Runs every request through a firewall (`server/src/portfolio/Firewall.java`) that blocks floods, scanners and anything that isn't a plain page visit.
 - Never makes a visitor wait for GitHub: they get the copy there is, and a fresh one is made in the background.
 - Sends the security headers and caching rules with every response.
