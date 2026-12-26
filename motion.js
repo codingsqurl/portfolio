@@ -570,6 +570,18 @@ show: function (on) { figure.classList.toggle("is-3d", on); if (on) render(); }
 var projectFigure = $(".contrib.projects");
 var bars = projectFigure && projectBars(projectFigure);
 if (bars) mm.add(MOTION_OK, function () { bars.show(true); return function () { bars.show(false); }; });
+var networkBox = $(".network");
+if (networkBox) {
+var networkScript = document.createElement("script");
+var noNetwork = function () { networkBox.classList.add("is-plain"); };
+networkScript.src = networkBox.dataset.src;
+networkScript.onload = function () {
+var network = window.projectNetwork(networkBox);
+if (network) network.show(true); else noNetwork();
+};
+networkScript.onerror = noNetwork;
+document.head.appendChild(networkScript);
+}
 function skyline(figure) {
 var rects = $$("svg rect", figure);
 var scroller = $(".contrib-scroll", figure);
