@@ -1508,11 +1508,9 @@ h3 {
   font-size: 1.12rem;
   font-weight: 560;
   letter-spacing: -0.02em;
-  color: var(--c-ink);
-}
-.brand em {
-  font-style: normal;
-  background: var(--grad-brand);
+  /* The whole name in the gradient. It starts and ends at the letters, not at the edges of
+     the space round them, so the first is fully green and the last fully red. */
+  background: var(--grad-brand) content-box;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -2059,10 +2057,6 @@ body.ide::before {
   font-size: 0.78rem;
   color: var(--nv-dim);
   white-space: nowrap;
-}
-@media (max-width: 560px) {
-  .tabline .brand,
-  .tabline-out { display: none; }
 }
 
 /* ----- Gutter, cursorline and scrollbar (drawn by motion.js) ----- */
@@ -2996,17 +2990,6 @@ body.ide::before {
   margin-left: 0;
   border-left: 1px solid var(--nv-split);
 }
-/* Phones: the bar at the bottom already shows the address, so the tab gets narrower. */
-@media (max-width: 720px) {
-  .tabline-mail {
-    font-size: 0;
-    padding: 0 0.75rem; /* in rem: ch would be zero at this font size */
-  }
-  .tabline-mail::after {
-    content: "email";
-    font-size: 0.78rem;
-  }
-}
 
 .contact-actions {
   display: flex;
@@ -3111,27 +3094,32 @@ body.ide::before {
     scroll-padding-top: 0;
   }
 
-  /* ----- The tabs: part of the page, all visible, nothing to scroll sideways ----- */
+  /* ----- The top: part of the page, all visible, nothing to scroll sideways -----
+     Two rows: my name and email, then the five page names. */
   .tabline {
     position: static;
     height: auto;
     flex-wrap: wrap;
   }
-  .tabline .brand,
   .tabline .tabline-out {
-    display: none;
+    display: none; /* the bar at the bottom has it */
+  }
+  .tabline .brand {
+    min-height: 44px;
+    padding: 0 0.75rem;
+    font-size: clamp(0.9375rem, 4.6vw, 1.25rem);
+    border-right: 0;
   }
   .tabline .nav-links {
-    flex: 1 1 auto;
-    display: grid;
-    grid-template-columns: repeat(6, 1fr); /* five tabs: three, then two wider ones */
-    overflow: visible;
+    order: 1; /* under the name and email */
+    flex: 1 0 100%;
+    border-top: 1px solid var(--nv-split);
   }
   .tabline .nav-links li {
-    grid-column: span 2;
+    flex: 1 1 auto; /* a longer name gets a wider tab */
   }
-  .tabline .nav-links li:nth-child(n + 4) {
-    grid-column: span 3;
+  .tabline .nav-links li:last-child a {
+    border-right: 0;
   }
   .tabline .nav-links li a {
     flex: 1;
@@ -3139,33 +3127,26 @@ body.ide::before {
     min-height: 44px;
     padding: 0 0.5ch;
     font-size: 0.8125rem;
-    border-bottom: 1px solid var(--nv-split);
   }
   .tabline-mail {
-    flex: 1 0 auto;
-    justify-content: center;
     min-height: 44px;
-    padding: 0 1ch;
-    font-size: 0.875rem;
+    padding: 0 0.75rem;
+    font-size: clamp(0.8125rem, 3.6vw, 0.875rem);
     border-left: 0;
-  }
-  .tabline-mail::after {
-    content: none;
   }
 
   /* The terminal page keeps just the way home and its own tab, so the code starts near
      the top. */
   .term-page .tabline .brand {
-    display: flex;
-    min-height: 44px;
-    font-size: 0.875rem;
+    border-right: 1px solid var(--nv-split);
   }
   .term-page .tabline .brand::before {
     content: "\2190\00a0"; /* an arrow back */
   }
   .term-page .tabline .nav-links {
-    display: flex;
+    order: 0;
     flex: none;
+    border-top: 0;
   }
   .term-page .tabline .nav-links li:not(:last-child) {
     display: none;
@@ -3330,10 +3311,10 @@ body.ide::before {
   }
 }
 
-/* Wide enough for all the tabs in one row. */
-@media (min-width: 600px) and (max-width: 899.98px) {
-  .tabline .nav-links {
-    grid-template-columns: repeat(4, auto);
+/* Too narrow for five whole file names in one row, so they drop the ".md". */
+@media (max-width: 479.98px) {
+  .tabline .ext {
+    display: none;
   }
 }
 
@@ -4537,7 +4518,7 @@ body.ide::before {
   }
 }
 @media (min-width: 900px) and (max-width: 1019.98px) {
-  .tabline .brand {
-    display: none; /* README.md is the way home too */
+  .tabline .ext {
+    display: none; /* makes room for my name */
   }
 }

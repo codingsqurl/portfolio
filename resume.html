@@ -72,15 +72,16 @@
 
     <!-- The tabline (bufferline): each "buffer" is a page of the site. aria-current marks
          the one that's open, for the stylesheet and for screen readers. The addresses have
-         no leading / so they keep working if the site is ever served from a folder. -->
+         no leading / so they keep working if the site is ever served from a folder.
+         The .md is in its own <span>, so narrow screens can leave it out (style.css, .ext). -->
     <nav class="site-nav tabline" id="tabs" aria-label="Pages">
-      <a class="brand" href="./">coding<em>_squrl</em></a>
+      <a class="brand" href="./">coding_squrl</a>
       <ul class="nav-links">
-        <li><a href="./">README.md</a></li>
-        <li><a href="work">work.md</a></li>
-        <li><a href="activity">activity.md</a></li>
-        <li><a href="resume" aria-current="page">resume.md</a></li>
-        <li><a href="contact">contact.md</a></li>
+        <li><a href="./">README<span class="ext">.md</span></a></li>
+        <li><a href="work">work<span class="ext">.md</span></a></li>
+        <li><a href="activity">activity<span class="ext">.md</span></a></li>
+        <li><a href="resume" aria-current="page">resume<span class="ext">.md</span></a></li>
+        <li><a href="contact">contact<span class="ext">.md</span></a></li>
       </ul>
       <!-- My email, in the tabline so it's on screen from the first glance. -->
       <a class="tabline-mail" href="mailto:squrl@codingsqurl.com">squrl@codingsqurl.com</a>
