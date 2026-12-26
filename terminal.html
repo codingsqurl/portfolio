@@ -22,6 +22,11 @@
     <meta property="og:url" content="https://codingsqurl.com/terminal">
     <meta property="og:image" content="https://codingsqurl.com/og-image.png">
     <meta name="twitter:card" content="summary_large_image">
+    <!-- Tints the phone's browser bar to match the page. -->
+    <meta name="theme-color" content="#0e0e0e">
+    <!-- Which of the two colour schemes is on. It has no "defer": it has to run before
+         anything is drawn, or the wrong colours would flash by. The server puts it in the page. -->
+    <script src="theme.js"></script>
     <link rel="stylesheet" href="style.css">
     <!-- Animations: GSAP, kept on this site, ascii.js, which draws the ASCII intro, and
          motion.js, which says what moves. -->
@@ -191,7 +196,16 @@
           </a>
         </li>
       </ul>
+      <!-- Phones: the colour scheme. On computers it's in the statusline. (theme.js) -->
+      <div class="scheme" role="group" aria-label="Colorscheme">
+        <span class="scheme-label" aria-hidden="true">:colorscheme</span>
+        <button type="button" data-scheme="rasta" aria-pressed="true">rasta</button>
+        <button type="button" data-scheme="quiet" aria-pressed="false">quiet</button>
+      </div>
     </nav>
+
+    <!-- Tells screen readers when the colour scheme changes. -->
+    <p class="scheme-said visually-hidden" role="status"></p>
 
     <!-- The statusline, as on the home page. On phones it also holds the buttons that open
          the agent, the terminal and the links. -->
@@ -202,6 +216,7 @@
       <!-- nvim's command line (:wq, "written"), shown here while the session plays. -->
       <span class="ll-cmd" aria-hidden="true"></span>
       <span class="ll-open" aria-hidden="true"><span class="status-dot"></span>open to work</span>
+      <button class="ll-scheme" type="button" data-scheme="other" title="Switch between rasta and quiet">colorscheme <span class="for-rasta">rasta</span><span class="for-quiet">quiet</span></button>
       <span class="nav-clock" aria-hidden="true"></span>
       <span class="ll-pos" aria-hidden="true">All</span>
       <button class="ll-sheet" type="button" data-sheet="agent" aria-controls="agent" aria-expanded="false">agent</button>

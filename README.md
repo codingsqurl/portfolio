@@ -34,6 +34,11 @@ After changing `resume.html`, run `./run.sh resume` to print it to `resume.pdf` 
 Chrome). The share picture, `og-image.png`, is a picture of `art/og-image.html`. Anything marked
 `TODO` in a comment is waiting for a fact from me; visitors never see those.
 
+The colours are all at the top of `style.css`, once for each colour scheme: `rasta` (the one
+visitors get) and `quiet`. `theme.js` switches them and remembers the choice in the browser.
+The switch is in the statusline on computers and in the links sheet on phones, or type
+`:colorscheme quiet` to the agent.
+
 ## Run the real server locally
 
 You need Java 21 (`brew install openjdk@21`). Then:
@@ -101,8 +106,8 @@ requests, so they cover:
 
 - That pages never wait for GitHub, and keep the last good data if it goes down
 - The agent, both the built-in answers and the optional AI (these need Node)
-- The top of every page in a real Chrome at phone sizes: my name shows and everything fits
-  (needs Node and Chrome)
+- The pages in a real Chrome: my name shows and the top bar fits at phone sizes, and the
+  colour schemes switch and are remembered (needs Node and Chrome)
 
 They never call GitHub, so they work offline. They also run on every pull request
 (`.github/workflows/test.yml`).

@@ -595,15 +595,23 @@
     var TALL = 4.2, HALF = 0.36;
     var bars = cells.map(function (c) {
       var n = Number(c.dataset.count);
-      var colour = n ? getComputedStyle(c).getPropertyValue("--bar").trim() : cssColour("--day-0");
       return {
+        cell: c, n: n,
         x: Number(c.dataset.month) - from - (cols - 1) / 2,
         z: Number(c.dataset.row) - (rows - 1) / 2,
         h: n ? Math.max(0.15, TALL * n / most) : 0.04,
-        top: darken(colour, 1), light: darken(colour, 0.78), dark: darken(colour, 0.58),
         label: $("title", c).textContent
       };
     });
+    function pickColours() {
+      bars.forEach(function (b) {
+        var colour = b.n ? getComputedStyle(b.cell).getPropertyValue("--bar").trim() : cssColour("--day-0");
+        b.top = darken(colour, 1);
+        b.light = darken(colour, 0.78);
+        b.dark = darken(colour, 0.58);
+      });
+    }
+    pickColours();
     var NAMES = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 
     var wrap = document.createElement("div");
@@ -718,6 +726,7 @@
     });
     if (window.matchMedia("(pointer: coarse)").matches) hint.textContent = "Swipe to turn it. Tap a bar for its count.";
     window.addEventListener("resize", redraw);
+    window.addEventListener("colorscheme", function () { pickColours(); render(); });
     if (document.fonts) document.fonts.ready.then(redraw);
 
     return {
@@ -786,9 +795,15 @@
     });
 
     // The flat graph's own colours (style.css, --day-); the sides are the same in shade.
-    var TOPS = [0, 1, 2, 3, 4].map(function (level) { return cssColour("--day-" + level); });
-    var FRONT = TOPS.map(function (c) { return darken(c, 0.62); });
-    var SIDE = TOPS.map(function (c) { return darken(c, 0.8); });
+    // INK is for the ASCII view: characters are thin, so they're a little brighter.
+    var TOPS, FRONT, SIDE, INK;
+    function pickColours() {
+      TOPS = [0, 1, 2, 3, 4].map(function (level) { return cssColour("--day-" + level); });
+      FRONT = TOPS.map(function (c) { return darken(c, 0.62); });
+      SIDE = TOPS.map(function (c) { return darken(c, 0.8); });
+      INK = TOPS.map(function (c, level) { return level ? darken(c, 1.25) : cssColour("--nv-gutter"); });
+    }
+    pickColours();
 
     var wrap = document.createElement("div");
     wrap.className = "contrib-3d";
@@ -843,8 +858,6 @@
     // own labels). It's drawn straight from the days, so it's sharp at any size.
     var MONO = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
     var SHADES = ["··", "░░", "▒▒", "▓▓", "██"];
-    // Characters are thin, so they're a little brighter than the blocks.
-    var INK = TOPS.map(function (c, level) { return level ? darken(c, 1.25) : cssColour("--nv-gutter"); });
     var monthLabels = $$("svg text", figure).filter(function (t) { return /^[A-Z][a-z]{2}$/.test(t.textContent) && Number(t.getAttribute("y")) < 20; })
       .map(function (t) { return { col: Math.round((Number(t.getAttribute("x")) - minX) / PITCH), text: t.textContent }; });
     var dayLabels = [{ row: 1, text: "Mon" }, { row: 3, text: "Wed" }, { row: 5, text: "Fri" }];
@@ -943,6 +956,10 @@
     var booting = null;
 
     window.addEventListener("resize", function () {
+      if (showing) render();
+    });
+    window.addEventListener("colorscheme", function () {
+      pickColours();
       if (showing) render();
     });
 
@@ -1629,7 +1646,7 @@
     };
   }
 
-  // Confetti in the rasta colours, shot up from the two bottom corners of the screen,
+  // Confetti in the site's colours, shot up from the two bottom corners of the screen,
   // falling back down through the page. It's drawn on a canvas laid over the page
   // that clicks pass straight through, and the canvas is removed once the last piece
   // has fallen away. Returns a function that stops it early.
@@ -1652,7 +1669,13 @@
     size();
     window.addEventListener("resize", size);
 
-    var COLORS = ["--rasta-green", "--rasta-gold", "--rasta-red", "--rasta-green", "--rasta-gold", "--rasta-red", "--c-ink"].map(cssColour);
+    var COLORS;
+    function pickColours() {
+      COLORS = ["--c-green", "--c-gold", "--c-red", "--c-green", "--c-gold", "--c-red", "--c-ink"].map(cssColour);
+    }
+    pickColours();
+    window.addEventListener("colorscheme", pickColours);
+
     var pieces = [];
     function fire(x, y, count, angle, spread, speed) {
       for (var i = 0; i < count; i++) {
@@ -1663,7 +1686,7 @@
           vx: Math.cos(a) * v, vy: Math.sin(a) * v,
           w: 6 + Math.random() * 6, h: 4 + Math.random() * 6,
           round: Math.random() < 0.25,
-          color: COLORS[(Math.random() * COLORS.length) | 0],
+          color: (Math.random() * COLORS.length) | 0,  // its place in COLORS
           spin: Math.random() * Math.PI * 2, spinV: (Math.random() - 0.5) * 0.3,
           flip: Math.random() * Math.PI * 2, flipV: 0.08 + Math.random() * 0.12,
           sway: Math.random() * Math.PI * 2, swayV: 0.03 + Math.random() * 0.04,
@@ -1705,7 +1728,7 @@
         ctx.rotate(p.spin);
         ctx.scale(1, Math.cos(p.flip));          // tumbling: the piece turns edge-on and back
         ctx.globalAlpha = Math.min(1, (1500 - p.life) / 60);
-        ctx.fillStyle = p.color;
+        ctx.fillStyle = COLORS[p.color];
         if (p.round) {
           ctx.beginPath();
           ctx.arc(0, 0, p.h / 2, 0, Math.PI * 2);
@@ -1725,6 +1748,7 @@
       cancelAnimationFrame(raf);
       volleys.forEach(clearTimeout);
       window.removeEventListener("resize", size);
+      window.removeEventListener("colorscheme", pickColours);
       if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
     }
     return stop;
@@ -1785,7 +1809,7 @@
     var defs = el("defs", {});
     var clip = el("clipPath", { id: id }, defs);
     var reveal = el("rect", { x: 0, y: 0, width: x0, height: 200 }, clip);
-    var lit = cssColour("--day-4");
+    var lit = "var(--day-4)";
     var grad = el("linearGradient", { id: id + "-scan", x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
     el("stop", { offset: "0", "stop-color": lit, "stop-opacity": "0" }, grad);
     el("stop", { offset: "1", "stop-color": lit, "stop-opacity": "0.35" }, grad);
@@ -1800,7 +1824,7 @@
     // The scanner: a soft beam down to the baseline and a glowing head riding the line.
     var beam = el("rect", { x: x0 - 1, y: 10, width: 2, height: base - 10, fill: "url(#" + id + "-scan)" });
     var halo = el("circle", { cx: x0, cy: base, r: 11, fill: lit, "fill-opacity": 0.18 });
-    var head = el("circle", { cx: x0, cy: base, r: 4.5, fill: cssColour("--c-ink") });
+    var head = el("circle", { cx: x0, cy: base, r: 4.5, fill: "var(--c-ink)" });
     [beam, halo, head].forEach(function (n) { n.style.pointerEvents = "none"; });
     gsap.set([beam, halo, head], { opacity: 0 });
 
@@ -2181,7 +2205,8 @@
       var note = $(".agent-note", agent);
       if (note && ENDPOINT) note.hidden = false;
       var input = $("input", form);
-      // Typing :terminal here opens the terminal page, like a command in nvim.
+      // Typing :terminal here opens the terminal page, like a command in nvim, and
+      // :colorscheme quiet (or rasta) changes the colours.
       // Capitals and a missing colon are fine, since touch keyboards make both easy to do.
       var phoneWidth = window.matchMedia("(max-width: 899.98px)");
       var terminalLink = $(".ll-terminal");
@@ -2193,6 +2218,11 @@
         input.value = "";
         if (terminalLink && /^:?\s*term(inal)?$/i.test(q)) {
           window.location.href = terminalLink.href;
+          return;
+        }
+        var scheme = q.match(/^:?\s*colou?rscheme\s+(rasta|quiet)$/i);
+        if (scheme && window.setColorscheme) {
+          window.setColorscheme(scheme[1].toLowerCase());
           return;
         }
         ask(q);

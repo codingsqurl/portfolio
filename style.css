@@ -25,10 +25,11 @@
   /* The whole site is dark, so tell the browser: scrollbars and form bits match. */
   color-scheme: dark;
 
-  /* ----- The palette -----
+  /* ----- The palette: "rasta" -----
      Every colour on the site is here, and only here: green, gold and red on black, with
-     plain greys. The scripts read the graph, network and ASCII colours from here too
-     (window.cssColour, in ascii.js), so those must be written like #1fb954. */
+     plain greys. The other scheme, "quiet", is just below. The scripts read the graph, network
+     and ASCII colours from here too (window.cssColour, in ascii.js), so those must be written
+     like #1fb954. */
 
   /* My name's own three colours. Nothing else uses them, so it stays the brightest thing. */
   --rasta-green: #1fb954;
@@ -114,7 +115,7 @@
   --bar-7: #f3e39a;
 
   /* The ASCII art keeps its own colours, less any blue (ascii.js). A colour here instead of
-     "none" would draw all of it in that one. */
+     "none" draws all of it in that one. */
   --ascii-tint: none;
 
   /* The project network. */
@@ -123,7 +124,93 @@
   --net-language: #a5d63f;
   --net-tool: #f98f27;
   --net-topic: #f5474a;
+}
 
+/* The other colour scheme, "quiet": plain greys, with the gradient only on my name. It sets
+   every colour above except my name's (a test checks none is missing). theme.js says which is on. */
+:root[data-colorscheme="quiet"] {
+  /* Words. */
+  --c-ink: #e4e4e2;
+  --c-ink-dim: #a0a09e;
+  --nv-dim: #949492;
+  --nv-gutter: #434342;
+
+  /* The panes. */
+  --c-bg: #080808;
+  --nv-bg: #0a0a0a;
+  --nv-pane: #0f0f0f;
+  --nv-float: #181818;
+  --nv-bar: #151515;
+  --nv-chip: #242424;
+  --nv-split: #2e2e2d;
+  --nv-lit: #242424;
+
+  /* Accents, links and focus: lighter greys. */
+  --c-green: #b4b4b1;
+  --c-gold: #d6d6d3;
+  --c-red: #a0a09e;
+  --accent: #d6d6d3;
+  --focus: #e4e4e2;
+
+  /* The buttons: green for the main one, and nowhere else. */
+  --btn: #1fb954;
+  --btn-ink: #000000;
+  --btn-hover: #35cf69;
+  --btn-hover-ink: #000000;
+  --coffee: #2b2b2a;
+  --coffee-ink: #e4e4e2;
+  --coffee-hover: #3a3a39;
+
+  /* The page names. */
+  --page-home: #c9c9c6;
+  --page-work: #c9c9c6;
+  --page-activity: #c9c9c6;
+  --page-resume: #c9c9c6;
+  --page-contact: #c9c9c6;
+  --page-terminal: #c9c9c6;
+
+  /* The statusline's mode. */
+  --mode-agent: #3a3a39;
+  --mode-agent-ink: #e4e4e2;
+  --mode-insert: #a0a09e;
+  --mode-command: #d6d6d3;
+
+  /* The code. */
+  --sx-k: #e4e4e2;
+  --sx-t: #b4b4b1;
+  --sx-f: #e4e4e2;
+  --sx-s: #a0a09e;
+  --sx-n: #b4b4b1;
+  --sx-p: #a0a09e;
+  --sx-c: #868684;
+
+  /* The graphs. */
+  --day-0: #1c1c1c;
+  --day-1: #3a3a39;
+  --day-2: #5e5e5c;
+  --day-3: #8f8f8c;
+  --day-4: #cfcfcc;
+  --bar-0: #cfcfcc;
+  --bar-1: #6a6a68;
+  --bar-2: #a8a8a5;
+  --bar-3: #4c4c4a;
+  --bar-4: #bcbcb9;
+  --bar-5: #5b5b59;
+  --bar-6: #8f8f8c;
+  --bar-7: #e4e4e2;
+
+  /* The network. */
+  --net-hub: #e4e4e2;
+  --net-project: #c4c4c1;
+  --net-language: #999996;
+  --net-tool: #777774;
+  --net-topic: #5c5c5a;
+
+  /* The ASCII art, all in one grey. */
+  --ascii-tint: #d6d6d3;
+}
+
+:root {
   --content-width: 980px;
 
   /* Side padding that is 16px on phones and grows to 32px on big screens. */
@@ -1958,6 +2045,10 @@ h3 {
 :focus-visible {
   outline-color: var(--accent);
 }
+/* On the tabs it goes inside, or the bar's own edges cut the top and bottom off. */
+.tabline a:focus-visible {
+  outline-offset: -2px;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .hero-scroll { animation: none; opacity: 1; }
@@ -2765,6 +2856,65 @@ body.ide::before {
 .ll-open {
   margin-left: auto;
   gap: 1ch;
+}
+/* The colour scheme, like the setting in an editor: click it for the other one. (theme.js) */
+.ll-scheme {
+  gap: 1ch;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.ll-scheme:hover {
+  background: var(--nv-chip);
+  color: var(--c-ink);
+}
+.ll-scheme:focus-visible {
+  outline-offset: -2px; /* inside, or the edge of the screen cuts it off */
+}
+.ll-scheme .for-rasta,
+.ll-scheme .for-quiet {
+  color: var(--c-ink);
+}
+.ll-scheme .for-quiet,
+[data-colorscheme="quiet"] .ll-scheme .for-rasta { display: none; }
+[data-colorscheme="quiet"] .ll-scheme .for-quiet { display: inline; }
+/* Phones have it at the end of the links sheet instead. */
+.scheme { display: none; }
+@media (max-width: 899.98px) {
+  .lualine .ll-scheme { display: none; }
+  .scheme {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px 12px;
+    font-size: 0.8125rem;
+  }
+  .scheme-label {
+    margin-right: auto;
+    color: var(--nv-dim);
+  }
+  .scheme button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 1.6ch;
+    border: 1px solid var(--nv-split);
+    background: none;
+    color: var(--nv-dim);
+    font-size: inherit;
+    cursor: pointer;
+  }
+  .scheme button[aria-pressed="true"] {
+    border-color: var(--c-green);
+    background: var(--nv-lit);
+    color: var(--c-ink);
+  }
+}
+/* It needs the script, so without scripts it isn't offered. */
+@media (scripting: none) {
+  .scheme,
+  .lualine .ll-scheme { display: none; }
 }
 .ll-pos {
   background: var(--nv-chip);

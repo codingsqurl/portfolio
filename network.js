@@ -22,16 +22,22 @@
   function cssColour(name) {
     return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   }
-  var INK = cssColour("--c-ink"), INK_DIM = cssColour("--c-ink-dim"), PAGE = cssColour("--nv-bg");
+  var INK, INK_DIM, PAGE;
 
-  // Each kind of node: its colour and what it's called.
+  // Each kind of node: what it's called, and its colour (pickColours fills that in).
   var KINDS = {
-    hub: { colour: cssColour("--net-hub"), name: "Discord" },
-    project: { colour: cssColour("--net-project"), name: "Projects" },
-    language: { colour: cssColour("--net-language"), name: "Languages" },
-    tool: { colour: cssColour("--net-tool"), name: "Tools" },
-    topic: { colour: cssColour("--net-topic"), name: "Topics" }
+    hub: { name: "Discord" },
+    project: { name: "Projects" },
+    language: { name: "Languages" },
+    tool: { name: "Tools" },
+    topic: { name: "Topics" }
   };
+  function pickColours() {
+    INK = cssColour("--c-ink");
+    INK_DIM = cssColour("--c-ink-dim");
+    PAGE = cssColour("--nv-bg");
+    Object.keys(KINDS).forEach(function (k) { KINDS[k].colour = cssColour("--net-" + k); });
+  }
   var MONO = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
   var MAX_ZOOM = 5;
   var TILT = 0.28; // looking down on it a little, in radians
@@ -169,7 +175,12 @@
     arrange(net);
     var kinds = Object.keys(KINDS).filter(function (k) { return net.nodes.some(function (n) { return n.kind === k; }); });
     var stamps = {};
-    kinds.forEach(function (k) { stamps[k] = glow(KINDS[k].colour); });
+    function recolour() {
+      pickColours();
+      kinds.forEach(function (k) { stamps[k] = glow(KINDS[k].colour); });
+    }
+    recolour();
+    window.addEventListener("colorscheme", function () { recolour(); if (W) draw(); });
     // Discord's logo, the same drawing as in the links pane.
     var logo = document.querySelector(".links-list .discord-web path");
     var logoPath = logo && window.Path2D ? new Path2D(logo.getAttribute("d")) : null;

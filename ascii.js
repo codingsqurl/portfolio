@@ -42,6 +42,7 @@
     return [1, 3, 5].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); });
   }
   var TINT = cssColour("--ascii-tint");
+  window.addEventListener("colorscheme", function () { TINT = cssColour("--ascii-tint"); });
 
   var FUR = "#b4521c"; // the squirrel's face, for painting the eyelids shut
 
@@ -764,10 +765,14 @@
   var SHINE = [150, 190, 225, 250, 255]; // how bright each level's strongest channel is
   function heroCube(canvas, levels) {
     var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    var GH = SHINE.map(function (most, level) {
-      var c = cssColour("--day-" + level) || [27, 165, 75];
-      return c.map(function (v) { return v * most / Math.max.apply(null, c); });
-    });
+    var GH;
+    function pickColours() {
+      GH = SHINE.map(function (most, level) {
+        var c = cssColour("--day-" + level) || [27, 165, 75];
+        return c.map(function (v) { return v * most / Math.max.apply(null, c); });
+      });
+    }
+    pickColours();
     var N = Math.max(4, Math.ceil(Math.sqrt(levels.length / 6))); // squares along each edge
     var faces = SIDES.map(function (side, f) {
       var a = side.n[0] ? [0, 1, 0] : [1, 0, 0];
@@ -860,6 +865,11 @@
       paint(0);
     }
     window.addEventListener("resize", resize);
+    function recolour() {
+      pickColours();
+      paint(last && start ? (last - start) / 1000 : 0);
+    }
+    window.addEventListener("colorscheme", recolour);
 
     // It only turns while the hero is on screen.
     if (!still && "IntersectionObserver" in window) {
@@ -879,6 +889,7 @@
         running = false;
         if (raf) cancelAnimationFrame(raf);
         window.removeEventListener("resize", resize);
+        window.removeEventListener("colorscheme", recolour);
       }
     };
   }
