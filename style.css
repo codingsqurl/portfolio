@@ -3713,6 +3713,130 @@ body.ide::before {
 
 
 /* =====================================================================
+   My projects as a network (2026-12-26)
+   The server writes a list of links (Network.java); network.js draws them as a 3D network
+   above it. The panel shows either the network or the months, never both.
+   ===================================================================== */
+.contrib.is-network .contrib-scroll,
+.contrib.is-network .contrib-3d,
+.contrib.is-network .projects-key,
+.contrib.is-months .network {
+  display: none;
+}
+.projects .view-toggle:not([hidden]) {
+  display: flex; /* on phones too: both views fit there */
+  margin: 0 0 14px;
+  font-family: var(--font-mono);
+}
+.projects .view-toggle button {
+  min-height: 32px;
+}
+/* The drawing's height is set by network.js. This keeps its place until then, so nothing
+   below it moves when it arrives. */
+.is-network .network {
+  min-height: clamp(360px, 40vw, 580px);
+}
+.network-stage {
+  position: relative;
+  border: 1px solid var(--nv-split);
+  background: radial-gradient(closest-side, #12141f, var(--nv-bg));
+}
+.network-stage canvas {
+  display: block;
+  width: 100%;
+  cursor: grab;
+  touch-action: pan-y; /* a finger turns it sideways and still scrolls the page up and down */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.network-stage canvas:active { cursor: grabbing; }
+.network-stage canvas.is-link { cursor: pointer; }
+.network-stage canvas:focus-visible {
+  outline: 2px solid var(--c-green);
+  outline-offset: 2px;
+}
+.network-tools {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  display: flex;
+  gap: 4px;
+}
+.network-tools button {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 1ch;
+  border: 1px solid var(--nv-split);
+  background: var(--nv-float);
+  color: var(--nv-dim);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.network-tools button:hover { color: var(--c-ink); }
+.network-tools button[hidden] { display: none; }
+@media (pointer: coarse) {
+  .network-tools button {
+    min-width: 44px;
+    height: 44px;
+  }
+}
+.network-key,
+.network-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 2.4ch;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  color: var(--nv-dim);
+}
+.network-key span {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 0.8ch;
+  border-radius: 50%;
+}
+.network-key .network-hub { background: #5865f2; }
+.network-key .network-project { background: var(--c-gold); }
+.network-key .network-language { background: var(--page-work); }
+.network-key .network-tool { background: var(--page-activity); }
+.network-key .network-topic { background: var(--page-contact); }
+/* Two lines are kept for it, so the page doesn't jump as you move from node to node. */
+.network-note {
+  margin: 10px 0 0;
+  min-height: 3em;
+  font-size: 0.8125rem;
+  color: var(--c-ink);
+}
+.network-list a {
+  display: inline-block;
+  padding: 4px 0;
+  color: var(--c-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--nv-dim);
+  text-underline-offset: 4px;
+}
+.network-list a.network-hub { color: #a5adff; }
+.network-list a:hover { color: var(--c-gold); }
+@media (max-width: 899.98px) {
+  /* A row of their own, so they don't cover any of the network on a small screen. */
+  .network-tools {
+    position: static;
+    justify-content: flex-end;
+    padding: 4px;
+    border-bottom: 1px solid var(--nv-split);
+  }
+  .network-list a { padding: 8px 0; }
+  .network-note { min-height: 4.5em; }
+}
+
+
+/* =====================================================================
    Staggered blocks (2026-12-26)
    On computers and wide tablets the blocks alternate: one sits a little left of the
    middle, the next a little right. Each is narrower than the page by twice --shift, so

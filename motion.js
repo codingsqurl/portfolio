@@ -694,6 +694,49 @@
   // Less motion gets the flat graph.
   if (bars) mm.add(MOTION_OK, function () { bars.show(true); return function () { bars.show(false); }; });
 
+  // ===== My projects as a network =====
+  // The first view of the projects panel: a 3D network you can turn (network.js), with the
+  // months above as the other view. network.js is only fetched when the panel is close to
+  // being on screen.
+  var networkBox = projectFigure && $(".network", projectFigure);
+  if (networkBox) {
+    var network = null, networkAsked = false, projectView = "network";
+    var projectCaption = $("figcaption", projectFigure), networkCaption = projectCaption.textContent;
+    var hasMonths = !!$(".projects-key", projectFigure);
+    var chooseProjects = function (view) {
+      projectView = view;
+      projectFigure.classList.toggle("is-network", view === "network");
+      projectFigure.classList.toggle("is-months", view === "months");
+      projectCaption.textContent = view === "network" ? networkCaption : projectCaption.dataset.months;
+      if (network) network.show(view === "network");
+      // The bars couldn't measure themselves while they were hidden.
+      if (view === "months" && bars && projectFigure.classList.contains("is-3d")) bars.show(true);
+    };
+    if (hasMonths) viewToggle("network", chooseProjects, "network");
+    else chooseProjects("network");
+
+    var loadNetwork = function () {
+      if (networkAsked) return;
+      networkAsked = true;
+      var script = document.createElement("script");
+      script.src = networkBox.dataset.src;
+      script.onload = function () {
+        network = window.projectNetwork(networkBox);
+        if (network) network.show(projectView === "network");
+      };
+      // Without the drawing, its list of links is still there.
+      document.head.appendChild(script);
+    };
+    if ("IntersectionObserver" in window) {
+      var networkWatch = new IntersectionObserver(function (entries) {
+        if (!entries.some(function (e) { return e.isIntersecting; })) return;
+        networkWatch.disconnect();
+        loadNetwork();
+      }, { rootMargin: "600px 0px" });
+      networkWatch.observe(projectFigure);
+    } else loadNetwork();
+  }
+
   // ===== The contribution graph as a 3D skyline =====
   // Every day of the year is a block, as tall as that day was busy (the counts come from
   // the squares' own tooltips), in GitHub's greens. It's drawn on a canvas with a little

@@ -56,6 +56,7 @@ All in `server/src/portfolio/`:
 - `Firewall.java`: turns away bad requests before they reach the site
 - `Projects.java`: the project cards, from GitHub's list of repos
 - `Contributions.java`: the contribution graph
+- `Network.java`: the network of my projects (`network.js` draws it). The Discord link in the middle is `DISCORD_URL` at the top
 - `Json.java`: reads GitHub's repo list (Java has no JSON reader built in)
 - `Html.java`: makes text from GitHub safe to put in the page
 - `Minify.java`: takes the comments out of the pages, styles and scripts as they're sent, so they load faster

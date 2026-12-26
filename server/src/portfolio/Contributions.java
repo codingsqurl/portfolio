@@ -68,11 +68,12 @@ final class Contributions {
     record Day(LocalDate date, int level, String label) {}
 
     /** The total, the stretch of time it covers ("2026" or "the last year"), the days, and the
-     *  activity overview and commits per project (null and empty when there's no token, since
-     *  only GitHub's API has them). */
-    record Calendar(int count, String period, List<Day> days, Overview overview, List<Project> projects) {
+     *  activity overview, commits per project and project network (null and empty when there's
+     *  no token, since only GitHub's API has them). */
+    record Calendar(int count, String period, List<Day> days, Overview overview, List<Project> projects,
+                    List<Network.Node> network) {
         Calendar(int count, String period, List<Day> days) {
-            this(count, period, days, null, List.of());
+            this(count, period, days, null, List.of(), List.of());
         }
     }
 
@@ -121,7 +122,8 @@ final class Contributions {
             + " commitContributionsByRepository(maxRepositories: 100) {"
             // Each project's commits, one entry for each day it had any. 100 is GitHub's limit.
             + " repository { nameWithOwner isPrivate }"
-            + " contributions(first: 100) { totalCount nodes { occurredAt commitCount } } } } } }";
+            + " contributions(first: 100) { totalCount nodes { occurredAt commitCount } } } }"
+            + Network.QUERY + " } }";
 
     static Calendar fetchFromApi(String token, int year) throws Exception {
         String variables = "{\"login\": \"" + Projects.USER + "\", \"from\": \"" + year
@@ -168,7 +170,8 @@ final class Contributions {
         days.sort(Comparator.comparing(Day::date));
         int total = ((Double) calendar.get("totalContributions")).intValue();
         Map<String, Object> collection = (Map<String, Object>) dig(reply, "data", "user", "contributionsCollection");
-        return new Calendar(total, String.valueOf(year), days, parseOverview(collection), parseProjects(collection));
+        return new Calendar(total, String.valueOf(year), days, parseOverview(collection), parseProjects(collection),
+                Network.parse((Map<String, Object>) dig(reply, "data", "user")));
     }
 
     /** Commits per month for each of my own public projects, busiest first. Private repos,
@@ -354,7 +357,7 @@ final class Contributions {
                 + count + " " + noun + " in " + calendar.period() + "\">" + labels + squares + "</svg></div>\n"
                 + "              <p class=\"contrib-legend\" aria-hidden=\"true\">Less <span class=\"contrib-l0\"></span><span class=\"contrib-l1\"></span><span class=\"contrib-l2\"></span><span class=\"contrib-l3\"></span><span class=\"contrib-l4\"></span> More</p>\n"
                 + "            </figure>\n"
-                + projects(calendar.projects(), calendar.period(), LocalDate.now(ZoneOffset.UTC))
+                + projects(calendar.projects(), calendar.network(), calendar.period(), LocalDate.now(ZoneOffset.UTC))
                 + overview(calendar.overview())
                 + activity(days, LocalDate.now(ZoneOffset.UTC))
                 + "          ";
@@ -368,8 +371,33 @@ final class Contributions {
     static final int P_TOP = 20;
     static final int P_MAX = 8; // as many projects as there are colours in style.css
 
-    /** "Commits by project": what I worked on, month by month. Empty without data. */
-    static String projects(List<Project> all, String period, LocalDate today) {
+    /** "My projects": the network (Network.java) and the commits month by month, in one panel
+     *  with a switch between them. With only one of the two, there's nothing to switch. */
+    static String projects(List<Project> all, List<Network.Node> network, String period, LocalDate today) {
+        String map = Network.html(network);
+        String months = byMonth(all, period, today);
+        if (map.isEmpty() && months.isEmpty()) {
+            return "";
+        }
+        String commits = "Commits by project in " + period;
+        // Hidden until motion.js runs, since the buttons do nothing without it.
+        String toggle = map.isEmpty() || months.isEmpty() ? ""
+                : "              <div class=\"view-toggle\" role=\"group\" aria-label=\"Show my projects as\" data-toggle=\"network\" hidden>\n"
+                + "                <button type=\"button\" data-view=\"network\" aria-pressed=\"true\">Network</button>\n"
+                + "                <button type=\"button\" data-view=\"months\" aria-pressed=\"false\">By month</button>\n"
+                + "              </div>\n";
+        return "\n"
+                + "            <figure class=\"contrib projects\">\n"
+                + (map.isEmpty() ? "              <figcaption>" + commits
+                // motion.js swaps the caption along with the view.
+                : "              <figcaption data-months=\"" + commits + "\">My projects, and what they're made with")
+                + "</figcaption>\n"
+                + toggle + map + months
+                + "            </figure>\n";
+    }
+
+    /** What I worked on, month by month. Empty without data. */
+    static String byMonth(List<Project> all, String period, LocalDate today) {
         List<Project> shown = all.subList(0, Math.min(P_MAX, all.size()));
         if (shown.isEmpty()) {
             return "";
@@ -420,14 +448,10 @@ final class Contributions {
             key.append("<li><span class=\"project-").append(row).append("\" aria-hidden=\"true\"></span><b>")
                     .append(Html.escape(project.name())).append("</b> ").append(commits(project.total())).append("</li>");
         }
-        return "\n"
-                + "            <figure class=\"contrib projects\">\n"
-                + "              <figcaption>Commits by project in " + period + "</figcaption>\n"
-                + "              <div class=\"contrib-scroll\"><svg viewBox=\"0 0 " + P_WIDTH + " "
-                + (P_TOP + shown.size() * P_ROW) + "\" role=\"img\" aria-label=\"Commits to each project, month by month. The totals are listed below.\">"
+        return "              <div class=\"contrib-scroll\"><svg viewBox=\"0 0 " + P_WIDTH + " "
+                + (P_TOP + shown.size() * P_ROW) + "\" role=\"img\" aria-label=\"Commits to each project in " + period + ", month by month. The totals are listed below.\">"
                 + labels + cells + "</svg></div>\n"
-                + "              <ul class=\"projects-key\">" + key + "</ul>\n"
-                + "            </figure>\n";
+                + "              <ul class=\"projects-key\">" + key + "</ul>\n";
     }
 
     private static String commits(int count) {

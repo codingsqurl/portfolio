@@ -59,6 +59,7 @@ public final class Server {
             Map.entry("motion.js", 60 * 60),           // 1 hour
             Map.entry("ascii.js", 60 * 60),            // 1 hour (the ASCII art)
             Map.entry("brain.js", 60 * 60),            // 1 hour (the agent's answers)
+            Map.entry("network.js", 60 * 60),          // 1 hour (the project network)
             Map.entry("gsap.min.js", 60 * 60 * 24),    // 1 day (the GSAP animation library)
             Map.entry("ScrollTrigger.min.js", 60 * 60 * 24),
             Map.entry("favicon.svg", 60 * 60 * 24),    // 1 day
@@ -516,7 +517,7 @@ public final class Server {
     }
 
     static final String[] SCRIPTS =
-            {"gsap.min.js", "ScrollTrigger.min.js", "motion.js", "ascii.js", "brain.js", "consent.js"};
+            {"gsap.min.js", "ScrollTrigger.min.js", "motion.js", "ascii.js", "brain.js", "consent.js", "network.js"};
 
     /** A short code that changes whenever the contents do. */
     static String fingerprint(byte[] body) {
