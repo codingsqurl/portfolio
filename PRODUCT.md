@@ -41,9 +41,10 @@ The whole site is a working demonstration of the person's craft. It's laid out a
 
 - **Every page as an nvim session:** the tabline is the nav, the editor holds the content, an agent pane answers questions about the work, a terminal runs a command per section, and a statusline sits at the bottom.
 - **Live data:** project cards from public GitHub repos, and the contribution graph for the current year (3D, 2D and ASCII views), including private work via the `gh` login at build time. The token never ships.
+- **Speed:** the headline and buttons show with the first paint, and nothing may hide them to animate them in. `Server.finish` puts the styles inside each page, preloads the font and takes the comments out, for the server and the GitHub Pages copy alike.
 - **Motion:** GSAP + ScrollTrigger, plus ascii.js, which draws the ASCII intro (squirrel solving a Rubik's cube on its monitor), heading decodes, the ASCII graph and the 404 scene. Everything works without JavaScript. Reduced motion is honoured throughout.
-- **Security (binding):** a strict Content Security Policy (`style-src 'self'`, no inline styles or scripts, except that the 404 page allows inline styles), no outside scripts until cookies are accepted (GA4 only after consent), and only whitelisted files are served (`Server.PUBLIC_FILES`, `Snapshot.FILES`). New public files must be added to both.
-- **Stack in use:** hand-written HTML, CSS and JavaScript with no build step, and a Java 21 server using only the standard library. This is how it's built today, but it wasn't confirmed as a hard rule for future work.
+- **Security (binding):** a strict Content Security Policy (no inline scripts; the only inline styles allowed are the page's own copy of `style.css`, named by its fingerprint in the policy, and the 404 page's), no outside scripts until cookies are accepted (GA4 only after consent), and only whitelisted files are served (`Server.PUBLIC_FILES`, `Snapshot.FILES`). New public files must be added to both.
+- **Stack in use:** hand-written HTML, CSS and JavaScript with no build step to run (the server takes out the comments as it sends them), and a Java 21 server using only the standard library. This is how it's built today, but it wasn't confirmed as a hard rule for future work.
 
 ## Brand Commitments
 

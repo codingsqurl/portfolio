@@ -19,12 +19,51 @@ final class ServerTest {
     static void run() {
         section("Server");
 
-        test("the home page loads, with the stylesheet's fingerprint filled in", () -> {
+        test("the home page loads", () -> {
             Client.Reply home = Client.get("/");
             equal(200, home.status());
             equal("text/html; charset=utf-8", home.header("Content-Type"));
             contains(home.text(), "<span class=\"hero-hi\">Hi, I'm</span> <span class=\"hero-name\">coding_squrl.");
-            isTrue(home.text().matches("(?s).*href=\"style\\.css\\?v=[0-9a-f]{8}\".*"), "style.css?v=<8 hex>");
+        });
+
+        test("every page carries its styles, so nothing holds up the first paint", () -> {
+            for (String path : new String[] {"/", "/work", "/activity", "/contact", "/terminal"}) {
+                Client.Reply page = Client.get(path);
+                lacks(page.text(), "rel=\"stylesheet\"");
+                contains(page.text(), Server.FONT_PRELOAD);
+                contains(page.text(), "<style>" + Client.get("/style.css").text() + "</style>");
+                lacks(page.text().substring(page.text().indexOf("</style>")), "<!--");
+                // The scripts wait until the page is up.
+                equal(0, page.text().split("<script src=\"[^\"]*\">", -1).length - 1);
+            }
+        });
+
+        test("each page's security policy allows exactly the styles inside it, and no others", () -> {
+            for (String path : new String[] {"/", "/work", "/activity", "/contact", "/terminal"}) {
+                Client.Reply page = Client.get(path);
+                String html = page.text();
+                String css = html.substring(html.indexOf("<style>") + 7, html.indexOf("</style>"));
+                String hash = java.util.Base64.getEncoder().encodeToString(
+                        java.security.MessageDigest.getInstance("SHA-256").digest(css.getBytes(StandardCharsets.UTF_8)));
+                String policy = Server.CSP.replace("style-src 'self'", "style-src 'self' 'sha256-" + hash + "'");
+                equal(policy, page.header("Content-Security-Policy"));
+                lacks(policy, "unsafe-inline");
+                equal(2, html.split("<style", -1).length);
+                // A browser that kept its copy takes the policy from the 304, so it has to match too.
+                equal(policy, Client.get(path, "If-None-Match: " + page.header("ETag")).header("Content-Security-Policy"));
+            }
+        });
+
+        test("the headline and buttons are never hidden, by the styles or by a script", () -> {
+            String css = Client.get("/style.css").text();
+            var rules = java.util.regex.Pattern.compile("([^{}]*)\\{([^{}]*)\\}").matcher(css);
+            while (rules.find()) {
+                if (rules.group(1).matches("(?s).*\\.hero-(name|hi|actions|sub|status)\\b[^,: ]*(,.*)?")) {
+                    isTrue(!rules.group(2).matches("(?s).*(opacity:0|visibility:hidden|display:none).*"), rules.group(1) + " stays visible");
+                }
+            }
+            String js = Client.get("/motion.js").text();
+            for (String part : new String[] {"name", "hi", "actions", "sub", "status"}) lacks(js, ".hero-" + part);
         });
 
         test("the agent sends questions only to the address the security policy allows", () -> {
@@ -86,8 +125,8 @@ final class ServerTest {
             for (String path : new String[] {"/", "/work", "/activity", "/contact", "/style.css", "/favicon.svg", "/nope"}) {
                 Client.Reply reply = Client.get(path);
                 for (Map.Entry<String, String> header : Server.SECURITY_HEADERS.entrySet()) {
-                    if (path.equals("/nope") && header.getKey().equals("Content-Security-Policy")) {
-                        continue; // checked separately: the 404 page has its own
+                    if (header.getKey().equals("Content-Security-Policy") && !path.contains(".")) {
+                        continue; // checked separately: each page names its own styles, and so does the 404 page
                     }
                     equal(header.getValue(), reply.header(header.getKey()));
                 }
@@ -133,9 +172,7 @@ final class ServerTest {
             equal(null, Client.get("/og-image.png", "Accept-Encoding: gzip").header("Content-Encoding"));
         });
 
-        test("the fingerprinted stylesheet is kept for a year, a plain one for 10 minutes", () -> {
-            equal("public, max-age=31536000, immutable",
-                    Client.get("/style.css?v=" + Server.styleVersion()).header("Cache-Control"));
+        test("the stylesheet is still there for the last visitors whose page links to it", () -> {
             equal("public, max-age=600", Client.get("/style.css").header("Cache-Control"));
             equal("public, max-age=600", Client.get("/style.css?v=old").header("Cache-Control"));
             equal("text/css; charset=utf-8", Client.get("/style.css").header("Content-Type"));
@@ -162,15 +199,13 @@ final class ServerTest {
             contains(sitemap.text(), "<loc>https://codingsqurl.fly.dev/terminal</loc>");
         });
 
-        test("the terminal page loads with the fingerprinted stylesheet and the security headers", () -> {
+        test("the terminal page loads, with only this site's scripts", () -> {
             Client.Reply terminal = Client.get("/terminal");
             equal(200, terminal.status());
             equal("text/html; charset=utf-8", terminal.header("Content-Type"));
             equal("no-cache", terminal.header("Cache-Control"));
-            equal(Server.CSP, terminal.header("Content-Security-Policy"));
             contains(terminal.text(), "I basically live in the terminal.");
             contains(terminal.text(), "there's no place like 127.0.0.1");
-            isTrue(terminal.text().matches("(?s).*href=\"style\\.css\\?v=[0-9a-f]{8}\".*"), "style.css?v=<8 hex>");
             equal(200, Client.get("/motion.js?v=whatever").status());
             // The only scripts are the cookie banner, the animations, the ASCII intro and the agent's answers, all from this site.
             isTrue(terminal.text().matches("(?s).*<script src=\"consent\\.js\\?v=[0-9a-f]{8}\" defer></script>.*"), "consent.js script");

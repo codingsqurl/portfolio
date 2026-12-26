@@ -113,66 +113,14 @@
     if (termTabs) termTabs.scrollLeft = termTabs.scrollWidth;
   }
 
-  // Types the hero name in letter by letter (see "Full motion"). Each letter keeps its space
-  // while hidden, so the centred headline never shifts; the caret is moved to just after
-  // the newest letter.
-  // With paused, it does the setup (splitting the name into letters) and returns the
-  // timeline without playing it, so the ASCII intro can do that work before the page shows
-  // and just press play later, with no hitch mid-animation.
-  function heroType(paused) {
-    var name = $(".hero-name");
-    var caret = name && $(".hero-caret", name);
-    if (!name || !caret) return null;
-
-    var text = name.firstChild.nodeValue;
-    name.firstChild.remove();
-    var letters = text.split("").map(function (ch) {
-      var span = document.createElement("span");
-      span.textContent = ch;
-      name.insertBefore(span, caret);
-      return span;
-    });
-    // Screen readers still get the name as one word, not letter by letter.
-    name.setAttribute("aria-label", text);
-    letters.forEach(function (span) { span.setAttribute("aria-hidden", "true"); });
-
-    var edge = function (span) { return span.offsetLeft + span.offsetWidth; };
-    var STEP = 0.055;
-    var start = 0.35;
-    var tl = gsap.timeline({ defaults: { ease: ARRIVE }, paused: !!paused });
-
-    gsap.set(letters, { opacity: 0 });
-    gsap.set(name, { opacity: 1 });
-    gsap.set(caret, { x: 0, opacity: 1 });
-
-    tl.from(".hero-hi", { y: 14, opacity: 0, filter: "blur(6px)", duration: 0.6, clearProps: "filter" }, 0);
-    letters.forEach(function (span, i) {
-      tl.set(span, { opacity: 1 }, start + i * STEP);
-      tl.set(caret, { x: edge(span) + 2 }, start + i * STEP);
-    });
-
-    var typed = start + letters.length * STEP;
-    tl.to(caret, { opacity: 0, duration: 0.12, ease: "none", repeat: 3, yoyo: true }, typed + 0.15)
-      .to(caret, { opacity: 0, duration: 0.2 }, typed + 0.75)
-      .from(".hero-sub", { y: 16, opacity: 0, duration: 0.7 }, typed - 0.1)
-      .from(".hero-actions > *", { y: 18, opacity: 0, duration: 0.7, stagger: 0.08 }, typed)
-      .from(".hero-scroll", { opacity: 0, duration: 0.8 }, typed + 0.6);
-    tl.from(".hero-status", { y: 10, opacity: 0, duration: 0.6 }, 0);
-    return tl;
-  }
-
-  // The hero types in once: straight away, or when the ASCII intro uncovers it.
+  // The page has arrived: straight away, or when the ASCII intro uncovers it. The headline
+  // and buttons don't wait for this. They're plain HTML that shows with the first paint, so
+  // nothing here may hide them, not even for a moment.
   var heroStarted = false;
   var ideIntroWanted = false;
-  var heroReady = null;
-  function prepareHero() {
-    if (!heroReady) heroReady = heroType(true);
-  }
   function startHero() {
     if (heroStarted) return;
     heroStarted = true;
-    if (heroReady) heroReady.play();
-    else heroType();
     ideIntro();
   }
 
@@ -351,7 +299,6 @@
       if (mode === "flash") {
         st.boot = 1;
         wipeTo(master, 0.15);
-        prepareHero();
         return;
       }
 
@@ -373,8 +320,7 @@
         .to(st, { lean: 1, duration: 0.45, ease: "back.out(2)" }, SOLVED + 0.05)
         // ...and the camera dives into the monitor. The zoom grows by the same factor
         // each moment, so it feels like flying forward at a steady speed.
-        .to(st, { zoom: 1, duration: ZOOM, ease: "sine.inOut" }, ZOOM_AT)
-        .call(prepareHero, null, ZOOM_AT);
+        .to(st, { zoom: 1, duration: ZOOM, ease: "sine.inOut" }, ZOOM_AT);
       wipeTo(master, ZOOM_AT + ZOOM);
     }
 
@@ -539,13 +485,9 @@
   // A faint ASCII cube, turning slowly, whose faces are this year's contribution squares
   // (ascii.js, heroCube). The days are read from the graph on the activity page, so it always
   // matches. It's decoration, so screen readers skip it; less motion gets it standing still.
-  // Its space is kept from the start, so nothing moves when the days arrive.
-  var heroEl = $(".hero");
-  if (heroEl && window.Ascii) {
-    var cubeCanvas = document.createElement("canvas");
-    cubeCanvas.className = "hero-cube";
-    cubeCanvas.setAttribute("aria-hidden", "true");
-    heroEl.appendChild(cubeCanvas); // under the name and buttons
+  // Its canvas is in the page from the start, so the headline doesn't move when it's drawn.
+  var cubeCanvas = $(".hero-cube");
+  if (cubeCanvas && window.Ascii) {
     readPage("activity").then(function (doc) {
       var dayLevels = $$(YEAR + " svg rect", doc).map(function (r) {
         return Number(((r.getAttribute("class") || "").match(/contrib-l(\d)/) || [0, 0])[1]);
@@ -992,10 +934,8 @@
     var terminalCleanup = null;
 
     if (isIde && !isTerminal) {
-      // Hero: the page's one big moment. "Hi, I'm" fades up, then the name types in like a
-      // terminal: a gold caret runs ahead of the letters, blinks twice when it's done and
-      // goes. Then the line under it, the buttons and the "Open to work" light settle in.
-      // With the ASCII intro, this waits until the scan line uncovers the page.
+      // The home page starts at once. With the ASCII intro, this waits until the scan line
+      // uncovers the page.
       if (isHome && !introPlaying) startHero();
 
       // Each heading decodes from scrambled code glyphs the first time it comes

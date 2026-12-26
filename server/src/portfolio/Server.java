@@ -11,11 +11,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.util.Arrays;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.zip.GZIPOutputStream;
 
@@ -43,6 +46,7 @@ public final class Server {
     // the server's own code) stays private, even if someone guesses its name.
     // The number is how many seconds a browser may keep its copy.
     static final Map<String, Integer> PUBLIC_FILES = Map.ofEntries(
+            Map.entry("style.css", 60 * 10),           // 10 minutes (the pages carry their own copy, see finish)
             Map.entry("consent.js", 60 * 60),          // 1 hour, so fixes reach visitors quickly
             Map.entry("motion.js", 60 * 60),           // 1 hour
             Map.entry("ascii.js", 60 * 60),            // 1 hour (the ASCII art)
@@ -97,6 +101,9 @@ public final class Server {
             + "script-src 'self' " + GA_SCRIPT + "; connect-src 'self' " + GA_HOSTS
             + (AGENT_ORIGIN.isEmpty() ? "" : " " + AGENT_ORIGIN) + "; "
             + "object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+    // The four main pages and the terminal page carry the stylesheet inside them. Each one's
+    // policy names the fingerprint of exactly that text (see finish), so no other inline
+    // styles can run.
     // The 404 page keeps its styles inside itself, so it also needs inline styles allowed.
     static final String CSP_404 = CSP.replace("style-src 'self'", "style-src 'self' 'unsafe-inline'");
 
@@ -114,16 +121,6 @@ public final class Server {
 
     // Text responses at least this big are squashed before sending, so pages download faster.
     static final int GZIP_MIN_SIZE = 500;
-
-    // ---------- The stylesheet ----------
-    // Its address includes a fingerprint of its contents (style.css?v=1a2b3c4d), so
-    // browsers can keep it for a year. When the file changes, so does the address.
-    static final Path STYLE_CSS = SITE.resolve("style.css");
-    // The fingerprint is worked out from the file as it is now, not once at startup, so
-    // editing style.css while the server runs can't pair a new page with a stale stylesheet.
-    static String styleVersion() {
-        return sha256(read(STYLE_CSS)).substring(0, 8);
-    }
 
     // With -Dportfolio.offline=true the server never calls GitHub and shows the cards and
     // graph saved in the HTML files. The tests use it so they don't depend on the internet.
@@ -227,18 +224,10 @@ public final class Server {
         if (path.equals("/terminal")) {
             return terminal(exchange);
         }
-        if (path.equals("/style.css")) {
-            String cache = DEV ? "no-cache"
-                    : styleVersion().equals(queryValue(exchange, "v"))
-                    ? "public, max-age=31536000, immutable"
-                    : "public, max-age=600";
-            send(exchange, 200, read(STYLE_CSS), CONTENT_TYPES.get("css"), Map.of("Cache-Control", cache));
-            return 200;
-        }
 
         String name = path.substring(1);
         if (PUBLIC_FILES.containsKey(name)) {
-            send(exchange, 200, read(SITE.resolve(name)), contentType(name),
+            send(exchange, 200, publicFile(name), contentType(name),
                     Map.of("Cache-Control", DEV ? "no-cache" : "public, max-age=" + PUBLIC_FILES.get(name)));
             return 200;
         }
@@ -259,14 +248,11 @@ public final class Server {
 
     /**
      * Keeps a ready-made copy of every page, with fresh project cards, the
-     * contribution graph and the stylesheet fingerprint filled in, and rebuilds
+     * contribution graph and the stylesheet filled in, and rebuilds
      * them when they get stale. They're rebuilt together, so one visit to GitHub
      * covers them all.
      */
     static final class LivePages {
-        /** A page ready to send, and the fingerprint browsers use to ask if it's changed. */
-        record Ready(String html, String etag) {}
-
         private final Map<String, Ready> ready = new HashMap<>();
         private long nextRefresh = 0;
 
@@ -280,7 +266,7 @@ public final class Server {
         private void rebuild() {
             Map<String, String> html = new HashMap<>();
             PAGES.forEach((path, file) ->
-                    html.put(path, withStyleVersion(new String(read(SITE.resolve(file)), StandardCharsets.UTF_8))));
+                    html.put(path, new String(read(SITE.resolve(file)), StandardCharsets.UTF_8)));
             nextRefresh = System.nanoTime() + REFRESH * 1_000_000_000L;
 
             if (!OFFLINE && !DEV) {
@@ -302,18 +288,21 @@ public final class Server {
                 }
             }
 
-            html.forEach((path, page) -> ready.put(path, new Ready(page,
-                    "\"" + sha256(page.getBytes(StandardCharsets.UTF_8)).substring(0, 16) + "\"")));
+            html.forEach((path, page) -> ready.put(path, finish(page)));
         }
     }
 
     static final LivePages LIVE_PAGES = new LivePages();
 
     static int page(HttpExchange exchange, String path) throws IOException {
-        LivePages.Ready ready = LIVE_PAGES.get(path);
+        return sendPage(exchange, LIVE_PAGES.get(path));
+    }
+
+    static int sendPage(HttpExchange exchange, Ready ready) throws IOException {
         // "no-cache" means the browser keeps a copy but checks with us before using it.
         // If nothing changed, we answer "304 Not Modified" and it reuses its copy.
-        Map<String, String> headers = Map.of("Cache-Control", "no-cache", "ETag", ready.etag());
+        Map<String, String> headers = Map.of("Cache-Control", "no-cache", "ETag", ready.etag(),
+                "Content-Security-Policy", ready.csp());
         if (ready.etag().equals(exchange.getRequestHeaders().getFirst("If-None-Match"))) {
             send(exchange, 304, null, null, headers);
             return 304;
@@ -325,35 +314,69 @@ public final class Server {
     // ---------- The terminal page ----------
 
     /**
-     * Sends terminal.html, with the stylesheet fingerprint filled in like the other pages.
-     * It has no GitHub data in it, so there's nothing to keep fresh: it's read as it is.
+     * Sends terminal.html, finished like the other pages. It has no GitHub data in it, so
+     * there's nothing to keep fresh: it's read as it is.
      */
     static int terminal(HttpExchange exchange) throws IOException {
-        byte[] page = withStyleVersion(new String(read(SITE.resolve("terminal.html")), StandardCharsets.UTF_8))
-                .getBytes(StandardCharsets.UTF_8);
-        String etag = "\"" + sha256(page).substring(0, 16) + "\"";
-        Map<String, String> headers = Map.of("Cache-Control", "no-cache", "ETag", etag);
-        if (etag.equals(exchange.getRequestHeaders().getFirst("If-None-Match"))) {
-            send(exchange, 304, null, null, headers);
-            return 304;
-        }
-        send(exchange, 200, page, CONTENT_TYPES.get("html"), headers);
-        return 200;
+        return sendPage(exchange, finish(new String(read(SITE.resolve("terminal.html")), StandardCharsets.UTF_8)));
     }
 
+    // ---------- Making the pages quick to show ----------
+
+    /** A page ready to send, the fingerprint browsers use to ask if it's changed, and the
+     *  security policy that allows the stylesheet inside it. */
+    record Ready(String html, String etag, String csp) {}
+
+    // Where each page asks for the stylesheet, and what goes there instead. The preload tells
+    // the browser to fetch the font now, rather than when it first meets text that uses it.
+    static final String STYLE_LINK = "<link rel=\"stylesheet\" href=\"style.css\">";
+    static final String FONT_PRELOAD =
+            "<link rel=\"preload\" href=\"plex-mono.woff2\" as=\"font\" type=\"font/woff2\" crossorigin>";
+
     /**
-     * Points a page's stylesheet link at the fingerprinted address (style.css?v=...), and
-     * its own scripts too (motion.js?v=...). Browsers keep scripts for an hour, so without
-     * the fingerprint a fresh page could run with yesterday's motion.js.
+     * The last step for every page, so it shows as soon as it arrives:
+     *
+     * - The stylesheet goes inside the page. As a file of its own, a phone had to ask for it
+     *   and wait for the answer before it could show anything.
+     * - The font is asked for straight away.
+     * - The comments come out (see Minify), so there's less to download.
+     * - Each script's address gets a fingerprint of the file (motion.js?v=...). Browsers keep
+     *   scripts for an hour, so without it a fresh page could run with yesterday's motion.js.
+     *
+     * The project cards and the graph have to be in already, since they find their place by
+     * the page's comments.
      */
-    static String withStyleVersion(String page) {
-        page = page.replace("href=\"style.css\"", "href=\"style.css?v=" + styleVersion() + "\"");
+    static Ready finish(String page) {
+        String css = new String(publicFile("style.css"), StandardCharsets.UTF_8);
+        page = Minify.html(page).replace(STYLE_LINK, FONT_PRELOAD + "\n    <style>" + css + "</style>");
         for (String script : new String[] {"motion.js", "ascii.js", "brain.js", "consent.js"}) {
             String version = sha256(read(SITE.resolve(script))).substring(0, 8);
             page = page.replace("src=\"" + script + "\"", "src=\"" + script + "?v=" + version + "\"");
         }
-        return page;
+        String etag = "\"" + sha256(page.getBytes(StandardCharsets.UTF_8)).substring(0, 16) + "\"";
+        String csp = CSP.replace("style-src 'self'", "style-src 'self' 'sha256-"
+                + Base64.getEncoder().encodeToString(digest(css.getBytes(StandardCharsets.UTF_8))) + "'");
+        return new Ready(page, etag, csp);
     }
+
+    /** A public file as it's sent: the site's own styles and scripts go without their comments. */
+    static byte[] publicFile(String name) {
+        byte[] file = read(SITE.resolve(name));
+        boolean css = name.endsWith(".css");
+        boolean js = name.endsWith(".js") && !name.endsWith(".min.js"); // GSAP comes small already
+        if (!css && !js) return file;
+        // Kept until the file changes, so it isn't worked out again for every visitor.
+        Small small = SMALL.get(name);
+        if (small == null || !Arrays.equals(small.from(), file)) {
+            String text = new String(file, StandardCharsets.UTF_8);
+            small = new Small(file, (css ? Minify.css(text) : Minify.js(text)).getBytes(StandardCharsets.UTF_8));
+            SMALL.put(name, small);
+        }
+        return small.to();
+    }
+
+    private record Small(byte[] from, byte[] to) {}
+    private static final Map<String, Small> SMALL = new ConcurrentHashMap<>();
 
     // ---------- Sending responses ----------
 
@@ -415,20 +438,6 @@ public final class Server {
         return CONTENT_TYPES.getOrDefault(name.substring(name.lastIndexOf('.') + 1), "application/octet-stream");
     }
 
-    static String queryValue(HttpExchange exchange, String key) {
-        String query = exchange.getRequestURI().getQuery();
-        if (query == null) {
-            return "";
-        }
-        for (String pair : query.split("&")) {
-            int equals = pair.indexOf('=');
-            if (equals > 0 && pair.substring(0, equals).equals(key)) {
-                return pair.substring(equals + 1);
-            }
-        }
-        return "";
-    }
-
     static byte[] read(Path path) {
         try {
             return Files.readAllBytes(path);
@@ -446,8 +455,12 @@ public final class Server {
     }
 
     static String sha256(byte[] data) {
+        return HexFormat.of().formatHex(digest(data));
+    }
+
+    static byte[] digest(byte[] data) {
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data));
+            return MessageDigest.getInstance("SHA-256").digest(data);
         } catch (Exception error) {
             throw new IllegalStateException(error);
         }
