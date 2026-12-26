@@ -585,7 +585,10 @@
       var title = $("title", r);
       var count = title ? Number((title.textContent.match(/^(\d+)/) || [0, 0])[1]) : 0;
       var level = Number(((r.getAttribute("class") || "").match(/contrib-l(\d)/) || [0, 0])[1]);
-      return { col: Math.round((xs[i] - minX) / PITCH), row: Math.round((ys[i] - minY) / PITCH), n: count, level: level };
+      return {
+        col: Math.round((xs[i] - minX) / PITCH), row: Math.round((ys[i] - minY) / PITCH),
+        n: count, level: level, label: title ? title.textContent : ""
+      };
     });
     var cols = 1 + Math.max.apply(null, days.map(function (d) { return d.col; }));
     var rows = 7;
@@ -649,6 +652,17 @@
 
     var showing = false; // false, "3d" or "ascii"
 
+    // Where each day was last drawn, back to front, so the one under the cursor can be found.
+    var drawn = [];
+    function inside(x, y, pts) {
+      var is = false;
+      for (var i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        if ((pts[i][1] > y) !== (pts[j][1] > y) &&
+            x < (pts[j][0] - pts[i][0]) * (y - pts[i][1]) / (pts[j][1] - pts[i][1]) + pts[i][0]) is = !is;
+      }
+      return is;
+    }
+
     // ----- The ASCII view -----
     // The year printed like terminal output: each day is a two-character block shaded by
     // how busy it was ("··" for none, then "░░ ▒▒ ▓▓ ██"), in GitHub's greens, with the
@@ -697,8 +711,11 @@
       dayLabels.forEach(function (d) { ctx.fillText(d.text, 8, top + d.row * lineH); });
 
       var tick = Math.floor(performance.now() / 50);
+      drawn = [];
       days.forEach(function (d) {
         var x = left + d.col * perWeek * cw, y = top + d.row * lineH;
+        var x1 = x + 2 * cw, y0 = y - lineH * 0.08, y1 = y + lineH * 0.92;
+        drawn.push({ day: d, faces: [{ points: [[x, y0], [x1, y0], [x1, y1], [x, y1]], colour: INK[d.level] }] });
         // While decoding, each day shows a flickering code glyph until its column's turn.
         var at = (d.col / cols) * 0.8 + ((d.row * 7 + d.col * 13) % 10) / 50;
         if (asciiBoot < at) {
@@ -737,21 +754,23 @@
         var pt = place(x, y, z);
         return [ox + pt[0] * scale, oy + pt[1] * scale];
       };
-      var poly = function (pts, colour) {
-        ctx.fillStyle = colour;
-        ctx.beginPath();
-        ctx.moveTo(pts[0][0], pts[0][1]);
-        for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-        ctx.closePath();
-        ctx.fill();
-      };
-
-      order.forEach(function (d) {
+      drawn = order.map(function (d) {
         var h = d.h;
         var x0 = d.x - a, x1 = d.x + a, z0 = d.z - a, z1 = d.z + a;
-        poly([proj(x0, 0, z1), proj(x1, 0, z1), proj(x1, h, z1), proj(x0, h, z1)], FRONT[d.level]);
-        poly([proj(x1, 0, z1), proj(x1, 0, z0), proj(x1, h, z0), proj(x1, h, z1)], SIDE[d.level]);
-        poly([proj(x0, h, z0), proj(x1, h, z0), proj(x1, h, z1), proj(x0, h, z1)], TOPS[d.level]);
+        return { day: d, faces: [
+          { points: [proj(x0, 0, z1), proj(x1, 0, z1), proj(x1, h, z1), proj(x0, h, z1)], colour: FRONT[d.level] },
+          { points: [proj(x1, 0, z1), proj(x1, 0, z0), proj(x1, h, z0), proj(x1, h, z1)], colour: SIDE[d.level] },
+          { points: [proj(x0, h, z0), proj(x1, h, z0), proj(x1, h, z1), proj(x0, h, z1)], colour: TOPS[d.level] }
+        ] };
+      });
+      drawn.forEach(function (block) {
+        block.faces.forEach(function (f) {
+          ctx.fillStyle = f.colour;
+          ctx.beginPath();
+          f.points.forEach(function (pt, i) { if (i) ctx.lineTo(pt[0], pt[1]); else ctx.moveTo(pt[0], pt[1]); });
+          ctx.closePath();
+          ctx.fill();
+        });
       });
     }
 
@@ -762,6 +781,14 @@
     });
 
     return {
+      canvas: canvas,
+      // The day drawn at a point on the canvas (the nearest one, where blocks overlap).
+      dayAt: function (x, y) {
+        for (var i = drawn.length - 1; i >= 0; i--) {
+          if (drawn[i].faces.some(function (f) { return inside(x, y, f.points); })) return drawn[i];
+        }
+        return null;
+      },
       show: function (on) {
         var was = showing;
         showing = on;
@@ -921,24 +948,27 @@
   mm.add(MOTION_OK + " and " + MOUSE, function () {
     // Buttons lean a little toward the cursor, and squish when pressed.
     $$(".button").forEach(function (button) {
-      var toX = gsap.quickTo(button, "x", { duration: 0.4, ease: "power3.out" });
-      var toY = gsap.quickTo(button, "y", { duration: 0.4, ease: "power3.out" });
+      var toX = gsap.quickTo(button, "x", { duration: 0.16, ease: "power2.out" });
+      var toY = gsap.quickTo(button, "y", { duration: 0.16, ease: "power2.out" });
 
       button.addEventListener("pointermove", function (e) {
+        // Measured from where the button rests, not from where it has leaned to.
         var r = button.getBoundingClientRect();
-        toX((e.clientX - (r.left + r.width / 2)) * 0.2);
-        toY((e.clientY - (r.top + r.height / 2)) * 0.3 - 1);
+        var restX = r.left + r.width / 2 - gsap.getProperty(button, "x");
+        var restY = r.top + r.height / 2 - gsap.getProperty(button, "y");
+        toX((e.clientX - restX) * 0.12);
+        toY((e.clientY - restY) * 0.2 - 2);
       });
       button.addEventListener("pointerleave", function () {
         toX(0);
         toY(0);
-        gsap.to(button, { scale: 1, duration: 0.3, ease: "power3.out" });
+        gsap.to(button, { scale: 1, duration: 0.15, ease: "power2.out" });
       });
       button.addEventListener("pointerdown", function () {
-        gsap.to(button, { scale: 0.94, duration: 0.1, ease: "power2.out" });
+        gsap.to(button, { scale: 0.95, duration: 0.08, ease: "power2.out" });
       });
       button.addEventListener("pointerup", function () {
-        gsap.to(button, { scale: 1, duration: 0.45, ease: "back.out(3)" });
+        gsap.to(button, { scale: 1, duration: 0.2, ease: "back.out(3)" });
       });
     });
 
@@ -960,39 +990,167 @@
       }, { passive: true });
     }
 
-    // Contribution squares pop when you point at them.
-    var squares = $(".github-panel .contrib:not(.overview):not(.activity) svg");
-    if (squares) {
-      squares.addEventListener("pointerover", function (e) {
-        if (e.target.tagName.toLowerCase() !== "rect") return;
-        gsap.fromTo(e.target, { scale: 1 }, {
-          scale: 1.7, duration: 0.14, ease: "power2.out", yoyo: true, repeat: 1,
-          transformOrigin: "50% 50%", overwrite: true
-        });
-      });
-    }
-
-    // A soft light follows the cursor across the dark panels.
-    $$(".card-grid, .strengths-banner, .github-panel, .qa").forEach(function (panel) {
-      panel.classList.add("spotlight");
-      panel.addEventListener("pointermove", function (e) {
-        var r = panel.getBoundingClientRect();
-        gsap.to(panel, {
-          "--mx": (e.clientX - r.left) + "px",
-          "--my": (e.clientY - r.top) + "px",
-          "--spot": 1,
-          duration: 0.35,
-          ease: "power3.out",
-          overwrite: "auto"
-        });
-      });
-      panel.addEventListener("pointerleave", function () {
-        gsap.to(panel, { "--spot": 0, duration: 0.5, ease: "power2.out" });
-      });
+    // A soft light follows the cursor across the cards and the dark panels. It's a patch of
+    // light that slides (a transform), trimmed to the panel; style.css fades it in and out.
+    var lights = $$(".card, .strength, .github-panel, .qa").map(function (panel) {
+      var box = document.createElement("span");
+      box.className = "hover-light";
+      box.setAttribute("aria-hidden", "true");
+      var light = document.createElement("i");
+      box.appendChild(light);
+      panel.appendChild(box);
+      var move = function (e) {
+        var r = box.getBoundingClientRect();
+        light.style.transform = "translate(" + (e.clientX - r.left) + "px," + (e.clientY - r.top) + "px)";
+      };
+      panel.addEventListener("pointerenter", move);
+      panel.addEventListener("pointermove", move);
+      return box;
     });
 
     return function () {
-      $$(".spotlight").forEach(function (panel) { panel.classList.remove("spotlight"); });
+      lights.forEach(function (box) { box.remove(); });
+    };
+  });
+
+  // The arrow in "View code →" gets its own <span>, so it can step forward on its own.
+  $$(".card-links a").forEach(function (a) {
+    var words = a.lastChild;
+    if (!words || words.nodeType !== 3 || !/→\s*$/.test(words.nodeValue)) return;
+    words.nodeValue = words.nodeValue.replace(/→\s*$/, "");
+    var arrow = document.createElement("span");
+    arrow.className = "link-go";
+    arrow.textContent = "→";
+    a.appendChild(arrow);
+  });
+
+  // iPhones only show a pressed state (:active, in style.css) if the page listens for touches.
+  document.addEventListener("touchstart", function () {}, { passive: true });
+
+  // The graphs: point at a day and it stands out, with a tooltip that's there at once. Less
+  // motion gets the same, without the movement.
+  mm.add(MOUSE, function () {
+    var panel = $(".github-panel");
+    if (!panel) return;
+    var moves = window.matchMedia(MOTION_OK).matches;
+    var SVG = "http://www.w3.org/2000/svg";
+
+    var tip = document.createElement("div");
+    tip.className = "graph-tip";
+    tip.setAttribute("aria-hidden", "true"); // the graphs describe themselves already
+    var tipText = document.createElement("span");
+    tip.appendChild(tipText);
+    document.body.appendChild(tip);
+
+    // Above the day (r, its box on screen), or below it if there's no room.
+    function showTip(text, r) {
+      tipText.textContent = text;
+      var w = tip.offsetWidth, h = tip.offsetHeight;
+      var x = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+      var y = r.top - h - 10;
+      if (y < 40) y = r.bottom + 10;
+      tip.style.transform = "translate(" + Math.round(x) + "px," + Math.round(y) + "px)";
+      tip.classList.add("is-on");
+    }
+
+    // Only one day stands out at a time. "undo" puts the last one back.
+    var on = null, undo = null, leaving = 0;
+    function clear() {
+      clearTimeout(leaving);
+      leaving = 0;
+      if (undo) undo();
+      on = undo = null;
+      tip.classList.remove("is-on");
+    }
+    // The gaps between days are 3px wide, so wait a moment before letting go of one: moving
+    // to its neighbour shouldn't make the tooltip blink.
+    function leave() {
+      if (on && !leaving) leaving = setTimeout(clear, 70);
+    }
+    function pick(key, text, r, lift) {
+      clearTimeout(leaving);
+      leaving = 0;
+      if (on === key) return;
+      if (undo) undo();
+      on = key;
+      undo = lift();
+      showTip(text, r);
+    }
+
+    // The flat graph, the line and the cross: each day or dot carries its words in a <title>.
+    // That's also the browser's own slow tooltip, so it's taken out while ours is showing.
+    function overMark(e) {
+      var mark = e.target;
+      var title = mark.querySelector && mark.querySelector("title");
+      if (mark === on) { pick(mark); return; }
+      if (!title || !/^(rect|circle)$/.test(mark.tagName)) { leave(); return; }
+      pick(mark, title.textContent, mark.getBoundingClientRect(), function () {
+        title.remove();
+        var copy = mark.cloneNode(false);
+        copy.classList.add("cell-lift");
+        mark.ownerSVGElement.appendChild(copy); // last, so it's on top of its neighbours
+        if (moves) {
+          gsap.fromTo(copy, { scale: 1, transformOrigin: "50% 50%" },
+            { scale: mark.tagName === "rect" ? 1.6 : 2, duration: 0.14, ease: "power2.out" });
+        }
+        return function () {
+          gsap.killTweensOf(copy);
+          copy.remove();
+          mark.appendChild(title);
+        };
+      });
+    }
+
+    // The 3D and ASCII graphs are pictures, so the drawing says which day is under the cursor.
+    function overPicture(e) {
+      var r = sky.canvas.getBoundingClientRect();
+      var hit = sky.dayAt(e.clientX - r.left, e.clientY - r.top);
+      if (!hit) { leave(); return; }
+      var xs = [], ys = [];
+      hit.faces.forEach(function (f) { f.points.forEach(function (pt) { xs.push(pt[0]); ys.push(pt[1]); }); });
+      var left = r.left + Math.min.apply(null, xs), right = r.left + Math.max.apply(null, xs);
+      var top = r.top + Math.min.apply(null, ys), bottom = r.top + Math.max.apply(null, ys);
+      pick(hit.day, hit.day.label, { left: left, top: top, bottom: bottom, width: right - left }, function () {
+        var svg = document.createElementNS(SVG, "svg");
+        svg.setAttribute("class", "day-lift");
+        svg.setAttribute("aria-hidden", "true");
+        svg.style.width = r.width + "px";
+        svg.style.height = r.height + "px";
+        hit.faces.forEach(function (f) {
+          var shape = document.createElementNS(SVG, "polygon");
+          shape.setAttribute("points", f.points.join(" "));
+          shape.setAttribute("fill", f.colour);
+          svg.appendChild(shape);
+        });
+        sky.canvas.parentNode.appendChild(svg);
+        if (moves) gsap.fromTo(svg, { y: 0 }, { y: -4, duration: 0.14, ease: "power2.out" });
+        return function () { gsap.killTweensOf(svg); svg.remove(); };
+      });
+    }
+
+    var svgs = $$(".contrib-scroll svg, .overview svg", panel);
+    svgs.forEach(function (svg) {
+      svg.addEventListener("pointerover", overMark);
+      svg.addEventListener("pointerleave", leave);
+    });
+    if (sky) {
+      sky.canvas.addEventListener("pointermove", overPicture);
+      sky.canvas.addEventListener("pointerleave", leave);
+    }
+    window.addEventListener("scroll", clear, { passive: true });
+
+    return function () {
+      clear();
+      svgs.forEach(function (svg) {
+        svg.removeEventListener("pointerover", overMark);
+        svg.removeEventListener("pointerleave", leave);
+      });
+      if (sky) {
+        sky.canvas.removeEventListener("pointermove", overPicture);
+        sky.canvas.removeEventListener("pointerleave", leave);
+      }
+      window.removeEventListener("scroll", clear);
+      tip.remove();
     };
   });
 
