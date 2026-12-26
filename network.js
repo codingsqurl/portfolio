@@ -1,11 +1,21 @@
 (function () {
+function cssColour(name) {
+return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+var INK, INK_DIM, PAGE;
 var KINDS = {
-hub: { colour: "#5865f2", name: "Discord" },
-project: { colour: "#fcd116", name: "Projects" },
-language: { colour: "#79c0ff", name: "Languages" },
-tool: { colour: "#56d364", name: "Tools" },
-topic: { colour: "#ff7b72", name: "Topics" }
+hub: { name: "Discord" },
+project: { name: "Projects" },
+language: { name: "Languages" },
+tool: { name: "Tools" },
+topic: { name: "Topics" }
 };
+function pickColours() {
+INK = cssColour("--c-ink");
+INK_DIM = cssColour("--c-ink-dim");
+PAGE = cssColour("--nv-bg");
+Object.keys(KINDS).forEach(function (k) { KINDS[k].colour = cssColour("--net-" + k); });
+}
 var MONO = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
 var MAX_ZOOM = 5;
 var TILT = 0.28;
@@ -122,7 +132,12 @@ var net = read(box);
 arrange(net);
 var kinds = Object.keys(KINDS).filter(function (k) { return net.nodes.some(function (n) { return n.kind === k; }); });
 var stamps = {};
+function recolour() {
+pickColours();
 kinds.forEach(function (k) { stamps[k] = glow(KINDS[k].colour); });
+}
+recolour();
+window.addEventListener("colorscheme", function () { recolour(); if (W) draw(); });
 var logo = document.querySelector(".links-list .discord-web path");
 var logoPath = logo && window.Path2D ? new Path2D(logo.getAttribute("d")) : null;
 var stage = el("div", "network-stage");
@@ -294,7 +309,7 @@ ctx.globalAlpha = strong;
 ctx.drawImage(stamps[n.kind], n.sx - halo, n.sy - halo, halo * 2, halo * 2);
 ctx.globalCompositeOperation = "source-over";
 ctx.globalAlpha = 1;
-ctx.fillStyle = "#0b0c0d";
+ctx.fillStyle = PAGE;
 ctx.beginPath();
 ctx.arc(n.sx, n.sy, n.sr, 0, Math.PI * 2);
 ctx.fill();
@@ -306,13 +321,13 @@ var s = n.sr * 1.25 / 24;
 ctx.save();
 ctx.translate(n.sx - 12 * s, n.sy - 12 * s);
 ctx.scale(s, s);
-ctx.fillStyle = "#ffffff";
+ctx.fillStyle = PAGE;
 ctx.fill(logoPath);
 ctx.restore();
 }
 if (n === picked) {
 ctx.globalAlpha = 1;
-ctx.strokeStyle = "#f5f5f7";
+ctx.strokeStyle = INK;
 ctx.lineWidth = 1.5;
 ctx.beginPath();
 ctx.arc(n.sx, n.sy, n.sr + 3, 0, Math.PI * 2);
@@ -326,9 +341,9 @@ if (n.label < 0.02) return;
 ctx.globalAlpha = n.label * grown;
 ctx.font = n.font;
 ctx.lineWidth = 4;
-ctx.strokeStyle = "rgba(11,12,13,0.85)";
+ctx.strokeStyle = "rgba(" + rgb(PAGE) + ",0.85)";
 ctx.strokeText(n.name, n.lx, n.ly);
-ctx.fillStyle = n.link ? "#f5f5f7" : "#b9c0c8";
+ctx.fillStyle = n.link ? INK : INK_DIM;
 ctx.fillText(n.name, n.lx, n.ly);
 });
 ctx.globalAlpha = 1;

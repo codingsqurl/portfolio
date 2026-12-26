@@ -2,32 +2,89 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; style-src 'self' 'unsafe-inline'; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-EfyWv7adf3gcu8EKuhxXLjY6Rgx0kZZiqOr/gAcfk4Y=' https://www.googletagmanager.com; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; object-src 'none'; base-uri 'none'; form-action 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta name="robots" content="noindex">
-    <meta name="theme-color" content="#000000">
+    <meta name="theme-color" content="#0e0e0e">
     <title>Page not found · coding squrl</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <script src="/ascii.js" defer></script>
+    <script>(function () {
+var KEY = "colorscheme";
+var root = document.documentElement;
+var BROWSER_BAR = { rasta: "#0e0e0e", quiet: "#0f0f0f" };
+function saved() {
+try { return localStorage.getItem(KEY); } catch (e) { return null; }
+}
+function mark() {
+document.querySelectorAll(".scheme button").forEach(function (b) {
+b.setAttribute("aria-pressed", String(b.dataset.scheme === root.dataset.colorscheme));
+});
+}
+function show(name) {
+name = name === "quiet" ? "quiet" : "rasta";
+if (root.dataset.colorscheme === name) return;
+root.dataset.colorscheme = name;
+var bar = document.querySelector('meta[name="theme-color"]');
+if (bar) bar.content = BROWSER_BAR[name];
+mark();
+window.dispatchEvent(new Event("colorscheme"));
+}
+window.setColorscheme = function (name) {
+try { localStorage.setItem(KEY, name); } catch (e) { }
+show(name);
+var said = document.querySelector(".scheme-said");
+if (said) said.textContent = "colorscheme " + root.dataset.colorscheme;
+};
+show(saved());
+document.addEventListener("DOMContentLoaded", mark);
+document.addEventListener("click", function (e) {
+var button = e.target.closest && e.target.closest("[data-scheme]");
+if (!button) return;
+var name = button.dataset.scheme;
+if (name === "other") name = root.dataset.colorscheme === "quiet" ? "rasta" : "quiet";
+window.setColorscheme(name);
+});
+window.addEventListener("storage", function (e) { if (e.key === KEY) show(e.newValue); });
+window.addEventListener("pageshow", function (e) { if (e.persisted) show(saved()); });
+})();
+</script>
     <style>
       /* The same dark look as the rest of the site: the colours from style.css's
-         variables, a soft rasta glow behind, and the site's glass pill button. */
+         variables, in both schemes, and a soft glow behind. */
       :root {
         color-scheme: dark;
-        --text: #f5f5f7;
-        --text-muted: #a1a1a6;
+        --text: #ecece8;
+        --text-muted: #a3a3a0;
         --bg: #000000;
-        --rasta-green: #1fb954;
-        --rasta-gold: #fcd116;
-        --rasta-red: #e8333c;
+        --err: #1fb954;
+        --btn: #1fb954;
+        --btn-hover: #fcd116;
+        --focus: #fcd116;
+        /* The glow behind: green, gold and red. */
+        --glow-1: rgba(31, 185, 84, 0.16);
+        --glow-2: rgba(252, 209, 22, 0.08);
+        --glow-3: rgba(232, 51, 60, 0.14);
+      }
+      :root[data-colorscheme="quiet"] {
+        --text: #e4e4e2;
+        --text-muted: #a0a09e;
+        --bg: #080808;
+        --err: #b4b4b1;
+        --btn-hover: #35cf69;
+        --focus: #e4e4e2;
+        --glow-1: rgba(255, 255, 255, 0.05);
+        --glow-2: transparent;
+        --glow-3: rgba(255, 255, 255, 0.04);
+        --ascii-tint: #d6d6d3; /* the squirrel, all in one grey */
       }
       body {
         font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
         background:
-          radial-gradient(ellipse 45% 40% at 15% 20%, rgba(31, 185, 84, 0.16), transparent 70%),
-          radial-gradient(ellipse 40% 35% at 50% 55%, rgba(252, 209, 22, 0.08), transparent 70%),
-          radial-gradient(ellipse 45% 40% at 85% 80%, rgba(232, 51, 60, 0.14), transparent 70%),
+          radial-gradient(ellipse 45% 40% at 15% 20%, var(--glow-1), transparent 70%),
+          radial-gradient(ellipse 40% 35% at 50% 55%, var(--glow-2), transparent 70%),
+          radial-gradient(ellipse 45% 40% at 85% 80%, var(--glow-3), transparent 70%),
           var(--bg);
         color: var(--text);
         line-height: 1.5;
@@ -53,16 +110,11 @@
         font-size: clamp(1rem, 1.8vw, 1.2rem);
         text-wrap: balance;
       }
-      /* The site's liquid-glass pill. */
+      /* The site's main button. */
       .button {
         display: inline-block;
-        background: linear-gradient(135deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 60%), rgba(255, 255, 255, 0.14);
-        box-shadow:
-          inset 0 1px 0 rgba(255, 255, 255, 0.3),
-          inset 0 -1px 0 rgba(255, 255, 255, 0.06),
-          inset 0 0 0 1px rgba(255, 255, 255, 0.09),
-          0 10px 40px rgba(0, 0, 0, 0.35);
-        color: #ffffff;
+        background: var(--btn);
+        color: #000000;
         font-weight: 500;
         padding: 12px 24px;
         border-radius: 980px;
@@ -72,14 +124,14 @@
       @media (hover: hover) and (pointer: fine) {
         .button:hover {
           transform: translateY(-2px);
-          filter: brightness(1.25);
+          background: var(--btn-hover);
         }
       }
       .button:active {
         transform: scale(0.96);
       }
       .button:focus-visible {
-        outline: 2px solid #ffffff;
+        outline: 2px solid var(--focus);
         outline-offset: 3px;
       }
       @media (prefers-reduced-motion: reduce) {
@@ -103,7 +155,7 @@
       .err404 {
         font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
         font-size: 0.85rem;
-        color: var(--rasta-green);
+        color: var(--err);
         margin: 0 0 1.75rem;
       }
       /* The page's one column is as wide as the screen, never wider. Without this the

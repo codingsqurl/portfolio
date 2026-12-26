@@ -15,6 +15,13 @@ keys: { x: 0.38, y: 0.71, r: 0.17 },
 screen: { x0: 0.0, y0: 0.0, x1: 0.33, y1: 0.225 },
 cube: { x: 0.165, y: 0.112, size: 0.2 }
 };
+function cssColour(name) {
+var hex = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+if (!/^#[0-9a-f]{6}$/i.test(hex)) return null;
+return [1, 3, 5].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); });
+}
+var TINT = cssColour("--ascii-tint");
+window.addEventListener("colorscheme", function () { TINT = cssColour("--ascii-tint"); });
 var FUR = "#b4521c";
 function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 function hash(x, y, n) {
@@ -214,6 +221,12 @@ R = tint[0] * kk / 255; G = tint[1] * kk / 255; B = tint[2] * kk / 255;
 var m = Math.max(sr, sg, sb, 1);
 R = sr * kk / m; G = sg * kk / m; B = sb * kk / m;
 }
+}
+if (TINT) {
+var shine = Math.max(R, G, B) / 255;
+R = TINT[0] * shine; G = TINT[1] * shine; B = TINT[2] * shine;
+} else {
+B = Math.min(B, Math.max(Math.min(R, G), G * 0.45));
 }
 R = R > 255 ? 255 : R; G = G > 255 ? 255 : G; B = B > 255 ? 255 : B;
 var key = ((R >> 4) << 8) | ((G >> 4) << 4) | (B >> 4);
@@ -580,9 +593,17 @@ delete el.dataset.decoding;
 }
 })(start);
 }
-var GH = [[130, 146, 165], [60, 190, 110], [50, 225, 115], [110, 250, 140], [190, 255, 200]];
+var SHINE = [150, 190, 225, 250, 255];
 function heroCube(canvas, levels) {
 var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+var GH;
+function pickColours() {
+GH = SHINE.map(function (most, level) {
+var c = cssColour("--day-" + level) || [27, 165, 75];
+return c.map(function (v) { return v * most / Math.max.apply(null, c); });
+});
+}
+pickColours();
 var N = Math.max(4, Math.ceil(Math.sqrt(levels.length / 6)));
 var faces = SIDES.map(function (side, f) {
 var a = side.n[0] ? [0, 1, 0] : [1, 0, 0];
@@ -617,7 +638,7 @@ function at(s, t) {
 return point([c[0] + face.a[0] * s + face.b[0] * t, c[1] + face.a[1] * s + face.b[1] * t, c[2] + face.a[2] * s + face.b[2] * t]);
 }
 var q0 = at(-0.5, -0.5), q1 = at(0.5, -0.5), q2 = at(0.5, 0.5), q3 = at(-0.5, 0.5);
-ctx.fillStyle = rgb([70, 82, 96], light);
+ctx.fillStyle = rgb([82, 82, 80], light);
 ctx.beginPath();
 ctx.moveTo(q0[0], q0[1]);
 ctx.lineTo(q1[0], q1[1]);
@@ -665,6 +686,11 @@ if (!grid.resize()) return;
 paint(0);
 }
 window.addEventListener("resize", resize);
+function recolour() {
+pickColours();
+paint(last && start ? (last - start) / 1000 : 0);
+}
+window.addEventListener("colorscheme", recolour);
 if (!still && "IntersectionObserver" in window) {
 new IntersectionObserver(function (entries) {
 visible = entries[0].isIntersecting;
@@ -681,6 +707,7 @@ stop: function () {
 running = false;
 if (raf) cancelAnimationFrame(raf);
 window.removeEventListener("resize", resize);
+window.removeEventListener("colorscheme", recolour);
 }
 };
 }
