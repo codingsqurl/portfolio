@@ -1044,6 +1044,10 @@
     "}"
   ];
 
+  // How many times faster the program is typed than a person would. Only the code itself:
+  // the shell commands, nvim's :wq and the pauses between steps keep their own timings.
+  var CODE_SPEED = 3;
+
   // Splits a line of C++ into coloured pieces: [{ cls, text }]. Leading spaces come out
   // as their own piece, flagged indent, since nvim's autoindent puts them in at once.
   function cppTokens(line) {
@@ -1181,7 +1185,7 @@
 
       var bytes = 0;
       for (var i = 0; i < lines.length; i++) {
-        if (i > 0) { openLine(); statusPos(i + 1, 1); await wait(90 + Math.random() * 90); }
+        if (i > 0) { openLine(); statusPos(i + 1, 1); await wait((90 + Math.random() * 90) / CODE_SPEED); }
         var col = 0;
         var pieces = cppTokens(lines[i]);
         for (var p = 0; p < pieces.length; p++) {
@@ -1199,7 +1203,7 @@
             col++;
             statusPos(i + 1, col + 1);
             if (llFile) llFile.textContent = file + " [+]";
-            await wait((/[;{}]/.test(ch) ? 90 : 0) + 16 + Math.random() * 34);
+            await wait(((/[;{}]/.test(ch) ? 90 : 0) + 16 + Math.random() * 34) / CODE_SPEED);
           }
         }
         bytes += lines[i].length + 1;
