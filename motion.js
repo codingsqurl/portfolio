@@ -177,8 +177,11 @@
 
     var phone = window.matchMedia("(max-width: 640px)").matches;
     // Small (7px) characters, so there are enough of them for the squirrel's detail (about
-    // 200 across the picture on a laptop).
-    var grid = A.Grid(canvas, function (W) { return 7; }, phone ? 1.5 : 2);
+    // 200 across the picture on a laptop). A computer that can't draw that many quickly gets
+    // bigger ones, and so fewer (see keepUp), rather than a page that's stuck until it's over.
+    var SIZES = [7, 9, 12, 16];
+    var size = 0;
+    var grid = A.Grid(canvas, function (W) { return SIZES[size]; }, phone ? 1.5 : 2);
     grid.bloom = 0.6; // a soft CRT glow round the characters
     var FIT = phone ? 1 : 0.94; // how much of the screen's short side the picture fills
     // Where the camera starts: a little in, on the head and the monitor (the desk's
@@ -227,12 +230,41 @@
       return 0;
     }
 
-    // About 30 frames a second: smooth for ASCII, and half the work of every frame.
+    // Keeps the page responsive while the intro draws. The time from a frame we drew to the
+    // next one is what it really cost, painting included. If that's too long, the picture gets
+    // simpler: bigger characters, no glow, and no extra-sharp pixels. It takes two slow frames
+    // in a row, so a single hiccup (the picture loading, say) doesn't count.
+    var SLOW = 40; // milliseconds: well over a normal frame, even on a phone saving its battery
+    var slow = 0;
+    var cost = 0;
+    var ticked = 0;
+    var drew = false;
+    function keepUp(ms) {
+      cost = ms;
+      slow = ms > SLOW ? slow + 1 : 0;
+      if (slow < 2 || size === SIZES.length - 1) return;
+      slow = 0;
+      size++;
+      grid.bloom = 0;
+      grid.maxDpr = 1;
+      grid.resize();
+    }
+
+    // About 30 frames a second: smooth for ASCII, and half the work of every frame. On a slow
+    // device the next frame waits twice as long as the last one took, so most of the time is
+    // free for the rest of the page (a tap on "skip", for one).
     var lastDraw = -1;
     function render(force) {
-      var now = gsap.ticker.time;
-      if (force !== true && now - lastDraw < 1 / 31) return;
-      lastDraw = now;
+      if (force === true) { draw(gsap.ticker.time); return; }
+      var clock = performance.now();
+      if (drew) keepUp(clock - ticked);
+      ticked = clock;
+      drew = clock - lastDraw >= Math.max(1000 / 31, cost > SLOW ? cost * 2 : 0);
+      if (!drew) return;
+      lastDraw = clock;
+      draw(gsap.ticker.time);
+    }
+    function draw(now) {
       var t = master ? master.time() : 0;
       var pL = 0, pR = 0;
       if (master && t < SOLVED) { pL = pressed(t, 0); pR = pressed(t, 1); }
@@ -469,7 +501,7 @@
     buttons.forEach(function (b) {
       b.addEventListener("click", function () { choose(b.dataset.view, true); });
     });
-    box.hidden = false;
+    box.hidden = false; // style.css was already keeping its space, so nothing moves
     choose(remembered("view-" + name, fallback), false);
   }
 
@@ -1332,12 +1364,12 @@
 
   function playTerminal() {
     // nvim gets the editor (.term-screen); the shell has its own pane, the term:// split.
-    var screen = $(".term-screen");
+    var box = $(".term-screen");
     var shellBox = $("#term .term-out");
-    if (!screen || !shellBox) return null;
+    if (!box || !shellBox) return null;
 
-    var fallback = screen.innerHTML;
-    var fileRows = screen.querySelectorAll("li").length || 18;
+    var fallback = box.innerHTML;
+    var fileRows = box.querySelectorAll("li").length || 18;
     var shellFallback = shellBox ? shellBox.innerHTML : "";
     var STOP = {};
     var alive = true;
@@ -1347,8 +1379,13 @@
     var sr = document.createElement("div");
     sr.className = "term-sr";
     sr.innerHTML = fallback + shellFallback;
-    screen.parentNode.insertBefore(sr, screen);
+    box.parentNode.insertBefore(sr, box);
+    // The box itself isn't hidden: on phones long lines scroll sideways in it, so it has to be
+    // somewhere the keyboard can go. The show plays on a stage inside it.
+    box.textContent = "";
+    var screen = document.createElement("div");
     screen.setAttribute("aria-hidden", "true");
+    box.appendChild(screen);
     shellBox.setAttribute("aria-hidden", "true");
 
     // The statusline is nvim's, as on the home page: the mode, the file (with [+] while
@@ -1553,8 +1590,7 @@
     return function () {
       alive = false;
       if (stopConfetti) stopConfetti();
-      screen.innerHTML = fallback;
-      screen.removeAttribute("aria-hidden");
+      box.innerHTML = fallback;
       shellBox.innerHTML = shellFallback;
       shellBox.removeAttribute("aria-hidden");
       if (sr.parentNode) sr.parentNode.removeChild(sr);

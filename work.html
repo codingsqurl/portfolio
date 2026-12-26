@@ -99,7 +99,7 @@
                the outline doesn't skip a level. -->
           <h2 class="visually-hidden">Projects</h2>
           <!-- List or Grid: the same projects as rows (the default) or as cards. motion.js
-               shows these buttons and switches the view; without it, you get the cards. -->
+               shows these buttons and switches the view; without it, you get the rows. -->
           <div class="view-toggle" role="group" aria-label="Show projects as" data-toggle="projects" hidden>
             <span class="view-label">Projects:</span>
             <button type="button" data-view="list" aria-pressed="true">List</button>
@@ -107,7 +107,7 @@
           </div>
 
           <!-- The grid puts these cards side by side on wide screens and stacks them on phones. -->
-          <div class="card-grid">
+          <div class="card-grid is-list">
             <!-- Cards between these two comments come from your public GitHub repos.
                  Don't edit them by hand: the server (Server.java) rewrites them every 10 minutes.
                  To change a card, change the repo's description on GitHub. -->
@@ -116,43 +116,31 @@
               <p class="card-label">JavaScript · Updated Dec 2026</p>
               <h3>portfolio</h3>
               <p>This site: hand-written HTML, CSS and a little JavaScript, plus a Java server I wrote with no framework.</p>
-              <p class="card-links"><a href="https://github.com/codingsqurl/portfolio" aria-label="View the code for portfolio">View code →</a></p>
-            </article>
-            <article class="card">
-              <p class="card-label">Code · Updated Dec 2026</p>
-              <h3>morningpourcoffee-site</h3>
-              <p>Static storefront for morningpourcoffee.com</p>
-              <p class="card-links"><a href="https://github.com/codingsqurl/morningpourcoffee-site" aria-label="View the code for morningpourcoffee-site">View code →</a></p>
+              <p class="card-links"><a href="https://github.com/codingsqurl/portfolio">View code<span class="visually-hidden"> for portfolio</span> →</a></p>
             </article>
             <article class="card">
               <p class="card-label">TypeScript · Updated Dec 2026</p>
               <h3>floorburn</h3>
               <p>Marketing site for the roller-skate floor projectors</p>
-              <p class="card-links"><a href="https://github.com/codingsqurl/floorburn" aria-label="View the code for floorburn">View code →</a></p>
-            </article>
-            <article class="card">
-              <p class="card-label">HTML · Updated Nov 2026</p>
-              <h3>cup</h3>
-              <p>A project in HTML.</p>
-              <p class="card-links"><a href="https://github.com/codingsqurl/cup" aria-label="View the code for cup">View code →</a></p>
+              <p class="card-links"><a href="https://github.com/codingsqurl/floorburn">View code<span class="visually-hidden"> for floorburn</span> →</a></p>
             </article>
             <article class="card">
               <p class="card-label">HTML · Updated Nov 2026</p>
               <h3>EandE</h3>
-              <p>Site for E&amp;E Electrical &amp; Property Maintenance, a Colorado Springs electrician and property maintenance crew. Hand-written HTML and CSS with no JavaScript, served by a JDK-only Java server with its own firewall.</p>
-              <p class="card-links"><a href="https://codingsqurl.github.io/EandE/">Visit site →</a> <a href="https://github.com/codingsqurl/EandE" aria-label="View the code for EandE">View code →</a></p>
+              <p>Site for E&amp;E, a Colorado Springs electrician and property maintenance crew: a page for every service and town, a tap-to-call bar on phones, and a small Java server of its own.</p>
+              <p class="card-links"><a href="https://codingsqurl.github.io/EandE/">Visit site<span class="visually-hidden"> for EandE</span> →</a> <a href="https://github.com/codingsqurl/EandE">View code<span class="visually-hidden"> for EandE</span> →</a></p>
             </article>
             <article class="card">
               <p class="card-label">TypeScript · Updated Jul 2026</p>
               <h3>Woodchuckers719</h3>
               <p>Marketing site and gated staff portal for a Colorado Springs tree service. A Next.js port of the original Go server, running on the same SQLite database.</p>
-              <p class="card-links"><a href="https://github.com/codingsqurl/Woodchuckers719" aria-label="View the code for Woodchuckers719">View code →</a></p>
+              <p class="card-links"><a href="https://github.com/codingsqurl/Woodchuckers719">View code<span class="visually-hidden"> for Woodchuckers719</span> →</a></p>
             </article>
             <article class="card">
               <p class="card-label">CSS · Updated Jul 2026</p>
               <h3>woodlinktree</h3>
               <p>Link-in-bio page for a tree service, in English and Spanish. Hand-written HTML and CSS, with no framework or build step.</p>
-              <p class="card-links"><a href="https://github.com/codingsqurl/woodlinktree" aria-label="View the code for woodlinktree">View code →</a></p>
+              <p class="card-links"><a href="https://github.com/codingsqurl/woodlinktree">View code<span class="visually-hidden"> for woodlinktree</span> →</a></p>
             </article>
             <!-- /GITHUB-PROJECTS -->
           </div>
@@ -238,7 +226,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"></path></svg>
             <span class="ln-name">discord</span>
           </a>
-          <a class="ln-alt" href="https://discord.com/users/557407919063433217" aria-label="Discord in the browser">web</a>
+          <a class="ln-alt" href="https://discord.com/users/557407919063433217">web<span class="visually-hidden"> version of Discord</span></a>
         </li>
         <li class="discord-web">
           <a href="https://discord.com/users/557407919063433217">

@@ -1414,6 +1414,16 @@ a {
   display: none;
 }
 
+/* motion.js shows these a moment after the page does. Their space is kept until then, so
+   the projects or the graph underneath don't jump down. (Without scripts they never show,
+   so there's no gap for them.) */
+@media (scripting: enabled) and (min-width: 900px) {
+  .view-toggle[hidden] {
+    display: flex;
+    visibility: hidden;
+  }
+}
+
 .view-label {
   color: var(--text-muted);
 }

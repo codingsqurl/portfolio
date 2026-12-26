@@ -87,7 +87,7 @@ final class ServerTest {
             String links = links();
             contains(links, "href=\"discord://-/users/557407919063433217\"");
             contains(links, "<li class=\"discord-web\">\n          <a href=\"https://discord.com/users/557407919063433217\">");
-            contains(links, "<a class=\"ln-alt\" href=\"https://discord.com/users/557407919063433217\" aria-label=\"Discord in the browser\">web</a>");
+            contains(links, "<a class=\"ln-alt\" href=\"https://discord.com/users/557407919063433217\">web<span class=\"visually-hidden\"> version of Discord</span></a>");
         });
 
         test("the links pane links to my LinkedIn, and Google is told it's mine", () -> {
