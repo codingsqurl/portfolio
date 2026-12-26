@@ -33,7 +33,7 @@ The whole site is a working demonstration of the person's craft. It's laid out a
 
 ## Operating Context
 
-- Visitors read it in a browser on desktop and phones. On phones, the agent pane and terminal open as sheets from the statusline.
+- Visitors read it in a browser on desktop and phones. On phones, the statusline is the only fixed bar: it links back to the section tabs and to the `:terminal` page, and opens the agent and links as sheets.
 - Live at https://codingsqurl.com/ (a static copy on GitHub Pages, published with `./run.sh pages`, which is the only refresh of its GitHub data). The Java server (`./run.sh`) refreshes project cards and the contribution graph from GitHub every 10 minutes when it's running.
 - Pages: home (`index.html`), the terminal page (`terminal.html`), and the 404 page (`404.html`).
 

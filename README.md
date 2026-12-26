@@ -76,7 +76,7 @@ so the graph includes private work; the token never goes in the published files.
 ./run.sh test
 ```
 
-101 tests in `server/test/portfolio/`, using a small runner (`Check.java`) instead
+102 tests in `server/test/portfolio/`, using a small runner (`Check.java`) instead
 of a test library. They start a real copy of the server and send it real
 requests, so they cover:
 
