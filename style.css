@@ -1561,6 +1561,7 @@ h3 {
 /* The resume's heading is my name. As wide as the words, so they get the whole gradient. */
 .ide #resume h1 {
   width: fit-content;
+  padding-bottom: 0.15em; /* room for the tails of the g and q */
   background: var(--grad-brand);
   -webkit-background-clip: text;
   background-clip: text;
