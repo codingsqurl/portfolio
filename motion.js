@@ -53,6 +53,7 @@ var PAGES = {
 home: { href: "./", file: "README.md" },
 work: { href: "work", file: "work.md" },
 activity: { href: "activity", file: "activity.md" },
+resume: { href: "resume", file: "resume.md" },
 contact: { href: "contact", file: "contact.md" }
 };
 var here = document.body.getAttribute("data-page");
@@ -111,7 +112,9 @@ root.classList.add("ascii-intro-live", "ascii-intro-lock");
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 window.scrollTo({ top: 0, behavior: "instant" });
 var phone = window.matchMedia("(max-width: 640px)").matches;
-var grid = A.Grid(canvas, function (W) { return 7; }, phone ? 1.5 : 2);
+var SIZES = [7, 9, 12, 16];
+var size = 0;
+var grid = A.Grid(canvas, function (W) { return SIZES[size]; }, phone ? 1.5 : 2);
 grid.bloom = 0.6;
 var FIT = phone ? 1 : 0.94;
 var START = phone ? { x: 0.41, y: 0.4, z: 1.45 } : { x: 0.45, y: 0.37, z: 1.25 };
@@ -152,11 +155,33 @@ if (d >= 0 && d < 0.16) return Math.sin(d / 0.16 * Math.PI);
 }
 return 0;
 }
+var SLOW = 40;
+var slow = 0;
+var cost = 0;
+var ticked = 0;
+var drew = false;
+function keepUp(ms) {
+cost = ms;
+slow = ms > SLOW ? slow + 1 : 0;
+if (slow < 2 || size === SIZES.length - 1) return;
+slow = 0;
+size++;
+grid.bloom = 0;
+grid.maxDpr = 1;
+grid.resize();
+}
 var lastDraw = -1;
 function render(force) {
-var now = gsap.ticker.time;
-if (force !== true && now - lastDraw < 1 / 31) return;
-lastDraw = now;
+if (force === true) { draw(gsap.ticker.time); return; }
+var clock = performance.now();
+if (drew) keepUp(clock - ticked);
+ticked = clock;
+drew = clock - lastDraw >= Math.max(1000 / 31, cost > SLOW ? cost * 2 : 0);
+if (!drew) return;
+lastDraw = clock;
+draw(gsap.ticker.time);
+}
+function draw(now) {
 var t = master ? master.time() : 0;
 var pL = 0, pR = 0;
 if (master && t < SOLVED) { pL = pressed(t, 0); pR = pressed(t, 1); }
@@ -1042,11 +1067,11 @@ out.push({ cls: cls, text: m[0], indent: !!m[7] && m.index === 0 });
 return out;
 }
 function playTerminal() {
-var screen = $(".term-screen");
+var box = $(".term-screen");
 var shellBox = $("#term .term-out");
-if (!screen || !shellBox) return null;
-var fallback = screen.innerHTML;
-var fileRows = screen.querySelectorAll("li").length || 18;
+if (!box || !shellBox) return null;
+var fallback = box.innerHTML;
+var fileRows = box.querySelectorAll("li").length || 18;
 var shellFallback = shellBox ? shellBox.innerHTML : "";
 var STOP = {};
 var alive = true;
@@ -1054,9 +1079,15 @@ var stopConfetti = null;
 var sr = document.createElement("div");
 sr.className = "term-sr";
 sr.innerHTML = fallback + shellFallback;
-screen.parentNode.insertBefore(sr, screen);
+box.parentNode.insertBefore(sr, box);
+box.textContent = "";
+var screen = document.createElement("div");
 screen.setAttribute("aria-hidden", "true");
-shellBox.setAttribute("aria-hidden", "true");
+box.appendChild(screen);
+shellBox.textContent = "";
+var shell = document.createElement("div");
+shell.setAttribute("aria-hidden", "true");
+shellBox.appendChild(shell);
 var llMode = $(".ll-mode");
 var llFile = $(".ll-file");
 var llCmd = $(".ll-cmd");
@@ -1091,7 +1122,7 @@ return node;
 }
 var cursor = null;
 function prompt() {
-var line = make("p", null, null, shellBox);
+var line = make("p", null, null, shell);
 make("span", "ps1", null, line);
 var typed = make("span", null, "", line);
 cursor = make("span", "term-cursor", null, line);
@@ -1110,7 +1141,7 @@ cursor.classList.remove("is-held");
 await wait(380);
 cursor.remove();
 }
-function say(text, cls) { make("p", cls, text, shellBox); scrollShell(); }
+function say(text, cls) { make("p", cls, text, shell); scrollShell(); }
 async function nvim(file, lines) {
 screen.textContent = "";
 var nv = make("div", "nv", null, screen);
@@ -1200,7 +1231,7 @@ screen.textContent = "";
 (async function () {
 try {
 await boot();
-shellBox.textContent = "";
+shell.textContent = "";
 statusMode("TERMINAL");
 termSheet(true);
 await wait(250);
@@ -1228,10 +1259,8 @@ if (e !== STOP) throw e;
 return function () {
 alive = false;
 if (stopConfetti) stopConfetti();
-screen.innerHTML = fallback;
-screen.removeAttribute("aria-hidden");
+box.innerHTML = fallback;
 shellBox.innerHTML = shellFallback;
-shellBox.removeAttribute("aria-hidden");
 if (sr.parentNode) sr.parentNode.removeChild(sr);
 statusMode("NORMAL");
 statusCmd("");
@@ -1597,7 +1626,7 @@ run(topic);
 var facts = null;
 function readFacts() {
 if (facts) return facts;
-var names = Object.keys(PAGES);
+var names = Object.keys(PAGES).filter(function (n) { return n !== "resume"; });
 facts = Promise.all(names.map(function (n) { return readPage(n).catch(function () { return null; }); })).then(function (docs) {
 if (docs.indexOf(null) >= 0) facts = null;
 var pages = {};

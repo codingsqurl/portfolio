@@ -92,12 +92,12 @@ function Grid(canvas, font, maxDpr) {
 var ctx = canvas.getContext("2d");
 var small = document.createElement("canvas");
 var sctx = small.getContext("2d", { willReadFrequently: true });
-var g = { canvas: canvas, ctx: ctx, cols: 0, rows: 0, cw: 0, ch: 0, W: 0, H: 0, glyphs: null };
+var g = { canvas: canvas, ctx: ctx, cols: 0, rows: 0, cw: 0, ch: 0, W: 0, H: 0, glyphs: null, maxDpr: maxDpr || 2 };
 g.resize = function () {
 var W = canvas.clientWidth, H = canvas.clientHeight;
 if (!W || !H) return false;
 var fs = typeof font === "function" ? font(W, H) : font;
-var dpr = Math.min(maxDpr || 2, window.devicePixelRatio || 1);
+var dpr = Math.min(g.maxDpr, window.devicePixelRatio || 1);
 canvas.width = Math.round(W * dpr);
 canvas.height = Math.round(H * dpr);
 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -136,7 +136,11 @@ var boot = fx.boot == null ? 1 : fx.boot;
 var wipeRow = fx.wipe == null ? -1 : fx.wipe * (rows + 10) - 4;
 var tint = fx.tint;
 var glyphs = g.glyphs;
-var last = -1;
+var last = -1, run = "", runX = 0, runY = 0, runEnd = -1;
+function flush() {
+if (run) ctx.fillText(run, runX * cw, runY * ch);
+run = "";
+}
 ctx.clearRect(0, 0, g.W, g.H);
 if (fx.bg) {
 var from = Math.max(0, Math.floor(wipeRow));
@@ -145,7 +149,6 @@ ctx.fillRect(0, from * ch, g.W, g.H - from * ch);
 }
 for (var y = 0; y < rows; y++) {
 if (y < wipeRow - 3) continue;
-var py = y * ch;
 for (var x = 0; x < cols; x++) {
 var n = 0;
 if (amb) {
@@ -213,14 +216,21 @@ R = sr * kk / m; G = sg * kk / m; B = sb * kk / m;
 }
 }
 R = R > 255 ? 255 : R; G = G > 255 ? 255 : G; B = B > 255 ? 255 : B;
-var key = ((R >> 3) << 10) | ((G >> 3) << 5) | (B >> 3);
+var key = ((R >> 4) << 8) | ((G >> 4) << 4) | (B >> 4);
+if (key !== last || x !== runEnd || y !== runY) {
+flush();
+runX = x;
+runY = y;
 if (key !== last) {
 last = key;
-ctx.fillStyle = "rgb(" + ((R >> 3) * 8 + 4) + "," + ((G >> 3) * 8 + 4) + "," + ((B >> 3) * 8 + 4) + ")";
-}
-ctx.fillText(chr, x * cw, py);
+ctx.fillStyle = "rgb(" + ((R >> 4) * 16 + 8) + "," + ((G >> 4) * 16 + 8) + "," + ((B >> 4) * 16 + 8) + ")";
 }
 }
+run += chr;
+runEnd = x + 1;
+}
+}
+flush();
 if (g.bloom) glow();
 };
 var bloomCanvas = document.createElement("canvas");
