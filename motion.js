@@ -532,7 +532,7 @@
     viewToggle("projects", function (view) { projectGrid.classList.toggle("is-list", view === "list"); }, "list");
   }
 
-  var YEAR = ".github-panel .contrib:not(.overview):not(.activity)";
+  var YEAR = ".github-panel .contrib:not(.overview):not(.activity):not(.projects)";
   var yearFigure = $(YEAR);
 
   // ===== Everyone: the GitHub cube behind the hero =====
@@ -562,6 +562,195 @@
       sky.show(view === "2d" ? false : view);
     }, "3d");
   }
+
+  // ===== Blocks, for both 3D graphs =====
+  // A block is { day: what it stands for (with a "label"), faces: [{ points, colour }] }.
+  function darken(hex, f) {
+    var n = parseInt(hex.slice(1), 16);
+    var c = [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { return Math.round(v * f); });
+    return "rgb(" + c.join(",") + ")";
+  }
+  function paintBlocks(ctx, blocks) {
+    blocks.forEach(function (block) {
+      block.faces.forEach(function (f) {
+        ctx.fillStyle = f.colour;
+        ctx.beginPath();
+        f.points.forEach(function (pt, i) { if (i) ctx.lineTo(pt[0], pt[1]); else ctx.moveTo(pt[0], pt[1]); });
+        ctx.closePath();
+        ctx.fill();
+      });
+    });
+  }
+  function inside(x, y, pts) {
+    var is = false;
+    for (var i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      if ((pts[i][1] > y) !== (pts[j][1] > y) &&
+          x < (pts[j][0] - pts[i][0]) * (y - pts[i][1]) / (pts[j][1] - pts[i][1]) + pts[i][0]) is = !is;
+    }
+    return is;
+  }
+  // The block drawn at a point. They're painted back to front, so the last one is nearest.
+  function blockAt(blocks, x, y) {
+    for (var i = blocks.length - 1; i >= 0; i--) {
+      if (blocks[i].faces.some(function (f) { return inside(x, y, f.points); })) return blocks[i];
+    }
+    return null;
+  }
+
+  // ===== Commits by project, as 3D bars =====
+  // Months run one way and projects the other; a bar is as tall as that month's commits. The
+  // numbers come from the flat graph the server drew. Drag it (or use the arrow keys) to turn
+  // it. It only redraws when it's turned, so it costs nothing while it sits there.
+  function projectBars(figure) {
+    var cells = $$(".contrib-scroll rect", figure);
+    var canvas = document.createElement("canvas");
+    var ctx = canvas.getContext && canvas.getContext("2d");
+    if (!cells.length || !ctx) return null;
+
+    var months = cells.map(function (c) { return Number(c.dataset.month); });
+    var from = Math.min.apply(null, months);
+    var cols = Math.max.apply(null, months) - from + 1;
+    var rows = 1 + Math.max.apply(null, cells.map(function (c) { return Number(c.dataset.row); }));
+    var most = Math.max.apply(null, cells.map(function (c) { return Number(c.dataset.count); }));
+    var TALL = 4.2, HALF = 0.36;
+    var bars = cells.map(function (c) {
+      var n = Number(c.dataset.count);
+      var colour = n ? getComputedStyle(c).getPropertyValue("--bar").trim() : "#1b222c";
+      return {
+        x: Number(c.dataset.month) - from - (cols - 1) / 2,
+        z: Number(c.dataset.row) - (rows - 1) / 2,
+        h: n ? Math.max(0.15, TALL * n / most) : 0.04,
+        top: darken(colour, 1), light: darken(colour, 0.78), dark: darken(colour, 0.58),
+        label: $("title", c).textContent
+      };
+    });
+    var NAMES = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+
+    var wrap = document.createElement("div");
+    wrap.className = "contrib-3d";
+    canvas.className = "can-turn";
+    canvas.tabIndex = 0;
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", "The same graph as 3D bars. The arrow keys turn it.");
+    wrap.appendChild(canvas);
+    var hint = document.createElement("p");
+    hint.className = "projects-hint";
+    hint.setAttribute("aria-live", "polite");
+    hint.textContent = "Drag to turn it.";
+    wrap.appendChild(hint);
+    var flat = $(".contrib-scroll", figure);
+    flat.parentNode.insertBefore(wrap, flat.nextSibling);
+
+    var yaw = -0.55, pitch = 0.5;
+    var reach = Math.hypot(cols / 2, rows / 2) + 0.4; // how far the corners get as it turns
+    var drawn = [], queued = false, turned = [];
+
+    function render() {
+      queued = false;
+      var W = wrap.clientWidth;
+      if (!W) return;
+      var H = Math.round(Math.max(250, Math.min(420, W * 0.6)));
+      var dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.style.height = H + "px";
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+      var F = reach * 7;
+      // Sized for the widest and tallest it can be at any angle, so it doesn't grow and shrink.
+      var scale = Math.min((W - 24) / (2.3 * reach), (H - 44) / (2 * reach * Math.sin(0.5) + TALL));
+      var midY = H / 2 + scale * TALL * cp * 0.38;
+      var depth = function (x, z) { return x * sy + z * cy; };
+      var proj = function (x, y, z) {
+        var back = depth(x, z);
+        var k = scale * F / (F - (y * sp + back * cp));
+        return [W / 2 + (x * cy - z * sy) * k, midY - (y * cp - back * sp) * k];
+      };
+      // A side faces you if its corners run clockwise on screen.
+      var facing = function (p) {
+        return (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[1][1] - p[0][1]) * (p[2][0] - p[0][0]) < 0;
+      };
+      drawn = bars.slice().sort(function (a, b) { return depth(a.x, a.z) - depth(b.x, b.z); }).map(function (b) {
+        var x0 = b.x - HALF, x1 = b.x + HALF, z0 = b.z - HALF, z1 = b.z + HALF, h = b.h;
+        var side = function (ax, az, bx, bz, colour) {
+          return { points: [proj(ax, 0, az), proj(bx, 0, bz), proj(bx, h, bz), proj(ax, h, az)], colour: colour };
+        };
+        var faces = [side(x0, z1, x1, z1, b.dark), side(x1, z1, x1, z0, b.light),
+          side(x1, z0, x0, z0, b.dark), side(x0, z0, x0, z1, b.light)].filter(function (f) { return facing(f.points); });
+        faces.push({ points: [proj(x0, h, z0), proj(x1, h, z0), proj(x1, h, z1), proj(x0, h, z1)], colour: b.top });
+        return { day: b, faces: faces };
+      });
+      ctx.clearRect(0, 0, W, H);
+      paintBlocks(ctx, drawn);
+
+      // The months, along whichever long edge is nearest.
+      ctx.fillStyle = "#8b9199";
+      ctx.font = '13px "IBM Plex Mono", ui-monospace, Menlo, monospace';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      var edge = (cy >= 0 ? 1 : -1) * (rows / 2 + 0.35);
+      var last = null;
+      for (var m = 0; m < cols; m++) {
+        var at = proj(m - (cols - 1) / 2, 0, edge);
+        // Seen from the end they bunch up, so skip any that would overlap.
+        if (last && Math.hypot((at[0] - last[0]) / 30, (at[1] - last[1]) / 14) < 1) continue;
+        ctx.fillText(NAMES[from + m], at[0], at[1] + 8);
+        last = at;
+      }
+    }
+    function redraw() { if (!queued) { queued = true; requestAnimationFrame(render); } }
+    function turn(dx, dy) {
+      yaw += dx;
+      pitch = Math.max(0.2, Math.min(1.2, pitch + dy));
+      turned.forEach(function (fn) { fn(); });
+      redraw();
+    }
+
+    var grip = null;
+    canvas.addEventListener("pointerdown", function (e) {
+      grip = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 };
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener("pointermove", function (e) {
+      if (!grip || e.pointerId !== grip.id) return;
+      var dx = e.clientX - grip.x, dy = e.clientY - grip.y;
+      grip.x = e.clientX;
+      grip.y = e.clientY;
+      grip.moved += Math.abs(dx) + Math.abs(dy);
+      if (grip.moved > 4) turn(dx * 0.01, e.pointerType === "touch" ? 0 : dy * 0.006);
+    });
+    canvas.addEventListener("pointerup", function (e) {
+      // A tap, not a drag: say what's under the finger (a mouse gets the tooltip).
+      if (grip && grip.moved <= 4) {
+        var r = canvas.getBoundingClientRect();
+        var hit = blockAt(drawn, e.clientX - r.left, e.clientY - r.top);
+        if (hit) hint.textContent = hit.day.label;
+      }
+      grip = null;
+    });
+    canvas.addEventListener("pointercancel", function () { grip = null; });
+    canvas.addEventListener("keydown", function (e) {
+      var by = { ArrowLeft: [-0.15, 0], ArrowRight: [0.15, 0], ArrowUp: [0, -0.1], ArrowDown: [0, 0.1] }[e.key];
+      if (!by) return;
+      e.preventDefault();
+      turn(by[0], by[1]);
+    });
+    if (window.matchMedia("(pointer: coarse)").matches) hint.textContent = "Swipe to turn it. Tap a bar for its count.";
+    window.addEventListener("resize", redraw);
+    if (document.fonts) document.fonts.ready.then(redraw);
+
+    return {
+      canvas: canvas,
+      dayAt: function (x, y) { return grip && grip.moved > 4 ? null : blockAt(drawn, x, y); },
+      onTurn: function (fn) { turned.push(fn); },
+      show: function (on) { figure.classList.toggle("is-3d", on); if (on) render(); }
+    };
+  }
+  var projectFigure = $(".contrib.projects");
+  var bars = projectFigure && projectBars(projectFigure);
+  // Less motion gets the flat graph.
+  if (bars) mm.add(MOTION_OK, function () { bars.show(true); return function () { bars.show(false); }; });
 
   // ===== The contribution graph as a 3D skyline =====
   // Every day of the year is a block, as tall as that day was busy (the counts come from
@@ -601,11 +790,6 @@
 
     // GitHub's dark-theme greens; the sides are the same colour in shade.
     var TOPS = ["#1b222c", "#0e4a20", "#1f7a35", "#2ea043", "#56d364"];
-    var darken = function (hex, f) {
-      var n = parseInt(hex.slice(1), 16);
-      var c = [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { return Math.round(v * f); });
-      return "rgb(" + c.join(",") + ")";
-    };
     var FRONT = TOPS.map(function (c) { return darken(c, 0.62); });
     var SIDE = TOPS.map(function (c) { return darken(c, 0.8); });
 
@@ -654,14 +838,6 @@
 
     // Where each day was last drawn, back to front, so the one under the cursor can be found.
     var drawn = [];
-    function inside(x, y, pts) {
-      var is = false;
-      for (var i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-        if ((pts[i][1] > y) !== (pts[j][1] > y) &&
-            x < (pts[j][0] - pts[i][0]) * (y - pts[i][1]) / (pts[j][1] - pts[i][1]) + pts[i][0]) is = !is;
-      }
-      return is;
-    }
 
     // ----- The ASCII view -----
     // The year printed like terminal output: each day is a two-character block shaded by
@@ -763,15 +939,7 @@
           { points: [proj(x0, h, z0), proj(x1, h, z0), proj(x1, h, z1), proj(x0, h, z1)], colour: TOPS[d.level] }
         ] };
       });
-      drawn.forEach(function (block) {
-        block.faces.forEach(function (f) {
-          ctx.fillStyle = f.colour;
-          ctx.beginPath();
-          f.points.forEach(function (pt, i) { if (i) ctx.lineTo(pt[0], pt[1]); else ctx.moveTo(pt[0], pt[1]); });
-          ctx.closePath();
-          ctx.fill();
-        });
-      });
+      paintBlocks(ctx, drawn);
     }
 
     var booting = null;
@@ -783,12 +951,7 @@
     return {
       canvas: canvas,
       // The day drawn at a point on the canvas (the nearest one, where blocks overlap).
-      dayAt: function (x, y) {
-        for (var i = drawn.length - 1; i >= 0; i--) {
-          if (drawn[i].faces.some(function (f) { return inside(x, y, f.points); })) return drawn[i];
-        }
-        return null;
-      },
+      dayAt: function (x, y) { return blockAt(drawn, x, y); },
       show: function (on) {
         var was = showing;
         showing = on;
@@ -850,7 +1013,7 @@
 
       // The year replays: the contribution squares fill in week by week, January first.
       // Only their size animates, so the CSS twinkle (which uses opacity) carries on.
-      var graph = $(".github-panel .contrib:not(.overview):not(.activity) svg");
+      var graph = $(".github-panel .contrib:not(.overview):not(.activity):not(.projects) svg");
       if (graph) {
         var days = $$("rect", graph);
         var xs = days.map(function (d) { return parseFloat(d.getAttribute("x")) || 0; });
@@ -1103,8 +1266,9 @@
 
     // The 3D and ASCII graphs are pictures, so the drawing says which day is under the cursor.
     function overPicture(e) {
-      var r = sky.canvas.getBoundingClientRect();
-      var hit = sky.dayAt(e.clientX - r.left, e.clientY - r.top);
+      var picture = e.currentTarget === (bars && bars.canvas) ? bars : sky;
+      var r = picture.canvas.getBoundingClientRect();
+      var hit = picture.dayAt(e.clientX - r.left, e.clientY - r.top);
       if (!hit) { leave(); return; }
       var xs = [], ys = [];
       hit.faces.forEach(function (f) { f.points.forEach(function (pt) { xs.push(pt[0]); ys.push(pt[1]); }); });
@@ -1122,7 +1286,7 @@
           shape.setAttribute("fill", f.colour);
           svg.appendChild(shape);
         });
-        sky.canvas.parentNode.appendChild(svg);
+        picture.canvas.parentNode.appendChild(svg);
         if (moves) gsap.fromTo(svg, { y: 0 }, { y: -4, duration: 0.14, ease: "power2.out" });
         return function () { gsap.killTweensOf(svg); svg.remove(); };
       });
@@ -1133,10 +1297,12 @@
       svg.addEventListener("pointerover", overMark);
       svg.addEventListener("pointerleave", leave);
     });
-    if (sky) {
-      sky.canvas.addEventListener("pointermove", overPicture);
-      sky.canvas.addEventListener("pointerleave", leave);
-    }
+    var pictures = [sky, bars].filter(Boolean);
+    pictures.forEach(function (p) {
+      p.canvas.addEventListener("pointermove", overPicture);
+      p.canvas.addEventListener("pointerleave", leave);
+    });
+    if (bars) bars.onTurn(clear); // the bar has moved out from under its tooltip
     window.addEventListener("scroll", clear, { passive: true });
 
     return function () {
@@ -1145,10 +1311,10 @@
         svg.removeEventListener("pointerover", overMark);
         svg.removeEventListener("pointerleave", leave);
       });
-      if (sky) {
-        sky.canvas.removeEventListener("pointermove", overPicture);
-        sky.canvas.removeEventListener("pointerleave", leave);
-      }
+      pictures.forEach(function (p) {
+        p.canvas.removeEventListener("pointermove", overPicture);
+        p.canvas.removeEventListener("pointerleave", leave);
+      });
       window.removeEventListener("scroll", clear);
       tip.remove();
     };

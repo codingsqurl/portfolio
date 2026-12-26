@@ -5,10 +5,13 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.Month;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.time.format.TextStyle;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -65,10 +68,18 @@ final class Contributions {
     record Day(LocalDate date, int level, String label) {}
 
     /** The total, the stretch of time it covers ("2026" or "the last year"), the days, and the
-     *  activity overview (null when there's no token, since only GitHub's API has it). */
-    record Calendar(int count, String period, List<Day> days, Overview overview) {
+     *  activity overview and commits per project (null and empty when there's no token, since
+     *  only GitHub's API has them). */
+    record Calendar(int count, String period, List<Day> days, Overview overview, List<Project> projects) {
         Calendar(int count, String period, List<Day> days) {
-            this(count, period, days, null);
+            this(count, period, days, null, List.of());
+        }
+    }
+
+    /** One of my public projects, and how many commits it had in each month (January first). */
+    record Project(String name, int[] months) {
+        int total() {
+            return Arrays.stream(months).sum();
         }
     }
 
@@ -108,7 +119,9 @@ final class Contributions {
             + " totalCommitContributions totalIssueContributions totalPullRequestContributions"
             + " totalPullRequestReviewContributions"
             + " commitContributionsByRepository(maxRepositories: 100) {"
-            + " repository { nameWithOwner isPrivate } contributions { totalCount } } } } }";
+            // Each project's commits, one entry for each day it had any. 100 is GitHub's limit.
+            + " repository { nameWithOwner isPrivate }"
+            + " contributions(first: 100) { totalCount nodes { occurredAt commitCount } } } } } }";
 
     static Calendar fetchFromApi(String token, int year) throws Exception {
         String variables = "{\"login\": \"" + Projects.USER + "\", \"from\": \"" + year
@@ -155,7 +168,40 @@ final class Contributions {
         days.sort(Comparator.comparing(Day::date));
         int total = ((Double) calendar.get("totalContributions")).intValue();
         Map<String, Object> collection = (Map<String, Object>) dig(reply, "data", "user", "contributionsCollection");
-        return new Calendar(total, String.valueOf(year), days, parseOverview(collection));
+        return new Calendar(total, String.valueOf(year), days, parseOverview(collection), parseProjects(collection));
+    }
+
+    /** Commits per month for each of my own public projects, busiest first. Private repos,
+     *  other people's repos and the ones kept off the site (Projects.SKIP) are left out. */
+    @SuppressWarnings("unchecked")
+    static List<Project> parseProjects(Map<String, Object> collection) {
+        List<Project> projects = new ArrayList<>();
+        if (!(collection.get("commitContributionsByRepository") instanceof List<?> byRepo)) {
+            return projects;
+        }
+        String mine = Projects.USER + "/";
+        for (Object item : byRepo) {
+            Map<String, Object> entry = (Map<String, Object>) item;
+            Map<String, Object> repo = (Map<String, Object>) entry.get("repository");
+            if (repo == null || !Boolean.FALSE.equals(repo.get("isPrivate"))
+                    || !(repo.get("nameWithOwner") instanceof String full) || !full.startsWith(mine)
+                    || Projects.SKIP.contains(full.substring(mine.length()))
+                    || !(entry.get("contributions") instanceof Map<?, ?> contributions)
+                    || !(contributions.get("nodes") instanceof List<?> nodes)) {
+                continue;
+            }
+            int[] months = new int[12];
+            for (Object node : nodes) {
+                Map<String, Object> day = (Map<String, Object>) node;
+                // "2026-11-03T08:00:00Z": the month is the 6th and 7th letters.
+                int month = Integer.parseInt(((String) day.get("occurredAt")).substring(5, 7));
+                months[month - 1] += number(day, "commitCount");
+            }
+            projects.add(new Project(full.substring(mine.length()), months));
+        }
+        projects.removeIf(project -> project.total() == 0);
+        projects.sort(Comparator.comparingInt(Project::total).reversed().thenComparing(Project::name));
+        return projects;
     }
 
     /** The activity overview from the API reply, or null if the reply doesn't have it. */
@@ -308,9 +354,84 @@ final class Contributions {
                 + count + " " + noun + " in " + calendar.period() + "\">" + labels + squares + "</svg></div>\n"
                 + "              <p class=\"contrib-legend\" aria-hidden=\"true\">Less <span class=\"contrib-l0\"></span><span class=\"contrib-l1\"></span><span class=\"contrib-l2\"></span><span class=\"contrib-l3\"></span><span class=\"contrib-l4\"></span> More</p>\n"
                 + "            </figure>\n"
+                + projects(calendar.projects(), calendar.period(), LocalDate.now(ZoneOffset.UTC))
                 + overview(calendar.overview())
                 + activity(days, LocalDate.now(ZoneOffset.UTC))
                 + "          ";
+    }
+
+    // The projects graph: a row for each project, a square for each month, brighter with more
+    // commits. motion.js stands the same numbers up as 3D bars.
+    static final int P_WIDTH = 360;
+    static final int P_LEFT = 150;
+    static final int P_ROW = 24;
+    static final int P_TOP = 20;
+    static final int P_MAX = 8; // as many projects as there are colours in style.css
+
+    /** "Commits by project": what I worked on, month by month. Empty without data. */
+    static String projects(List<Project> all, String period, LocalDate today) {
+        List<Project> shown = all.subList(0, Math.min(P_MAX, all.size()));
+        if (shown.isEmpty()) {
+            return "";
+        }
+        // From the first month with a commit up to now (or December, for a year that's over).
+        int first = 11;
+        int last = period.equals(String.valueOf(today.getYear())) ? today.getMonthValue() - 1 : 11;
+        int most = 1;
+        for (Project project : shown) {
+            for (int month = 0; month < 12; month++) {
+                if (project.months()[month] > 0) {
+                    first = Math.min(first, month);
+                    last = Math.max(last, month);
+                    most = Math.max(most, project.months()[month]);
+                }
+            }
+        }
+        int columns = last - first + 1;
+        double step = (P_WIDTH - P_LEFT) / (double) columns;
+        // Month names every so many columns, so they don't run into each other.
+        int every = columns > 8 ? 3 : columns > 4 ? 2 : 1;
+
+        StringBuilder labels = new StringBuilder();
+        StringBuilder cells = new StringBuilder();
+        StringBuilder key = new StringBuilder();
+        for (int month = first; month <= last; month += every) {
+            labels.append(text((int) Math.round(P_LEFT + (month - first) * step), 11, "start",
+                    Month.of(month + 1).getDisplayName(TextStyle.SHORT, Locale.ENGLISH)));
+        }
+        for (int row = 0; row < shown.size(); row++) {
+            Project project = shown.get(row);
+            int y = P_TOP + row * P_ROW;
+            labels.append(text(0, y + 15, "start", project.name()));
+            for (int month = first; month <= last; month++) {
+                int count = project.months()[month];
+                String name = Month.of(month + 1).getDisplayName(TextStyle.FULL, Locale.ENGLISH);
+                String label = (count == 0 ? "No commits" : commits(count)) + " to " + project.name() + " in " + name + ".";
+                cells.append("<rect class=\"project-").append(count == 0 ? "none" : row).append("\" x=\"")
+                        .append(num(P_LEFT + (month - first) * step)).append("\" y=\"").append(y)
+                        .append("\" width=\"").append(num(step - 3)).append("\" height=\"").append(P_ROW - 3)
+                        .append("\" rx=\"2\" data-row=\"").append(row).append("\" data-month=\"").append(month)
+                        .append("\" data-count=\"").append(count).append('"');
+                if (count > 0) {
+                    cells.append(" fill-opacity=\"").append(num(0.35 + 0.65 * count / most)).append('"');
+                }
+                cells.append("><title>").append(Html.escape(label)).append("</title></rect>");
+            }
+            key.append("<li><span class=\"project-").append(row).append("\" aria-hidden=\"true\"></span><b>")
+                    .append(Html.escape(project.name())).append("</b> ").append(commits(project.total())).append("</li>");
+        }
+        return "\n"
+                + "            <figure class=\"contrib projects\">\n"
+                + "              <figcaption>Commits by project in " + period + "</figcaption>\n"
+                + "              <div class=\"contrib-scroll\"><svg viewBox=\"0 0 " + P_WIDTH + " "
+                + (P_TOP + shown.size() * P_ROW) + "\" role=\"img\" aria-label=\"Commits to each project, month by month. The totals are listed below.\">"
+                + labels + cells + "</svg></div>\n"
+                + "              <ul class=\"projects-key\">" + key + "</ul>\n"
+                + "            </figure>\n";
+    }
+
+    private static String commits(int count) {
+        return String.format(Locale.US, "%,d", count) + (count == 1 ? " commit" : " commits");
     }
 
     // The activity graph: a line of how many contributions each of the last 31 days had.

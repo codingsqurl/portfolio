@@ -3628,6 +3628,72 @@ body.ide::before {
 
 
 /* =====================================================================
+   Commits by project (2026-12-26)
+   The server draws a row of squares per project; with full motion, motion.js stands them
+   up as 3D bars you can turn (projectBars). Each project keeps its colour in both, and the
+   list underneath says which is which.
+   ===================================================================== */
+.project-0 { --bar: #58a6ff; }
+.project-1 { --bar: #fcd116; }
+.project-2 { --bar: #3fb950; }
+.project-3 { --bar: #ff7b72; }
+.project-4 { --bar: #d2a8ff; }
+.project-5 { --bar: #ff9e64; }
+.project-6 { --bar: #39c5cf; }
+.project-7 { --bar: #f778ba; }
+.projects rect { fill: var(--bar); }
+.projects rect.project-none { fill: #1b222c; }
+.contrib.projects svg:not(.day-lift) {
+  min-width: 0;
+  max-width: 640px;
+  margin-inline: auto;
+}
+.contrib.projects text {
+  font-size: 12px;
+}
+@media (max-width: 899.98px) {
+  .contrib.projects text {
+    font-size: 15.5px; /* it's drawn smaller than life on a phone */
+  }
+}
+.contrib-3d canvas.can-turn {
+  cursor: grab;
+  touch-action: pan-y; /* a finger turns it sideways and still scrolls the page up and down */
+}
+.contrib-3d canvas.can-turn:active {
+  cursor: grabbing;
+}
+.projects-hint {
+  margin: 8px 0 0;
+  min-height: 1.5em;
+  font-size: 0.8125rem;
+  color: var(--nv-dim);
+}
+.projects-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 2.4ch;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+  color: var(--nv-dim);
+}
+.projects-key b {
+  font-weight: 400;
+  color: var(--c-ink);
+}
+.projects-key span {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 0.8ch;
+  border-radius: 2px;
+  background: var(--bar);
+}
+
+
+/* =====================================================================
    Staggered blocks (2026-12-26)
    On computers and wide tablets the blocks alternate: one sits a little left of the
    middle, the next a little right. Each is narrower than the page by twice --shift, so
