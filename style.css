@@ -3343,10 +3343,6 @@ body.ide::before {
     color: var(--c-ink);
     font-size: 0.875rem;
   }
-  .ll-terminal {
-    background: var(--c-green);
-    color: #000;
-  }
   .ll-file,
   .ll-pos,
   .ll-cmd {
@@ -3577,6 +3573,40 @@ body.ide::before {
 
 
 /* =====================================================================
+   Page names in colour (2026-12-26)
+   Each page has its own colour, from the palette the code on the terminal page uses. Only
+   the letters are coloured: its tab, its big heading, and its file name in the statusline.
+   The tabs you aren't on are a shade darker, so the open one is the brightest. Every one
+   is 4.5:1 or better on the panes.
+   ===================================================================== */
+:root {
+  --page-home: var(--c-gold);
+  --page-work: #79c0ff;
+  --page-activity: #56d364;
+  --page-contact: #ff7b72;
+  --page-terminal: #d2a8ff;
+}
+.nav-links a[href="./"], [data-page="home"] { --page: var(--page-home); }
+.nav-links a[href="work"], [data-page="work"] { --page: var(--page-work); }
+.nav-links a[href="activity"], [data-page="activity"] { --page: var(--page-activity); }
+.nav-links a[href="contact"], [data-page="contact"] { --page: var(--page-contact); }
+.nav-links a[href="terminal"], .tabline-out, .ll-terminal, .term-page { --page: var(--page-terminal); }
+
+.tabline .nav-links li a,
+.tabline-out {
+  color: var(--page);
+  color: color-mix(in srgb, var(--page) 80%, var(--nv-pane));
+}
+.tabline .nav-links li a[aria-current],
+.lualine .ll-terminal,
+.ll-file,
+.ide .band h1,
+.ide.term-page .term-main h1 {
+  color: var(--page);
+}
+
+
+/* =====================================================================
    Hovers and presses (2026-12-26)
    Everything that reacts to the pointer lives here. Three rules:
    - Colours change at once. Only opacity and movement (translate, scale) are animated,
@@ -3760,12 +3790,11 @@ body.ide::before {
   .tabline .nav-links li a,
   .tabline-mail,
   .tabline-out {
-    --tab-light: var(--c-green);
+    --tab-light: var(--page);
     position: relative;
     isolation: isolate;
   }
-  .tabline-mail,
-  .tabline-out {
+  .tabline-mail {
     --tab-light: var(--c-gold);
   }
   .tabline .nav-links li a::before,
@@ -3790,12 +3819,12 @@ body.ide::before {
     scale: 1;
   }
   .tabline .nav-links li a:hover,
-  .tabline-mail:hover {
-    color: var(--c-ink);
+  .tabline-out:hover {
+    color: var(--page);
     text-decoration: none;
   }
-  .tabline-out:hover {
-    color: var(--c-gold);
+  .tabline-mail:hover {
+    color: var(--c-ink);
     text-decoration: none;
   }
   /* :terminal gets a blinking block cursor, as if you were about to press Enter. */
@@ -3805,7 +3834,7 @@ body.ide::before {
     right: 0.45ch;
     width: 0.6ch;
     height: 1.1em;
-    background: var(--c-gold);
+    background: var(--page);
     animation: term-blink 1.1s steps(1) infinite;
   }
 

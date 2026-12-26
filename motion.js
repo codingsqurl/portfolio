@@ -1017,10 +1017,10 @@
   $$(".card-links a").forEach(function (a) {
     var words = a.lastChild;
     if (!words || words.nodeType !== 3 || !/→\s*$/.test(words.nodeValue)) return;
-    words.nodeValue = words.nodeValue.replace(/→\s*$/, "");
+    words.nodeValue = words.nodeValue.replace(/\s*→\s*$/, "");
     var arrow = document.createElement("span");
     arrow.className = "link-go";
-    arrow.textContent = "→";
+    arrow.textContent = "\u00a0→"; // a space that phones' flex layout can't drop
     a.appendChild(arrow);
   });
 
