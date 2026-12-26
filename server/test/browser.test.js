@@ -1,6 +1,8 @@
-// Opens every page in a real (hidden) Chrome at phone sizes, and checks the bar at the top:
-// my name is there, in its colours, and everything fits. The Java tests can only read the
-// HTML, and the name was in the HTML all along: it was the stylesheet that hid it on phones.
+// Opens the pages in a real (hidden) Chrome and checks what you'd see:
+// - the bar at the top, at phone sizes: my name is there, in its colours, and everything
+//   fits. The Java tests can only read the HTML, and the name was in the HTML all along: it
+//   was the stylesheet that hid it on phones.
+// - the two colour schemes: the switch, and that the choice is remembered (theme.js).
 // Node talks to Chrome directly, so there's nothing to install. No Chrome: these are skipped.
 const { test, before, after } = require("node:test");
 const assert = require("node:assert");
@@ -39,7 +41,7 @@ before(async () => {
 
   // Chrome prints the address to control it at. --no-sandbox is for GitHub's test machine,
   // which doesn't allow Chrome's own; the only pages it opens are ours.
-  profile = fs.mkdtempSync(path.join(os.tmpdir(), "phone-bar-"));
+  profile = fs.mkdtempSync(path.join(os.tmpdir(), "site-browser-"));
   chrome = spawn(CHROME, ["--headless", "--no-sandbox", "--no-first-run", "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank"]);
   const port = await new Promise((done, fail) => {
     let said = "";
@@ -121,26 +123,107 @@ function problems(phone, terminal) {
   return wrong;
 }
 
+// Opens a page and waits for it, its styles and its font.
+async function open(page, width) {
+  await send("Emulation.setDeviceMetricsOverride", { width, height: 844, deviceScaleFactor: 1, mobile: width < 900 });
+  const address = `http://127.0.0.1:${site.address().port}${page}`;
+  await send("Page.navigate", { url: address });
+  await run(`(async () => {
+    while (location.href !== ${JSON.stringify(address)} || document.readyState !== "complete") await new Promise((r) => setTimeout(r, 20));
+    await document.fonts.ready;
+  })()`);
+}
+// Runs some JavaScript in the page and gives back its answer.
+async function run(expression) {
+  return (await send("Runtime.evaluate", { awaitPromise: true, returnByValue: true, userGesture: true, expression })).result.value;
+}
+
 for (const width of [320, 360, 390, 430, 768, 900, 1000]) {
   test(`my name is at the top of every page, and the bar fits, ${width}px wide`, { skip: SKIP }, async () => {
-    const phone = width < 900;
-    await send("Emulation.setDeviceMetricsOverride", { width, height: 844, deviceScaleFactor: 1, mobile: phone });
     for (const page of Object.keys(PAGES)) {
-      const address = `http://127.0.0.1:${site.address().port}${page}`;
-      await send("Page.navigate", { url: address });
-      // Wait for the page, its styles and its font, then look. The terminal page's intro
-      // covers everything while it plays, so it's taken away first.
-      const { result } = await send("Runtime.evaluate", {
-        awaitPromise: true,
-        returnByValue: true,
-        expression: `(async () => {
-          while (location.href !== ${JSON.stringify(address)} || document.readyState !== "complete") await new Promise((r) => setTimeout(r, 20));
-          await document.fonts.ready;
-          document.querySelectorAll(".ascii-intro, .cookie-banner").forEach((el) => el.remove());
-          return (${problems})(${phone}, ${page === "/terminal"});
-        })()`,
-      });
-      assert.deepStrictEqual(result.value, [], page);
+      await open(page, width);
+      // The terminal page's intro covers everything while it plays, so it's taken away first.
+      await run(`document.querySelectorAll(".ascii-intro, .cookie-banner").forEach((el) => el.remove())`);
+      assert.deepStrictEqual(await run(`(${problems})(${width < 900}, ${page === "/terminal"})`), [], page);
     }
   });
 }
+
+// What the page says about its colour scheme: which is on, the link colour that gives, what
+// the button in the statusline says, which button on the phone is pressed, and the phone
+// browser's bar.
+const SCHEME = `(() => {
+  const root = document.documentElement;
+  const shown = [...document.querySelectorAll(".ll-scheme span")].filter((el) => getComputedStyle(el).display !== "none");
+  return {
+    on: root.dataset.colorscheme,
+    accent: getComputedStyle(root).getPropertyValue("--accent").trim(),
+    says: shown.map((el) => el.textContent).join(),
+    pressed: [...document.querySelectorAll('.scheme [aria-pressed="true"]')].map((b) => b.textContent).join(),
+    bar: document.querySelector('meta[name="theme-color"]').content,
+    top: getComputedStyle(root).getPropertyValue("--nv-pane").trim(),
+  };
+})()`;
+const RASTA = { on: "rasta", accent: "#e6c02a", says: "rasta", pressed: "rasta", bar: "#0e0e0e", top: "#0e0e0e" };
+const QUIET = { on: "quiet", accent: "#d6d6d3", says: "quiet", pressed: "quiet", bar: "#0f0f0f", top: "#0f0f0f" };
+
+test("rasta is on until you switch, and quiet is remembered on every page", { skip: SKIP }, async () => {
+  await open("/", 1440);
+  await run("localStorage.clear()");
+  for (const page of Object.keys(PAGES)) {
+    await open(page, 1440);
+    assert.deepStrictEqual(await run(SCHEME), RASTA, page);
+  }
+  await run(`window.same = true; document.querySelector(".ll-scheme").click()`);
+  assert.deepStrictEqual(await run(SCHEME), QUIET);
+  assert.strictEqual(await run("window.same"), true, "the page didn't reload");
+  assert.strictEqual(await run(`document.querySelector(".scheme-said").textContent`), "colorscheme quiet");
+  for (const page of Object.keys(PAGES)) {
+    await open(page, 1440);
+    assert.deepStrictEqual(await run(SCHEME), QUIET, page);
+  }
+  await run(`document.querySelector(".ll-scheme").click()`);
+  assert.deepStrictEqual(await run(SCHEME), RASTA);
+});
+
+test("on phones the switch is in the links sheet, and big enough to tap", { skip: SKIP }, async () => {
+  for (const page of ["/", "/terminal"]) {
+    await open(page, 320);
+    await run(`document.querySelectorAll(".ascii-intro").forEach((el) => el.remove()); document.querySelector('.ll-sheet[data-sheet="links"]').click(); new Promise((r) => setTimeout(r, 400))`);
+    const wrong = await run(`[...document.querySelectorAll(".scheme button")].filter((b) => {
+      const box = b.getBoundingClientRect();
+      const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return box.width < 44 || box.height < 44 || box.right > innerWidth || top !== b;
+    }).map((b) => b.textContent)`);
+    assert.deepStrictEqual(wrong, [], page);
+    await run(`document.querySelector('[data-scheme="quiet"]').click()`);
+    assert.deepStrictEqual(await run(SCHEME), QUIET, page);
+    await run(`document.querySelector('[data-scheme="rasta"]').click()`);
+    assert.deepStrictEqual(await run(SCHEME), RASTA, page);
+  }
+});
+
+test("typing :colorscheme to the agent switches it too", { skip: SKIP }, async () => {
+  await open("/work", 1440);
+  const type = (words) => run(`document.querySelector(".agent-input input").value = ${JSON.stringify(words)};
+    document.querySelector(".agent-input").requestSubmit()`);
+  await type(":colorscheme quiet");
+  assert.deepStrictEqual(await run(SCHEME), QUIET);
+  await type("Colorscheme rasta");
+  assert.deepStrictEqual(await run(SCHEME), RASTA);
+});
+
+test("if the browser won't keep the choice, or it's nonsense, the site is rasta", { skip: SKIP }, async () => {
+  const { identifier } = await send("Page.addScriptToEvaluateOnNewDocument", {
+    source: `Object.defineProperty(window, "localStorage", { get() { throw new Error("blocked"); } })` });
+  await open("/work", 1440);
+  assert.deepStrictEqual(await run(SCHEME), RASTA);
+  await run(`document.querySelector(".ll-scheme").click()`); // still works, for this page
+  assert.deepStrictEqual(await run(SCHEME), QUIET);
+  await send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+  await open("/", 1440);
+  await run(`localStorage.setItem("colorscheme", "nonsense")`);
+  await open("/work", 1440);
+  assert.deepStrictEqual(await run(SCHEME), RASTA);
+  await run("localStorage.clear()");
+});

@@ -127,6 +127,7 @@ public final class Server {
     // The four main pages and the terminal page carry the stylesheet inside them. Each one's
     // policy names the fingerprint of exactly that text (see finish), so no other inline
     // styles can run.
+    // theme.js is inside every page as well, and allowed the same way.
     // The 404 and 500 pages keep their styles inside themselves, so they need inline styles allowed.
     static final String CSP_OWN_STYLES = CSP.replace("style-src 'self'", "style-src 'self' 'unsafe-inline'");
 
@@ -262,15 +263,15 @@ public final class Server {
     private static void sendError(HttpExchange exchange) throws IOException {
         // Whatever the failed reply had set (a type, a cache time) doesn't describe this one.
         exchange.getResponseHeaders().clear();
-        byte[] page;
+        Ready page;
         try {
-            page = read(SITE.resolve("500.html"));
+            page = ownStyles("500.html");
         } catch (RuntimeException missing) {
             send(exchange, 500, plain("Internal Server Error"), CONTENT_TYPES.get("txt"), withNoStore(Map.of()));
             return;
         }
-        send(exchange, 500, page, CONTENT_TYPES.get("html"),
-                withNoStore(Map.of("Content-Security-Policy", CSP_OWN_STYLES)));
+        send(exchange, 500, plain(page.html()), CONTENT_TYPES.get("html"),
+                withNoStore(Map.of("Content-Security-Policy", page.csp())));
     }
 
     /** Sends the right page for the address, and returns the status code it sent. */
@@ -307,8 +308,9 @@ public final class Server {
             return file(exchange, name);
         }
 
-        send(exchange, 404, read(SITE.resolve("404.html")), CONTENT_TYPES.get("html"),
-                Map.of("Content-Security-Policy", CSP_OWN_STYLES, "Cache-Control", "no-cache"));
+        Ready missing = ownStyles("404.html");
+        send(exchange, 404, plain(missing.html()), CONTENT_TYPES.get("html"),
+                Map.of("Content-Security-Policy", missing.csp(), "Cache-Control", "no-cache"));
         return 404;
     }
 
@@ -509,6 +511,8 @@ public final class Server {
      *
      * - The stylesheet goes inside the page. As a file of its own, a phone had to ask for it
      *   and wait for the answer before it could show anything.
+     * - theme.js goes inside too, before the styles, so the colours the visitor chose are
+     *   there from the first thing drawn. The policy names its fingerprint, like the styles'.
      * - The font is asked for straight away.
      * - The comments come out (see Minify), so there's less to download.
      * - Each script's address gets a fingerprint of the file (motion.js?v=...), so browsers can
@@ -524,10 +528,34 @@ public final class Server {
             String version = fingerprint(publicFile(script));
             page = page.replace("src=\"" + script + "\"", "src=\"" + script + "?v=" + version + "\"");
         }
+        page = withTheme(page, "theme.js");
         String etag = "\"" + sha256(page.getBytes(StandardCharsets.UTF_8)).substring(0, 16) + "\"";
-        String csp = CSP.replace("style-src 'self'", "style-src 'self' 'sha256-"
-                + Base64.getEncoder().encodeToString(digest(css.getBytes(StandardCharsets.UTF_8))) + "'");
+        String csp = allowTheme(CSP).replace("style-src 'self'", "style-src 'self' " + allowed(css));
         return new Ready(page, etag, csp);
+    }
+
+    /** The 404 or 500 page, which has its own styles in it already and only needs theme.js. */
+    static Ready ownStyles(String file) {
+        String page = withTheme(new String(read(SITE.resolve(file)), StandardCharsets.UTF_8), "/theme.js");
+        return new Ready(page, null, allowTheme(CSP_OWN_STYLES));
+    }
+
+    private static String theme() {
+        return new String(publicFile("theme.js"), StandardCharsets.UTF_8);
+    }
+
+    private static String withTheme(String page, String address) {
+        return page.replace("<script src=\"" + address + "\"></script>", "<script>" + theme() + "</script>");
+    }
+
+    /** The policy, also letting theme.js run from inside the page: that exact text and no other. */
+    private static String allowTheme(String policy) {
+        return policy.replace("script-src 'self'", "script-src 'self' " + allowed(theme()));
+    }
+
+    /** How a policy names a piece of a page: by its fingerprint. */
+    private static String allowed(String text) {
+        return "'sha256-" + Base64.getEncoder().encodeToString(digest(text.getBytes(StandardCharsets.UTF_8))) + "'";
     }
 
     static final String[] SCRIPTS =

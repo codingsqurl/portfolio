@@ -14,7 +14,7 @@ in all of them; a test fails if they stop matching.
 
 - Serves the pages, plus an explicit list of public files. Nothing else in the repo is reachable.
 - Fills the work page with cards for my public GitHub repos (the home page gets the newest three), refreshed every 10 minutes.
-- Draws my GitHub contribution graph for the current year (January to December, like picking the year on my GitHub profile) in GitHub's own colours, refreshed every 10 minutes. With a `GITHUB_TOKEN` that has the `read:user` permission it includes private work, so it matches my profile exactly. `./run.sh` uses my `gh` login for that automatically; on Fly.io, set it with `fly secrets set GITHUB_TOKEN=...` (a classic token with only `read:user`).
+- Draws my GitHub contribution graph for the current year (January to December, like picking the year on my GitHub profile) in the site's own green, refreshed every 10 minutes. With a `GITHUB_TOKEN` that has the `read:user` permission it includes private work, so it matches my profile exactly. `./run.sh` uses my `gh` login for that automatically; on Fly.io, set it with `fly secrets set GITHUB_TOKEN=...` (a classic token with only `read:user`).
 - Runs every request through a firewall (`server/src/portfolio/Firewall.java`) that blocks floods, scanners and anything that isn't a plain page visit.
 - Never makes a visitor wait for GitHub: they get the copy there is, and a fresh one is made in the background.
 - Sends the security headers and caching rules with every response.
@@ -33,6 +33,11 @@ Run `./run.sh dev`, open http://127.0.0.1:8000, and refresh after each save.
 After changing `resume.html`, run `./run.sh resume` to print it to `resume.pdf` again (it needs
 Chrome). The share picture, `og-image.png`, is a picture of `art/og-image.html`. Anything marked
 `TODO` in a comment is waiting for a fact from me; visitors never see those.
+
+The colours are all at the top of `style.css`, once for each colour scheme: `rasta` (the one
+visitors get) and `quiet`. `theme.js` switches them and remembers the choice in the browser.
+The switch is in the statusline on computers and in the links sheet on phones, or type
+`:colorscheme quiet` to the agent.
 
 ## Run the real server locally
 
@@ -101,8 +106,8 @@ requests, so they cover:
 
 - That pages never wait for GitHub, and keep the last good data if it goes down
 - The agent, both the built-in answers and the optional AI (these need Node)
-- The top of every page in a real Chrome at phone sizes: my name shows and everything fits
-  (needs Node and Chrome)
+- The pages in a real Chrome: my name shows and the top bar fits at phone sizes, and the
+  colour schemes switch and are remembered (needs Node and Chrome)
 
 They never call GitHub, so they work offline. They also run on every pull request
 (`.github/workflows/test.yml`).

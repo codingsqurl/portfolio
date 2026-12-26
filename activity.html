@@ -32,7 +32,7 @@
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
     <!-- Tints the phone's browser bar to match the page. -->
-    <meta name="theme-color" content="#000000">
+    <meta name="theme-color" content="#0e0e0e">
     <!-- Open Graph: the title, text and picture shown when someone shares your link
          in iMessage, Discord, LinkedIn and so on. These must be full web addresses,
          so update them if you move to your own domain. -->
@@ -47,6 +47,9 @@
     <meta property="og:image:alt" content="Hi, I'm coding_squrl. I build real software for real small businesses, from the terminal to the web. Shown as a file open in Neovim, with a squirrel at a laptop.">
     <!-- Tells X (Twitter) to show the big picture version of the preview. -->
     <meta name="twitter:card" content="summary_large_image">
+    <!-- Which of the two colour schemes is on. It has no "defer": it has to run before
+         anything is drawn, or the wrong colours would flash by. The server puts it in the page. -->
+    <script src="theme.js"></script>
     <!-- This connects our CSS file, which controls how everything looks. -->
     <link rel="stylesheet" href="style.css">
     <!-- Animations: GSAP (a well-known animation library), kept on this site rather than
@@ -273,12 +276,21 @@
           </a>
         </li>
       </ul>
+      <!-- Phones: the colour scheme. On computers it's in the statusline. (theme.js) -->
+      <div class="scheme" role="group" aria-label="Colorscheme">
+        <span class="scheme-label" aria-hidden="true">:colorscheme</span>
+        <button type="button" data-scheme="rasta" aria-pressed="true">rasta</button>
+        <button type="button" data-scheme="quiet" aria-pressed="false">quiet</button>
+      </div>
     </nav>
 
     <!-- The email bar: pinned just above the statusline on computers, so my email never
          scrolls away. Phones only have room for one bar, so there it's hidden, and my email
          is with the tabs at the top, in the contact section and in the footer. -->
     <p class="mail-bar"><span class="mail-bar-label" aria-hidden="true">:email</span> <a href="mailto:squrl@codingsqurl.com">squrl@codingsqurl.com</a></p>
+
+    <!-- Tells screen readers when the colour scheme changes. -->
+    <p class="scheme-said visually-hidden" role="status"></p>
 
     <!-- The statusline (lualine). Mode, branch and file on the left; the open-to-work
          light, a live clock and how far down you are on the right. On phones it's four
@@ -289,6 +301,7 @@
       <span class="ll-branch" aria-hidden="true">main</span>
       <span class="ll-file" aria-hidden="true">activity.md</span>
       <span class="ll-open" aria-hidden="true"><span class="status-dot"></span>open to work</span>
+      <button class="ll-scheme" type="button" data-scheme="other" title="Switch between rasta and quiet">colorscheme <span class="for-rasta">rasta</span><span class="for-quiet">quiet</span></button>
       <span class="nav-clock" aria-hidden="true"></span>
       <span class="ll-pos" aria-hidden="true">Top</span>
       <a class="ll-link" href="#tabs">pages</a>

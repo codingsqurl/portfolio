@@ -14,7 +14,7 @@ import java.time.LocalDate;
  * graph. Then it adjusts the pages for their new home:
  *
  * - Pages can't send headers, so the no-scripts security policy goes in a
- *   meta tag instead, with the fingerprint of the styles inside that page. (frame-ancestors only works as a header, so it's left out.)
+ *   meta tag instead, with the fingerprints of the styles and theme.js inside that page. (frame-ancestors only works as a header, so it's left out.)
  * - Every full address (link previews, the canonical address, the structured data,
  *   the sitemap and robots.txt) points at wherever this copy is going.
  * - A CNAME file names the custom domain (codingsqurl.com) for GitHub Pages.
@@ -55,8 +55,7 @@ public final class Snapshot {
         Files.writeString(out.resolve("terminal.html"), forPages(Server.finish(terminal), base),
                 StandardCharsets.UTF_8);
 
-        String notFound = Files.readString(Server.SITE.resolve("404.html"), StandardCharsets.UTF_8);
-        Files.writeString(out.resolve("404.html"), notFoundForPages(Minify.html(notFound), base), StandardCharsets.UTF_8);
+        Files.writeString(out.resolve("404.html"), notFoundForPages(Server.ownStyles("404.html"), base), StandardCharsets.UTF_8);
 
         String robots = Files.readString(Server.SITE.resolve("robots.txt"), StandardCharsets.UTF_8);
         Files.writeString(out.resolve("robots.txt"), robots.replace(HOME, base), StandardCharsets.UTF_8);
@@ -99,10 +98,10 @@ public final class Snapshot {
     }
 
     /** The 404 page, adjusted for GitHub Pages: its links get the site's folder, if it has one. */
-    static String notFoundForPages(String page, String base) {
+    static String notFoundForPages(Server.Ready page, String base) {
         String folder = URI.create(base).getPath();
-        return page
-                .replace("<meta charset=\"UTF-8\">", "<meta charset=\"UTF-8\">\n    " + cspMeta(Server.CSP_OWN_STYLES))
+        return Minify.html(page.html())
+                .replace("<meta charset=\"UTF-8\">", "<meta charset=\"UTF-8\">\n    " + cspMeta(page.csp()))
                 .replace("href=\"/favicon.svg\"", "href=\"" + folder + "favicon.svg\"")
                 .replace("src=\"/ascii.js\"", "src=\"" + folder + "ascii.js\"")
                 .replace("href=\"/\"", "href=\"" + folder + "\"");

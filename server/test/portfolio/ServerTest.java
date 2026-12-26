@@ -39,17 +39,21 @@ final class ServerTest {
             }
         });
 
-        test("each page's security policy allows exactly the styles inside it, and no others", () -> {
-            for (String path : new String[] {"/", "/work", "/activity", "/contact", "/terminal"}) {
+        test("each page's security policy allows exactly the styles and the one script inside it, and no others", () -> {
+            for (String path : new String[] {"/", "/work", "/activity", "/resume", "/contact", "/terminal"}) {
                 Client.Reply page = Client.get(path);
                 String html = page.text();
-                String css = html.substring(html.indexOf("<style>") + 7, html.indexOf("</style>"));
-                String hash = java.util.Base64.getEncoder().encodeToString(
-                        java.security.MessageDigest.getInstance("SHA-256").digest(css.getBytes(StandardCharsets.UTF_8)));
-                String policy = Server.CSP.replace("style-src 'self'", "style-src 'self' 'sha256-" + hash + "'");
+                String policy = Server.CSP
+                        .replace("style-src 'self'", "style-src 'self' " + fingerprint(html, "<style>", "</style>"))
+                        .replace("script-src 'self'", "script-src 'self' " + fingerprint(html, "<script>", "</script>"));
                 equal(policy, page.header("Content-Security-Policy"));
                 lacks(policy, "unsafe-inline");
                 equal(2, html.split("<style", -1).length);
+                equal(2, html.split("<script>", -1).length);
+                // The colours are chosen before there's anything to draw, or the wrong ones would flash.
+                contains(html, "<script>" + new String(Server.publicFile("theme.js"), StandardCharsets.UTF_8) + "</script>");
+                isTrue(html.indexOf("<script>") < html.indexOf("<style>"), "theme.js is above the styles");
+                isTrue(html.indexOf("theme-color") < html.indexOf("<script>"), "theme.js can find the browser bar's colour");
                 // A browser that kept its copy takes the policy from the 304, so it has to match too.
                 equal(policy, Client.get(path, "If-None-Match: " + page.header("ETag")).header("Content-Security-Policy"));
             }
@@ -218,7 +222,8 @@ final class ServerTest {
             isTrue(terminal.text().matches("(?s).*<script src=\"motion\\.js\\?v=[0-9a-f]{8}\" defer></script>.*"), "motion.js script");
             isTrue(terminal.text().matches("(?s).*<script src=\"ascii\\.js\\?v=[0-9a-f]{8}\" defer></script>.*"), "ascii.js script");
             isTrue(terminal.text().matches("(?s).*<script src=\"brain\\.js\\?v=[0-9a-f]{8}\" defer></script>.*"), "brain.js script");
-            equal(5, terminal.text().split("<script", -1).length - 1);
+            // And theme.js, which is inside the page.
+            equal(6, terminal.text().split("<script", -1).length - 1);
             lacks(terminal.text(), "<script src=\"http");
         });
 
@@ -269,7 +274,8 @@ final class ServerTest {
             Client.Reply missing = Client.get("/nope");
             equal(404, missing.status());
             contains(missing.text(), "<title>Page not found");
-            equal(Server.CSP_OWN_STYLES, missing.header("Content-Security-Policy"));
+            equal(Server.CSP_OWN_STYLES.replace("script-src 'self'", "script-src 'self' " + fingerprint(missing.text(), "<script>", "</script>")),
+                    missing.header("Content-Security-Policy"));
             contains(Server.CSP_OWN_STYLES, "style-src 'self' 'unsafe-inline'");
         });
 
@@ -302,7 +308,9 @@ final class ServerTest {
                 equal("nosniff", broken.header("X-Content-Type-Options"));
                 contains(broken.text(), "<title>Something broke");
                 lacks(broken.text(), "secret detail");
-                lacks(broken.text(), "<script");
+                // It can't count on any other file loading. theme.js is inside it.
+                lacks(broken.text(), "<script src");
+                contains(broken.header("Content-Security-Policy"), fingerprint(broken.text(), "<script>", "</script>"));
             } finally {
                 Server.router = real;
             }
@@ -371,5 +379,13 @@ final class ServerTest {
         int start = page.indexOf("<nav class=\"links-pane\"");
         isTrue(start >= 0, "the home page has the links pane");
         return page.substring(start, page.indexOf("</nav>", start));
+    }
+
+    /** How a security policy names the text between two tags: by its fingerprint. */
+    private static String fingerprint(String html, String open, String close) throws Exception {
+        int from = html.indexOf(open) + open.length();
+        String text = html.substring(from, html.indexOf(close, from));
+        return "'sha256-" + java.util.Base64.getEncoder().encodeToString(
+                java.security.MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8))) + "'";
     }
 }
