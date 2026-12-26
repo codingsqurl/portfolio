@@ -2,22 +2,26 @@
 # It has two steps: compile the Java code with the full JDK, then copy just the
 # result into a much smaller image that can only run Java, not build it.
 
+# Both images are pinned: the tag says which Java this is, and the sha256 is a fingerprint of the
+# exact image, so a deploy can never quietly get a different one. Dependabot opens a pull
+# request when there's a newer one (.github/dependabot.yml). Update the two together.
+
 # ---------- Step 1: compile ----------
-FROM eclipse-temurin:21-jdk-alpine AS build
+FROM eclipse-temurin:21.0.13.1_2-jdk-alpine@sha256:c07bb82e004a166b5d3d63b84ad70e2e822f228505e2e0c0b8dfdc2890d22f13 AS build
 WORKDIR /build
 COPY server/src/ src/
 RUN javac -d classes --release 21 $(find src -name '*.java')
 
 # ---------- Step 2: the image that actually runs ----------
 # The JRE ("Java runtime") has no compiler, so there are fewer programs inside to exploit.
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:21.0.13.1_2-jre-alpine@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70
 
 WORKDIR /srv
 
 # Only the compiled server and the public site files go in. Notes like README.md
 # and the checklists never reach the live server, and neither does the source code.
 COPY --from=build /build/classes/ classes/
-COPY index.html work.html activity.html contact.html terminal.html 404.html ./
+COPY index.html work.html activity.html contact.html terminal.html 404.html 500.html ./
 COPY style.css consent.js motion.js ascii.js brain.js gsap.min.js ScrollTrigger.min.js ./
 COPY favicon.svg og-image.png squirrel.png space-grotesk.woff2 plex-mono.woff2 robots.txt sitemap.xml ./
 

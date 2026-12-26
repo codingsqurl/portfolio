@@ -6,20 +6,26 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.GZIPOutputStream;
 
 /**
@@ -47,6 +53,8 @@ public final class Server {
     // The number is how many seconds a browser may keep its copy.
     static final Map<String, Integer> PUBLIC_FILES = Map.ofEntries(
             Map.entry("style.css", 60 * 10),           // 10 minutes (the pages carry their own copy, see finish)
+            // The pages ask for the scripts by fingerprint, and those are kept for a year (see
+            // file). These times are for any other address, like the 404 page's ascii.js.
             Map.entry("consent.js", 60 * 60),          // 1 hour, so fixes reach visitors quickly
             Map.entry("motion.js", 60 * 60),           // 1 hour
             Map.entry("ascii.js", 60 * 60),            // 1 hour (the ASCII art)
@@ -104,8 +112,8 @@ public final class Server {
     // The four main pages and the terminal page carry the stylesheet inside them. Each one's
     // policy names the fingerprint of exactly that text (see finish), so no other inline
     // styles can run.
-    // The 404 page keeps its styles inside itself, so it also needs inline styles allowed.
-    static final String CSP_404 = CSP.replace("style-src 'self'", "style-src 'self' 'unsafe-inline'");
+    // The 404 and 500 pages keep their styles inside themselves, so they need inline styles allowed.
+    static final String CSP_OWN_STYLES = CSP.replace("style-src 'self'", "style-src 'self' 'unsafe-inline'");
 
     static final Map<String, String> SECURITY_HEADERS = orderedMap(
             "Content-Security-Policy", CSP,
@@ -115,8 +123,8 @@ public final class Server {
             "Cross-Origin-Opener-Policy", "same-origin",
             // Stop other sites embedding this site's files (images, CSS) from their pages.
             "Cross-Origin-Resource-Policy", "same-origin",
-            // includeSubDomains covers any sub.codingsqurl.fly.dev too. Add "; preload" only once
-            // a custom apex domain (codingsqurl.com) is live and you submit it to hstspreload.org.
+            // includeSubDomains covers everything under codingsqurl.com, so any subdomain has to work
+            // on https too. Add "; preload" only once you submit the domain to hstspreload.org.
             "Strict-Transport-Security", "max-age=31536000; includeSubDomains");
 
     // Text responses at least this big are squashed before sending, so pages download faster.
@@ -174,10 +182,19 @@ public final class Server {
         // A lightweight thread for each request, so one slow visitor can't hold up the rest.
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         server.start();
+        // Fetch from GitHub now, so it's likely ready by the time the first visitor arrives.
+        if (!DEV) Live.PAGES.refreshIfStale();
         return server;
     }
 
+    /** Decides what to send. It's a field so the tests can swap in one that breaks. */
+    interface Router {
+        int route(HttpExchange exchange) throws IOException;
+    }
+    static volatile Router router = Server::route;
+
     static void handle(HttpExchange exchange) {
+        long started = System.nanoTime();
         int status = 500;
         try {
             Firewall.Refusal refusal = Firewall.check(exchange);
@@ -186,22 +203,59 @@ public final class Server {
                 send(exchange, status, plain(refusal.message()), CONTENT_TYPES.get("txt"),
                         withNoStore(refusal.headers()));
             } else {
-                status = route(exchange);
+                status = router.route(exchange);
             }
         } catch (Exception error) {
-            System.err.println("error handling " + exchange.getRequestURI() + ": " + error);
+            status = 500;
+            // The whole stack trace, so the log says where it broke and not just that it did.
+            logError("error handling " + printable(exchange.getRequestURI().toString()), error);
             try {
-                send(exchange, 500, plain("Internal Server Error"), CONTENT_TYPES.get("txt"), Map.of());
+                sendError(exchange);
             } catch (IOException ignored) {
-                // The visitor has already gone.
+                // The visitor has already gone, or the reply had already started.
             }
         } finally {
             exchange.close();
             if (!QUIET) {
-                System.out.println(Firewall.clientIp(exchange) + " \"" + exchange.getRequestMethod() + " "
-                        + exchange.getRequestURI().getRawPath() + "\" " + status);
+                System.out.println(logLine(Instant.now(), Firewall.clientIp(exchange), exchange.getRequestMethod(),
+                        exchange.getRequestURI().getRawPath(), status, (System.nanoTime() - started) / 1_000_000,
+                        exchange.getRequestHeaders().getFirst("User-Agent")));
             }
         }
+    }
+
+    /** One line for the log: when, who, what they asked for, the answer, how long it took, and with what. */
+    static String logLine(Instant when, String ip, String method, String path, int status, long millis, String userAgent) {
+        return when.truncatedTo(ChronoUnit.MILLIS) + " " + ip + " \"" + method + " " + printable(path) + "\" " + status
+                + " " + millis + "ms \"" + printable(userAgent == null ? "-" : userAgent) + "\"";
+    }
+
+    /** Visitors choose this text, so it can't be allowed to fake log lines, or fill the log. */
+    static String printable(String text) {
+        String safe = String.valueOf(text).replaceAll("[^\\x20-\\x7e]", "?").replace('"', '\'');
+        return safe.length() <= 300 ? safe : safe.substring(0, 300) + "...";
+    }
+
+    static void logError(String what, Exception error) {
+        if (QUIET) return;
+        StringWriter trace = new StringWriter();
+        error.printStackTrace(new PrintWriter(trace, true));
+        System.err.println(Instant.now().truncatedTo(ChronoUnit.MILLIS) + " " + what + "\n" + trace.toString().stripTrailing());
+    }
+
+    /** The "something broke" page. If even that can't be read, a plain line of text will do. */
+    private static void sendError(HttpExchange exchange) throws IOException {
+        // Whatever the failed reply had set (a type, a cache time) doesn't describe this one.
+        exchange.getResponseHeaders().clear();
+        byte[] page;
+        try {
+            page = read(SITE.resolve("500.html"));
+        } catch (RuntimeException missing) {
+            send(exchange, 500, plain("Internal Server Error"), CONTENT_TYPES.get("txt"), withNoStore(Map.of()));
+            return;
+        }
+        send(exchange, 500, page, CONTENT_TYPES.get("html"),
+                withNoStore(Map.of("Content-Security-Policy", CSP_OWN_STYLES)));
     }
 
     /** Sends the right page for the address, and returns the status code it sent. */
@@ -224,17 +278,63 @@ public final class Server {
         if (path.equals("/terminal")) {
             return terminal(exchange);
         }
+        String home = pageMeant(path);
+        if (home != null) {
+            // Send them to the page's one real address, keeping anything after the "?".
+            String query = exchange.getRequestURI().getRawQuery();
+            send(exchange, 301, plain("Moved to " + home), CONTENT_TYPES.get("txt"),
+                    Map.of("Location", query == null ? home : home + "?" + query, "Cache-Control", "public, max-age=3600"));
+            return 301;
+        }
 
-        String name = path.substring(1);
+        String name = path.isEmpty() ? "" : path.substring(1);
         if (PUBLIC_FILES.containsKey(name)) {
-            send(exchange, 200, publicFile(name), contentType(name),
-                    Map.of("Cache-Control", DEV ? "no-cache" : "public, max-age=" + PUBLIC_FILES.get(name)));
-            return 200;
+            return file(exchange, name);
         }
 
         send(exchange, 404, read(SITE.resolve("404.html")), CONTENT_TYPES.get("html"),
-                Map.of("Content-Security-Policy", CSP_404, "Cache-Control", "no-cache"));
+                Map.of("Content-Security-Policy", CSP_OWN_STYLES, "Cache-Control", "no-cache"));
         return 404;
+    }
+
+    /** The page someone meant by /work/ or /work.html (or /index.html), or null if there isn't one. */
+    static String pageMeant(String path) {
+        String plain = path.replaceFirst("(/|\\.html)$", "");
+        if (plain.equals("/index")) return "/";
+        boolean page = plain.length() > 1 && (PAGES.containsKey(plain) || plain.equals("/terminal"));
+        return page && !plain.equals(path) ? plain : null;
+    }
+
+    /**
+     * Sends one of the public files. An address with the file's current fingerprint in it
+     * (motion.js?v=1a2b3c4d) always means exactly these contents, so browsers can keep it for
+     * a year. Any other address is kept for the time in PUBLIC_FILES, and after that the ETag
+     * lets the browser ask "has it changed?" instead of downloading it again.
+     */
+    static int file(HttpExchange exchange, String name) throws IOException {
+        byte[] body = publicFile(name);
+        String version = fingerprint(body);
+        String cache = DEV ? "no-cache"
+                : ("v=" + version).equals(exchange.getRequestURI().getRawQuery()) ? "public, max-age=31536000, immutable"
+                : "public, max-age=" + PUBLIC_FILES.get(name);
+        Map<String, String> headers = Map.of("Cache-Control", cache, "ETag", "\"" + version + "\"");
+        if (unchanged(exchange, headers.get("ETag"))) {
+            send(exchange, 304, null, null, headers);
+            return 304;
+        }
+        send(exchange, 200, body, contentType(name), headers);
+        return 200;
+    }
+
+    /** Whether the browser already has this version. It may list several, and mark them W/ for "weak". */
+    static boolean unchanged(HttpExchange exchange, String etag) {
+        String has = exchange.getRequestHeaders().getFirst("If-None-Match");
+        if (has == null) return false;
+        for (String one : has.split(",")) {
+            String tag = one.strip();
+            if (tag.equals("*") || tag.equals(etag) || tag.equals("W/" + etag)) return true;
+        }
+        return false;
     }
 
     // ---------- The pages ----------
@@ -246,56 +346,112 @@ public final class Server {
         return Projects.insertCards(page, file.equals("index.html") ? Projects.newest(repos) : repos);
     }
 
+    /** Where the live data comes from. The real one is GitHub; the tests use pretend ones. */
+    interface Source {
+        List<Map<String, Object>> repos() throws Exception;
+        Contributions.Calendar calendar() throws Exception;
+    }
+    static final Source GITHUB = new Source() {
+        public List<Map<String, Object>> repos() throws Exception { return Projects.fetchRepos(); }
+        public Contributions.Calendar calendar() throws Exception { return Contributions.fetchCalendar(); }
+    };
+
     /**
      * Keeps a ready-made copy of every page, with fresh project cards, the
-     * contribution graph and the stylesheet filled in, and rebuilds
-     * them when they get stale. They're rebuilt together, so one visit to GitHub
-     * covers them all.
+     * contribution graph and the stylesheet filled in. They're rebuilt together, so one
+     * visit to GitHub covers them all.
+     *
+     * Nobody ever waits for GitHub. When the copies get stale, whoever asks next gets the
+     * copy there is, straight away, and a new one is made in the background for the visitors
+     * after them ("stale while revalidate"). If GitHub can't be reached, the last good answer
+     * stays up; before there's been one, it's the cards and graph saved in the HTML files.
      */
     static final class LivePages {
-        private final Map<String, Ready> ready = new HashMap<>();
-        private long nextRefresh = 0;
+        private final Source source; // null means never ask: just use what's in the files
+        private final long refreshNanos;
+        private final long retryNanos;
+        private volatile Map<String, Ready> ready;
+        private volatile long nextRefresh;
+        private final AtomicBoolean refreshing = new AtomicBoolean();
+        // GitHub's last good answers. Only the one background refresh at a time touches these.
+        private List<Map<String, Object>> repos;
+        private Contributions.Calendar calendar;
 
-        synchronized Ready get(String path) {
-            if (DEV || ready.isEmpty() || System.nanoTime() >= nextRefresh) {
-                rebuild();
+        LivePages(Source source, long refreshSeconds, long retrySeconds) {
+            this.source = source;
+            this.refreshNanos = refreshSeconds * 1_000_000_000L;
+            this.retryNanos = retrySeconds * 1_000_000_000L;
+            this.ready = build();
+            this.nextRefresh = System.nanoTime(); // due straight away
+        }
+
+        Ready get(String path) {
+            if (DEV) {
+                return build().get(path);
             }
+            refreshIfStale();
             return ready.get(path);
         }
 
-        private void rebuild() {
-            Map<String, String> html = new HashMap<>();
-            PAGES.forEach((path, file) ->
-                    html.put(path, new String(read(SITE.resolve(file)), StandardCharsets.UTF_8)));
-            nextRefresh = System.nanoTime() + REFRESH * 1_000_000_000L;
-
-            if (!OFFLINE && !DEV) {
+        /** Starts a refresh in the background if one is due and nobody has started it yet. */
+        void refreshIfStale() {
+            if (System.nanoTime() - nextRefresh < 0 || !refreshing.compareAndSet(false, true)) {
+                return;
+            }
+            Thread.ofVirtual().start(() -> {
+                boolean worked = false;
                 try {
-                    var repos = Projects.fetchRepos();
-                    html.replaceAll((path, page) -> withCards(PAGES.get(path), page, repos));
+                    worked = refresh();
                 } catch (Exception error) {
-                    // Keep the cards saved in the files and try GitHub again soon.
-                    System.err.println("couldn't reach GitHub (" + error + "), using the saved project cards");
-                    nextRefresh = System.nanoTime() + RETRY * 1_000_000_000L;
+                    logError("couldn't rebuild the pages, so the old ones stay up", error);
+                } finally {
+                    nextRefresh = System.nanoTime() + (worked ? refreshNanos : retryNanos);
+                    refreshing.set(false);
+                }
+            });
+        }
+
+        /** Asks GitHub, rebuilds the pages, and says whether GitHub answered everything. */
+        private boolean refresh() {
+            boolean worked = true;
+            if (source != null) {
+                try {
+                    repos = source.repos();
+                } catch (Exception error) {
+                    worked = false;
+                    logError("couldn't reach GitHub, so the last project cards stay up", error);
                 }
                 try {
-                    var calendar = Contributions.fetchCalendar();
-                    html.replaceAll((path, page) -> Contributions.insertGraph(page, calendar));
+                    calendar = source.calendar();
                 } catch (Exception error) {
-                    // Keep the graph saved in activity.html and try again soon.
-                    System.err.println("couldn't load the contribution graph (" + error + "), using the saved one");
-                    nextRefresh = System.nanoTime() + RETRY * 1_000_000_000L;
+                    worked = false;
+                    logError("couldn't load the contribution graph, so the last one stays up", error);
                 }
             }
+            ready = build();
+            return worked;
+        }
 
-            html.forEach((path, page) -> ready.put(path, finish(page)));
+        private Map<String, Ready> build() {
+            Map<String, Ready> built = new HashMap<>();
+            PAGES.forEach((path, file) -> {
+                String page = new String(read(SITE.resolve(file)), StandardCharsets.UTF_8);
+                if (repos != null) page = withCards(file, page, repos);
+                if (calendar != null) page = Contributions.insertGraph(page, calendar);
+                built.put(path, finish(page));
+            });
+            return Map.copyOf(built);
         }
     }
 
-    static final LivePages LIVE_PAGES = new LivePages();
+    /** The one copy the server uses. In a class of its own so it's made when it's first needed,
+     *  after everything it's built from (the scripts' list, the policy) is ready. */
+    private static final class Live {
+        static final LivePages PAGES = new LivePages(OFFLINE || DEV ? null : GITHUB, REFRESH, RETRY);
+    }
 
     static int page(HttpExchange exchange, String path) throws IOException {
-        return sendPage(exchange, LIVE_PAGES.get(path));
+        return sendPage(exchange, Live.PAGES.get(path));
     }
 
     static int sendPage(HttpExchange exchange, Ready ready) throws IOException {
@@ -303,7 +459,7 @@ public final class Server {
         // If nothing changed, we answer "304 Not Modified" and it reuses its copy.
         Map<String, String> headers = Map.of("Cache-Control", "no-cache", "ETag", ready.etag(),
                 "Content-Security-Policy", ready.csp());
-        if (ready.etag().equals(exchange.getRequestHeaders().getFirst("If-None-Match"))) {
+        if (unchanged(exchange, ready.etag())) {
             send(exchange, 304, null, null, headers);
             return 304;
         }
@@ -340,8 +496,8 @@ public final class Server {
      *   and wait for the answer before it could show anything.
      * - The font is asked for straight away.
      * - The comments come out (see Minify), so there's less to download.
-     * - Each script's address gets a fingerprint of the file (motion.js?v=...). Browsers keep
-     *   scripts for an hour, so without it a fresh page could run with yesterday's motion.js.
+     * - Each script's address gets a fingerprint of the file (motion.js?v=...), so browsers can
+     *   keep it for a year and still get the new one the moment it changes (see file).
      *
      * The project cards and the graph have to be in already, since they find their place by
      * the page's comments.
@@ -349,14 +505,22 @@ public final class Server {
     static Ready finish(String page) {
         String css = new String(publicFile("style.css"), StandardCharsets.UTF_8);
         page = Minify.html(page).replace(STYLE_LINK, FONT_PRELOAD + "\n    <style>" + css + "</style>");
-        for (String script : new String[] {"motion.js", "ascii.js", "brain.js", "consent.js"}) {
-            String version = sha256(read(SITE.resolve(script))).substring(0, 8);
+        for (String script : SCRIPTS) {
+            String version = fingerprint(publicFile(script));
             page = page.replace("src=\"" + script + "\"", "src=\"" + script + "?v=" + version + "\"");
         }
         String etag = "\"" + sha256(page.getBytes(StandardCharsets.UTF_8)).substring(0, 16) + "\"";
         String csp = CSP.replace("style-src 'self'", "style-src 'self' 'sha256-"
                 + Base64.getEncoder().encodeToString(digest(css.getBytes(StandardCharsets.UTF_8))) + "'");
         return new Ready(page, etag, csp);
+    }
+
+    static final String[] SCRIPTS =
+            {"gsap.min.js", "ScrollTrigger.min.js", "motion.js", "ascii.js", "brain.js", "consent.js"};
+
+    /** A short code that changes whenever the contents do. */
+    static String fingerprint(byte[] body) {
+        return sha256(body).substring(0, 8);
     }
 
     /** A public file as it's sent: the site's own styles and scripts go without their comments. */
@@ -404,7 +568,7 @@ public final class Server {
         if (text) {
             headers.set("Vary", "Accept-Encoding");
             String accepts = exchange.getRequestHeaders().getFirst("Accept-Encoding");
-            if (body.length >= GZIP_MIN_SIZE && accepts != null && accepts.contains("gzip")) {
+            if (body.length >= GZIP_MIN_SIZE && acceptsGzip(accepts)) {
                 body = gzip(body);
                 headers.set("Content-Encoding", "gzip");
             }
@@ -420,6 +584,25 @@ public final class Server {
         try (OutputStream out = exchange.getResponseBody()) {
             out.write(body);
         }
+    }
+
+    /**
+     * Whether an Accept-Encoding header allows gzip. "gzip;q=0" means "anything but gzip", and
+     * "*" means "anything I didn't mention".
+     */
+    static boolean acceptsGzip(String accepts) {
+        if (accepts == null) return false;
+        Boolean any = null;
+        for (String part : accepts.toLowerCase(Locale.ROOT).split(",")) {
+            String[] pieces = part.strip().split("\\s*;\\s*");
+            boolean wanted = true;
+            for (int i = 1; i < pieces.length; i++) {
+                if (pieces[i].matches("q\\s*=\\s*0(\\.0*)?")) wanted = false;
+            }
+            if (pieces[0].equals("gzip") || pieces[0].equals("x-gzip")) return wanted;
+            if (pieces[0].equals("*")) any = wanted;
+        }
+        return any != null && any;
     }
 
     // ---------- Small helpers ----------

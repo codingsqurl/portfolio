@@ -3,4 +3,4 @@ User-agent: *
 Allow: /
 
 # Where the list of pages is.
-Sitemap: https://codingsqurl.fly.dev/sitemap.xml
+Sitemap: https://codingsqurl.com/sitemap.xml

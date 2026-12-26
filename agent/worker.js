@@ -15,6 +15,7 @@
 
 // The pages it reads. The first is the home page.
 const PAGES = ["", "work", "activity", "contact"].map((name) => "https://codingsqurl.com/" + name);
+const MAX_BODY = 8000; // bytes: room for a question and the last few turns
 const MODEL = "@cf/meta/llama-3.1-8b-instruct";
 
 // The sites allowed to ask: the live site, and the local server while I work on it.
@@ -77,6 +78,27 @@ function reply(status, body, headers) {
   });
 }
 
+// Reads a request's body, but stops as soon as it's too long, so nobody can make the Worker
+// hold a huge one in memory. Returns null if it's too long.
+async function readCapped(request, max) {
+  if (Number(request.headers.get("Content-Length")) > max) return null;
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  return new TextDecoder().decode(await new Blob(chunks).arrayBuffer());
+}
+
 // Keeps a piece of text to a sensible length, and only if it really is text.
 const clip = (value, max) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
@@ -104,10 +126,12 @@ export default {
       if (!success) return reply(429, { error: "Too many questions; give it a minute." }, cors);
     }
 
-    const raw = await request.text();
-    if (raw.length > 4000) return reply(413, { error: "That's too long." }, cors);
+    const raw = await readCapped(request, MAX_BODY);
+    if (raw === null) return reply(413, { error: "That's too long." }, cors);
     let body;
     try { body = JSON.parse(raw); } catch { return reply(400, { error: "Bad request" }, cors); }
+    // "null", "5" and "[]" are all valid JSON, but none of them is a question.
+    if (!body || typeof body !== "object" || Array.isArray(body)) return reply(400, { error: "Bad request" }, cors);
 
     const question = clip(body.question, 200);
     if (!question) return reply(400, { error: "Ask a question." }, cors);

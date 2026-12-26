@@ -5,7 +5,8 @@
 #   ./run.sh dev       same, but edits show up on refresh (for working on the site)
 #   ./run.sh refresh   update the backup cards and graph saved in the HTML files
 #   ./run.sh test      run the tests (they never call GitHub)
-#   ./run.sh pages     rebuild the GitHub Pages copy with fresh GitHub data and publish it
+#   ./run.sh pages     test, then rebuild the GitHub Pages copy with fresh GitHub data and publish
+#                      it. Only from an up-to-date main with nothing uncommitted.
 #
 # It needs Java 21: brew install openjdk@21
 set -e
@@ -23,31 +24,67 @@ javac -d build --release 21 $(find server/src -name '*.java')
 # Use my GitHub login (from the gh tool), so the contribution graph includes private
 # work like my profile does. The token is only used to ask GitHub; it never goes into
 # the page or the published files. The tests don't use it: they never call GitHub.
+#
+# My gh login can do far more than this needs (it can change my repos). To give the server
+# only what it uses, make a classic token with just read:user ticked, at
+# https://github.com/settings/tokens, and set GITHUB_TOKEN to it: then gh isn't asked.
+# The Fly.io server must only ever get a token like that, never the gh login.
 if [ -z "$GITHUB_TOKEN" ] && command -v gh >/dev/null 2>&1; then
   GITHUB_TOKEN="$(gh auth token 2>/dev/null || true)"
   export GITHUB_TOKEN
 fi
 
-if [ "$1" = "test" ]; then
+run_tests() {
   # The tests sit beside the server code but never go in the container.
   rm -rf build-test
   javac -d build-test --release 21 $(find server/src server/test -name '*.java')
-  # The agent's answers (brain.js) are JavaScript, so Node runs their tests.
+  # The agent's answers (brain.js) and its AI (worker.js) are JavaScript, so Node runs their tests.
   if command -v node >/dev/null 2>&1; then
-    node --test --test-reporter=spec server/test/brain.test.js
+    node --test --test-reporter=spec server/test/brain.test.js server/test/worker.test.js
   else
-    echo "Skipped the agent's tests (server/test/brain.test.js): they need Node."
+    echo "Skipped the agent's tests (server/test/*.test.js): they need Node."
   fi
-  exec java -cp build-test portfolio.AllTests
+  java -cp build-test portfolio.AllTests
+}
+
+if [ "$1" = "test" ]; then
+  run_tests
+  exit 0
 fi
 
 if [ "$1" = "pages" ]; then
+  # What goes live must be exactly what's on GitHub's main, so it's always been reviewed and
+  # anyone can see what's running. Stop if this copy is anything else.
+  git fetch -q origin main gh-pages
+  if [ -n "$(git status --porcelain)" ]; then
+    echo "Not published: there are changes here that aren't committed." >&2
+    git status --short >&2
+    exit 1
+  fi
+  if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+    echo "Not published: this isn't the latest main. Run: git switch main && git pull" >&2
+    exit 1
+  fi
+
+  # A failing test stops here, before anything is built or pushed.
+  run_tests
+
   # Build the static copy, then commit it to the gh-pages branch and push.
   # GitHub Pages publishes that branch within a minute or so.
-  rm -rf build-pages .pages-worktree
+  # Whatever happens from here, tidy up on the way out, so a run that was stopped halfway
+  # can't get in the way of the next one.
+  tidy() {
+    git worktree remove --force .pages-worktree 2>/dev/null || true
+    rm -rf .pages-worktree build-pages
+    git worktree prune
+  }
+  tidy
+  trap tidy EXIT
   java -cp build portfolio.Snapshot build-pages "https://codingsqurl.com/"
-  git fetch -q origin gh-pages
   git worktree add -q .pages-worktree origin/gh-pages --detach
+  # Empty the old copy first, so a file that's gone from the site is gone from the live one too.
+  # (git keeps the history, and .git stays: only the files are swapped.)
+  find .pages-worktree -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
   cp -R build-pages/. .pages-worktree/
   cd .pages-worktree
   git add -A
@@ -59,8 +96,6 @@ if [ "$1" = "pages" ]; then
     echo "Published. It'll be live at https://codingsqurl.com/ in a minute or so."
   fi
   cd ..
-  git worktree remove .pages-worktree
-  rm -rf build-pages
   exit 0
 fi
 

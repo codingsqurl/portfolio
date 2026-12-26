@@ -24,8 +24,8 @@ final class PagesTest {
             for (String path : Server.PAGES.keySet()) {
                 Client.Reply reply = Client.get(path);
                 equal(200, reply.status());
-                contains(reply.text(), "<link rel=\"canonical\" href=\"https://codingsqurl.fly.dev" + path + "\">");
-                contains(reply.text(), "property=\"og:url\" content=\"https://codingsqurl.fly.dev" + path + "\"");
+                contains(reply.text(), "<link rel=\"canonical\" href=\"https://codingsqurl.com" + path + "\">");
+                contains(reply.text(), "property=\"og:url\" content=\"https://codingsqurl.com" + path + "\"");
                 titles.add(between(reply.text(), "<title>", "</title>"));
                 summaries.add(between(reply.text(), "<meta name=\"description\" content=\"", "\">"));
             }
@@ -125,6 +125,7 @@ final class PagesTest {
         test("the container gets every page and public file", () -> {
             String dockerfile = Files.readString(Path.of("Dockerfile"));
             for (String file : Server.PAGES.values()) contains(dockerfile, " " + file + " ");
+            for (String file : List.of("terminal.html", "404.html", "500.html")) contains(dockerfile, " " + file + " ");
             for (String file : Server.PUBLIC_FILES.keySet()) contains(dockerfile, " " + file + " ");
         });
     }
