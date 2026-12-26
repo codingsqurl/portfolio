@@ -321,7 +321,9 @@ final class ServerTest {
         });
 
         test("a file asked for by its fingerprint is kept for a year, and only then", () -> {
-            var scripts = java.util.regex.Pattern.compile("<script src=\"([^\"]+)\"").matcher(Client.get("/").text());
+            // The activity page has every script; motion.js loads network.js from its data-src.
+            var scripts = java.util.regex.Pattern.compile("<(?:script |div class=\"network\" data-)src=\"([^\"]+)\"")
+                    .matcher(Client.get("/activity").text());
             int seen = 0;
             while (scripts.find()) {
                 seen++;
