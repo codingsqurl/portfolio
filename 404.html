@@ -79,12 +79,18 @@
         padding: 12px 24px;
         border-radius: 980px;
         text-decoration: none;
-        transition: filter 0.2s, transform 0.2s;
+        transition: transform 0.14s ease-out;
       }
 
-      .button:hover {
-        transform: translateY(-1px);
-        filter: brightness(1.25);
+      @media (hover: hover) and (pointer: fine) {
+        .button:hover {
+          transform: translateY(-2px);
+          filter: brightness(1.25);
+        }
+      }
+
+      .button:active {
+        transform: scale(0.96);
       }
 
       .button:focus-visible {
@@ -93,7 +99,7 @@
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .button { transition: none; }
+        .button, .button:hover, .button:active { transition: none; transform: none; }
       }
 
       /* The squirrel at its desk, in live ASCII (ascii.js draws it on this canvas when

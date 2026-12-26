@@ -19,19 +19,22 @@
     <meta property="og:url" content="https://codingsqurl.com/terminal">
     <meta property="og:image" content="https://codingsqurl.com/og-image.png">
     <meta name="twitter:card" content="summary_large_image">
-    <link rel="stylesheet" href="style.css?v=c4fe47ec">
+    <link rel="stylesheet" href="style.css?v=356efbf7">
     <!-- Animations: GSAP, kept on this site, ascii.js, which draws the ASCII intro, and
          motion.js, which says what moves. -->
     <script src="gsap.min.js" defer></script>
     <script src="ascii.js?v=29d44918" defer></script>
-    <script src="motion.js?v=29b833fb" defer></script>
+    <!-- brain.js is how the agent pane finds its answers: from this site's own pages, in the
+         browser, with no AI and nothing sent anywhere. -->
+    <script src="brain.js?v=ab6f6807" defer></script>
+    <script src="motion.js?v=588416cb" defer></script>
     <!-- Cookie banner + Google Analytics (only after the visitor accepts). -->
     <script src="consent.js?v=845dc4ef" defer></script>
   </head>
 
   <!-- ide lays this page out like the home page: an agentic coding session in Neovim.
        term-page switches on the bits only this page has (see "Terminal page" in style.css).
-       - the tabline across the top: its buffers lead back to the home page; :terminal is open
+       - the tabline across the top: one buffer per page; :terminal is open
        - the editor: codingsqurl.cpp, typed in nvim, live
        - the agent on the right: ask it about this page
        - the terminal along the bottom: zsh opens nvim, then compiles and runs the program
@@ -48,17 +51,14 @@
 
     <a class="skip-link" href="#main">Skip to content</a>
 
-    <!-- The tabline, as on the home page: its buffers lead back there, and :terminal is
-         the one open now. -->
-    <nav class="site-nav tabline" aria-label="Sections">
+    <!-- The tabline, as on the other pages; :terminal is the one open now. -->
+    <nav class="site-nav tabline" aria-label="Pages">
       <a class="brand" href="./">coding<em>_squrl</em></a>
       <ul class="nav-links">
-        <li><a href="./#top">README.md</a></li>
-        <li><a href="./#strengths">strengths.md</a></li>
-        <li><a href="./#work">work.md</a></li>
-        <li><a href="./#activity">activity.md</a></li>
-        <li><a href="./#contact">contact.md</a></li>
-        <li><a href="./#about">about.md</a></li>
+        <li><a href="./">README.md</a></li>
+        <li><a href="work">work.md</a></li>
+        <li><a href="activity">activity.md</a></li>
+        <li><a href="contact">contact.md</a></li>
         <li><a href="terminal" aria-current="page">:terminal</a></li>
       </ul>
     </nav>
@@ -119,10 +119,10 @@
         <div class="msg-agent">Ask me what it does, the setup, or how to get in touch.</div>
       </div>
       <nav class="agent-asks" aria-label="Ask the agent">
-        <a href="#main" data-ask="program">what does it do?</a>
-        <a href="#main" data-ask="setup">what's the setup?</a>
-        <a href="terminal#run" data-ask="again">run it again</a>
-        <a href="./#contact" data-ask="contact">how do I reach you?</a>
+        <a href="#main">what does it do?</a>
+        <a href="#main">what's the setup?</a>
+        <a href="terminal#run">run it again</a>
+        <a href="contact">how do I reach you?</a>
       </nav>
       <form class="agent-input" hidden>
         <label class="visually-hidden" for="agent-q">Ask the agent about this page</label>
