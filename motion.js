@@ -1387,7 +1387,11 @@
     var screen = document.createElement("div");
     screen.setAttribute("aria-hidden", "true");
     box.appendChild(screen);
-    shellBox.setAttribute("aria-hidden", "true");
+    // The shell's box works the same way: the keyboard can reach it, and the show is inside.
+    shellBox.textContent = "";
+    var shell = document.createElement("div");
+    shell.setAttribute("aria-hidden", "true");
+    shellBox.appendChild(shell);
 
     // The statusline is nvim's, as on the home page: the mode, the file (with [+] while
     // it's unsaved), the command line and the cursor's position.
@@ -1434,7 +1438,7 @@
     // The same prompt as the home page's terminal: squrl@web, the folder, $.
     var cursor = null;
     function prompt() {
-      var line = make("p", null, null, shellBox);
+      var line = make("p", null, null, shell);
       make("span", "ps1", null, line);
       var typed = make("span", null, "", line);
       cursor = make("span", "term-cursor", null, line);
@@ -1453,7 +1457,7 @@
       await wait(380);
       cursor.remove();
     }
-    function say(text, cls) { make("p", cls, text, shellBox); scrollShell(); }
+    function say(text, cls) { make("p", cls, text, shell); scrollShell(); }
 
     // ---- nvim ----
     // The file is typed straight into the editor, one line per row of the gutter. No box,
@@ -1559,7 +1563,7 @@
     (async function () {
       try {
         await boot();                 // starts at once, so the finished session never shows
-        shellBox.textContent = "";
+        shell.textContent = "";
         statusMode("TERMINAL");
         termSheet(true);
         await wait(250);
@@ -1593,7 +1597,6 @@
       if (stopConfetti) stopConfetti();
       box.innerHTML = fallback;
       shellBox.innerHTML = shellFallback;
-      shellBox.removeAttribute("aria-hidden");
       if (sr.parentNode) sr.parentNode.removeChild(sr);
       statusMode("NORMAL");
       statusCmd("");
