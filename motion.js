@@ -1915,12 +1915,9 @@
     var texts = function (sel, doc) { return $$(sel, doc).map(text); };
     var wait = function (ms) { return new Promise(function (r) { setTimeout(r, reduce ? 0 : ms); }); };
 
-    // ----- What the terminal runs, and what the agent says, for each section -----
-    // Each is given the page to read from ("doc"), which may not be the one that's open.
+    // ----- What the terminal runs for each section -----
+    // Each is given the page to read from ("doc").
     var projects = function (doc) { return texts("#work .card h3", doc); };
-    var tools = function (doc) { return texts(".chips li", doc); };
-    var contribs = function (doc) { return text($(".contrib figcaption", doc)); };
-    var github = function (doc) { var a = $("#contact .button", doc); return a ? a.href : "https://github.com/codingsqurl"; };
 
     var COMMANDS = {
       strengths: function (doc) { return ["grep '^##' README.md", texts(".strength h3", doc).map(function (t) { return "## " + t; })]; },
@@ -1928,31 +1925,6 @@
       about: function (doc) { return ["whatis coding_squrl", ["coding_squrl (1) - " + text($("#about .qa dd", doc))]]; }
     };
 
-    var firstSentence = function (t) { var m = t.match(/^.*?[.!?](\s|$)/); return m ? m[0].trim() : t; };
-    var ANSWERS = {
-      work: function (doc) {
-        var p = projects(doc);
-        return p.length + " projects in ~/projects: " + p.join(", ") + ". Each one links to its code; they're in work.md.";
-      },
-      strengths: function (doc) {
-        return "Four things, all in README.md: " + texts(".strength h3", doc).join(" ");
-      },
-      tools: function (doc) {
-        var t = tools(doc);
-        return "The stack: " + t.slice(0, 8).join(", ") + (t.length > 8 ? ", and " + (t.length - 8) + " more" : "") + ". The full list is in activity.md.";
-      },
-      activity: function (doc) {
-        return contribs(doc) + ". The graph is in activity.md, drawn from GitHub.";
-      },
-      contact: function (doc) {
-        var url = github(doc);
-        return 'Email <a href="mailto:squrl@codingsqurl.com">squrl@codingsqurl.com</a>, or GitHub: <a href="' + url + '">' + url.replace(/^https?:\/\//, "") + "</a>. LinkedIn, Discord and Buy Me a Coffee are in the links pane (on a phone, tap links in the statusline).";
-      },
-      about: function (doc) {
-        var dd = texts("#about .qa dd", doc);
-        return (dd[0] || "") + (dd[2] ? " Getting better at: " + firstSentence(dd[2]).toLowerCase() : "");
-      }
-    };
     // Where each topic's answer lives: the page, and the section (or list) on it.
     var TOPICS = {
       work: { page: "work", at: "#work" },
@@ -1963,40 +1935,19 @@
       contact: { page: here === "work" ? "work" : "contact", at: "#contact" },
       about: { page: "home", at: "#about" }
     };
-    var ROUTES = [
-      ["contact", /contact|reach|email|hire|talk|message|discord|linkedin|\bhi\b|hello/],
-      ["work", /work|project|built|build|portfolio|repo|ship|client/],
-      ["tools", /tool|stack|language|tech|skill|rust|java|\bgo\b|typescript|react|next|python/],
-      ["activity", /activ|contrib|commit|graph|github|busy|code/],
-      ["strengths", /bring|strength|good at|why|best/],
-      ["about", /about|who|you|yourself|learn|better|squrl/]
-    ];
 
-    // The terminal page has its own topics, all answered on the spot, and no commands to
-    // run as you scroll (its terminal plays the session instead). The answers come from
-    // the program itself (CPP) and the page.
+    // The terminal page has a few topics of its own, answered from the program itself (CPP),
+    // and no commands to run as you scroll (its terminal plays the session instead).
+    var LOCAL = [];
     if (isTerminal) {
       COMMANDS = {};
       TOPICS = {};
-      ANSWERS = {
-        program: function () {
-          return "codingsqurl.cpp is " + CPP.length + " lines of C++: eat(), sleep() and dead(), and a main() that prints \"coffee && code\" when the first two are true and the last isn't. Then it says there's no place like 127.0.0.1.";
-        },
-        setup: function () {
-          return "zsh, nvim and g++ (C++17), on 127.0.0.1. Everything in the editor and the terminal is typed out live, one key at a time.";
-        },
-        again: function () { return "Running it again from the top."; },
-        contact: ANSWERS.contact,
-        home: function () {
-          return 'The rest is on the home page: <a href="./">README.md</a>, with the projects in <a href="work">work.md</a>.';
-        }
-      };
-      ROUTES = [
-        ["again", /again|replay|rerun|restart|repeat/],
-        ["contact", /contact|reach|email|hire|talk|message|discord|linkedin|\bhi\b|hello/],
-        ["setup", /setup|set up|tool|stack|n?vim|zsh|shell|editor|compil|g\+\+|terminal|machine/],
-        ["home", /home|work|project|portfolio|back|other/],
-        ["program", /program|code|cpp|c\+\+|do|does|what|function|main|print|output/]
+      LOCAL = [
+        ["again", /\b(again|replay|rerun|restart)\b/, "Running it again from the top."],
+        ["setup", /\b(set ?up|n?vim|neovim|zsh|shell|editor|compiler?|g\+\+|terminal)\b/,
+          "zsh, nvim and g++ (C++17), on 127.0.0.1. Everything in the editor and the terminal is typed out live, one key at a time."],
+        ["program", /\b(program|cpp|codingsqurl\.cpp|this code|what does (it|this)( code)? do|eat|sleep|dead|main)\b/,
+          "codingsqurl.cpp is " + CPP.length + " lines of C++: eat(), sleep() and dead(), and a main() that prints \"coffee && code\" when the first two are true and the last isn't. Then it says there's no place like 127.0.0.1."]
       ];
     }
 
@@ -2095,63 +2046,104 @@
       run(topic);
     }
 
-    // The scripted answer for a topic, built from the site's own pages (no AI needed).
-    function scripted(topic) {
-      if (!topic) {
-        return stream(add("msg-agent"), "I only know what's on this site. Try asking about the work, the stack, the activity graph, or how to get in touch.");
-      }
-      var t = TOPICS[topic];
-      if (!t || t.page === here) {
-        jump(topic);
-        return wait(350).then(function () { return stream(add("msg-agent"), ANSWERS[topic](document)); });
-      }
-      // It's on another page: read it from there, and link to it.
-      var page = PAGES[t.page];
-      var href = page.href + (t.page === "home" ? t.at : "");
-      var link = '<a href="' + href + '">Open ' + page.file + "</a>";
-      add("msg-tool", "<b>Read</b> " + page.file);
-      return readPage(t.page).then(function (doc) { return ANSWERS[topic](doc) + " " + link; }, function () {
-        return "I couldn't load that page just now, but the answer is there. " + link;
-      }).then(function (answer) { return stream(add("msg-agent"), answer); });
+    // ----- Answers -----
+    // brain.js works out the answer from what's on the site's own pages, right here in the
+    // browser. See the top of that file for how it stays honest and what it refuses.
+    var facts = null;
+    function readFacts() {
+      if (facts) return facts;
+      var names = Object.keys(PAGES);
+      facts = Promise.all(names.map(function (n) { return readPage(n).catch(function () { return null; }); })).then(function (docs) {
+        if (docs.indexOf(null) >= 0) facts = null; // a page didn't load, so try again next time
+        var pages = {};
+        names.forEach(function (n, i) { if (docs[i]) pages[n] = docs[i]; });
+        return window.Brain.read(pages);
+      });
+      return facts;
+    }
+    function findAnswer(question) {
+      return readFacts().then(function (f) {
+        var r = window.Brain.answer(question, f);
+        // The terminal page's own topics, unless it's something to refuse.
+        var mine = r.kind !== "refuse" && LOCAL.filter(function (l) { return l[1].test(question.toLowerCase()); })[0];
+        return mine ? { kind: "answer", topic: mine[0], parts: [mine[2]] } : r;
+      });
     }
 
-    function route(text) {
-      var lower = text.toLowerCase();
-      var hit = ROUTES.filter(function (r) { return r[1].test(lower); })[0];
-      return hit ? hit[0] : null;
+    // Puts an answer on the page, a word at a time. Everything goes in as text, and a link is a
+    // real element with a checked address, so nothing in an answer can become HTML.
+    function speak(parts) {
+      var el = add("msg-agent");
+      var p = Promise.resolve();
+      parts.forEach(function (part) {
+        var into = el;
+        if (typeof part !== "string") {
+          if (!/^(https:\/\/|mailto:|\.\/(#[a-z]+)?$|[a-z]+$)/.test(part.href)) { part = part.text; }
+          else {
+            into = document.createElement("a");
+            into.href = part.href;
+            part = part.text;
+            var link = into;
+            p = p.then(function () { el.appendChild(link); });
+          }
+        }
+        (reduce ? [part] : part.split(/(\s+)/)).forEach(function (w) {
+          p = p.then(function () {
+            into.appendChild(document.createTextNode(w));
+            log.scrollTop = log.scrollHeight;
+            return !w || /^\s/.test(w) ? null : wait(28);
+          });
+        });
+      });
+      return p.then(function () { el.normalize(); });
+    }
+
+    // Shows an answer: goes to its section if that's on this page, or links to the page it's on.
+    function give(r) {
+      var t = r.kind === "answer" && TOPICS[r.topic];
+      if (t && t.page === here) {
+        jump(r.topic);
+        return wait(350).then(function () { return speak(r.parts); });
+      }
+      if (!t) return speak(r.parts);
+      var page = PAGES[t.page];
+      add("msg-tool", "<b>Read</b> " + page.file);
+      return speak(r.parts.concat(" ", { text: "Open " + page.file, href: page.href + (t.page === "home" ? t.at : "") }));
     }
 
     var talking = Promise.resolve();
-    function ask(topic, question) {
+    function ask(question) {
       talking = talking.then(function () {
         work("AGENT");
         add("msg-user").textContent = question;
         var t = think();
-        return wait(650).then(function () {
+        return Promise.all([findAnswer(question), wait(450)]).then(function (got) {
+          var r = got[0];
+          // If the optional AI is switched on, it only gets questions the site's own answers
+          // don't cover. Refusals and "this site doesn't say" never reach it.
+          if (ENDPOINT && r.open) {
+            return askModel(question).then(function (parts) { t.stop(); return speak(parts); }, function () { t.stop(); return give(r); });
+          }
           t.stop();
-          return scripted(topic);
+          return give(r).then(function () {
+            // "run it again" (terminal page): answer, then reload straight into the session
+            // (the #run skips the intro).
+            if (r.topic === "again") setTimeout(function () { location.hash = "run"; location.reload(); }, reduce ? 0 : 700);
+          });
+        }).catch(function () {
+          t.stop();
+          return speak(["Something went wrong there. Try again, or email ", { text: "squrl@codingsqurl.com", href: "mailto:squrl@codingsqurl.com" }, "."]);
         }).then(done);
       });
     }
 
-    // ----- The real agent -----
-    // Typed questions go to a free AI model (agent/worker.js, on Cloudflare), which answers
-    // only from this page's text. Its address is in the page's agent-endpoint meta tag; with
-    // no address, or if it's down, out of its free allowance or slow, the scripted answers
-    // above take over. Its words are shown as plain text (never as HTML), and only links to
-    // my own profiles are made clickable.
+    // ----- The optional AI -----
+    // Off unless a page's agent-endpoint meta tag has an address (agent/worker.js, on
+    // Cloudflare's free plan). Its words are shown as plain text, never as HTML.
     var endpointTag = $('meta[name="agent-endpoint"]');
     var ENDPOINT = endpointTag ? endpointTag.getAttribute("content") : "";
     var turns = []; // the last few questions and answers, for follow-ups
-    var SAFE_LINK = /https:\/\/(?:github\.com\/codingsqurl[\w\/-]*|www\.linkedin\.com\/in\/[\w-]+\/?|discord\.com\/users\/\d+|buymeacoffee\.com\/coding_squrl)/g;
-    function escapeHtml(s) {
-      return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-    }
-    function linkify(s) {
-      return escapeHtml(s).replace(SAFE_LINK, function (url) { return '<a href="' + url + '">' + url.replace(/^https:\/\//, "") + "</a>"; });
-    }
-
-    function fetchAnswer(question) {
+    function askModel(question) {
       var controller = window.AbortController ? new AbortController() : null;
       var timer = setTimeout(function () { if (controller) controller.abort(); }, 15000);
       return fetch(ENDPOINT, {
@@ -2160,77 +2152,45 @@
         body: JSON.stringify({ question: question, history: turns }),
         signal: controller ? controller.signal : undefined
       }).then(function (res) {
-        clearTimeout(timer);
         if (!res.ok) throw new Error("agent " + res.status);
         return res.json();
-      }, function (err) {
-        clearTimeout(timer);
-        throw err;
-      });
-    }
-
-    function askAgent(question) {
-      talking = talking.then(function () {
-        work("AGENT");
-        add("msg-user").textContent = question;
-        var t = think();
-        return fetchAnswer(question).then(function (data) {
-          t.stop();
-          var answer = String(data.answer || "").trim();
-          if (!answer) throw new Error("empty");
-          turns.push({ q: question, a: answer });
-          if (turns.length > 3) turns.shift();
-          add("msg-tool", "<b>Ask</b> " + escapeHtml(String(data.model || "model")));
-          var topic = route(question) || route(answer);
-          if (topic) jump(topic);
-          return wait(250).then(function () { return stream(add("msg-agent"), linkify(answer)); });
-        }, function () {
-          t.stop();
-          add("msg-tool", "<b>Offline</b> answering from the page");
-          return scripted(route(question));
-        }).then(done);
-      });
+      }).then(function (data) {
+        var answer = String(data.answer || "").trim();
+        if (!answer) throw new Error("empty");
+        turns.push({ q: question, a: answer });
+        if (turns.length > 3) turns.shift();
+        return [answer];
+      }).finally(function () { clearTimeout(timer); });
     }
 
     // The suggestions are links to their pages; with the script, they ask instead.
-    $$(".agent-asks a", agent).forEach(function (a) {
+    if (window.Brain) $$(".agent-asks a", agent).forEach(function (a) {
       a.addEventListener("click", function (e) {
         e.preventDefault();
-        var topic = a.getAttribute("data-ask");
-        ask(topic, a.textContent);
-        // "run it again" (terminal page): answer, then reload straight into the session
-        // (the #run skips the intro).
-        if (topic === "again") {
-          setTimeout(function () { location.hash = "run"; location.reload(); }, reduce ? 0 : 1400);
-        }
+        ask(a.textContent);
       });
     });
     var form = $(".agent-input", agent);
-    if (form) {
+    if (form && window.Brain) {
       form.hidden = false;
       var note = $(".agent-note", agent);
       if (note && ENDPOINT) note.hidden = false;
       var input = $("input", form);
-      // On phones, typing :terminal here opens the terminal page, like a command in nvim.
+      // Typing :terminal here opens the terminal page, like a command in nvim.
       // Capitals and a missing colon are fine, since touch keyboards make both easy to do.
       var phoneWidth = window.matchMedia("(max-width: 899.98px)");
       var terminalLink = $(".ll-terminal");
       if (terminalLink && phoneWidth.matches) input.placeholder = "ask, or type :terminal";
       form.addEventListener("submit", function (e) {
         e.preventDefault();
-        var q = input.value.trim().slice(0, 200);
+        var q = input.value.trim().slice(0, window.Brain.MAX);
         if (!q) return;
         input.value = "";
-        if (terminalLink && phoneWidth.matches && /^:?\s*term(inal)?$/i.test(q)) {
+        if (terminalLink && /^:?\s*term(inal)?$/i.test(q)) {
           window.location.href = terminalLink.href;
           return;
         }
-        var topic = route(q);
-        if (ENDPOINT && topic !== "again") askAgent(q);
-        else ask(topic, q);
-        if (topic === "again") {
-          setTimeout(function () { location.hash = "run"; location.reload(); }, reduce ? 0 : 1400);
-        }
+        ask(q);
       });
     }
 

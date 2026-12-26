@@ -46,6 +46,7 @@ public final class Server {
             Map.entry("consent.js", 60 * 60),          // 1 hour, so fixes reach visitors quickly
             Map.entry("motion.js", 60 * 60),           // 1 hour
             Map.entry("ascii.js", 60 * 60),            // 1 hour (the ASCII art)
+            Map.entry("brain.js", 60 * 60),            // 1 hour (the agent's answers)
             Map.entry("gsap.min.js", 60 * 60 * 24),    // 1 day (the GSAP animation library)
             Map.entry("ScrollTrigger.min.js", 60 * 60 * 24),
             Map.entry("favicon.svg", 60 * 60 * 24),    // 1 day
@@ -90,7 +91,7 @@ public final class Server {
     static final String GA_HOSTS = "https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com";
     // The agent pane's AI (agent/worker.js on Cloudflare). The page may send typed questions
     // there and nowhere else; it must match the agent-endpoint meta tag in each page.
-    // Empty means no real agent: the pane uses its scripted answers.
+    // Empty means no AI: the pane answers from the site's own pages (brain.js).
     static final String AGENT_ORIGIN = "";
     static final String CSP = "default-src 'self'; img-src 'self' data: " + GA_HOSTS + "; style-src 'self'; "
             + "script-src 'self' " + GA_SCRIPT + "; connect-src 'self' " + GA_HOSTS
@@ -347,7 +348,7 @@ public final class Server {
      */
     static String withStyleVersion(String page) {
         page = page.replace("href=\"style.css\"", "href=\"style.css?v=" + styleVersion() + "\"");
-        for (String script : new String[] {"motion.js", "ascii.js", "consent.js"}) {
+        for (String script : new String[] {"motion.js", "ascii.js", "brain.js", "consent.js"}) {
             String version = sha256(read(SITE.resolve(script))).substring(0, 8);
             page = page.replace("src=\"" + script + "\"", "src=\"" + script + "?v=" + version + "\"");
         }

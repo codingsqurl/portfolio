@@ -32,6 +32,12 @@ if [ "$1" = "test" ]; then
   # The tests sit beside the server code but never go in the container.
   rm -rf build-test
   javac -d build-test --release 21 $(find server/src server/test -name '*.java')
+  # The agent's answers (brain.js) are JavaScript, so Node runs their tests.
+  if command -v node >/dev/null 2>&1; then
+    node --test --test-reporter=spec server/test/brain.test.js
+  else
+    echo "Skipped the agent's tests (server/test/brain.test.js): they need Node."
+  fi
   exec java -cp build-test portfolio.AllTests
 fi
 

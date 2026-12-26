@@ -20,9 +20,9 @@
     <link rel="canonical" href="https://codingsqurl.fly.dev/work">
     <!-- When someone clicks a link off your site, only share your domain, not the full address. -->
     <meta name="referrer" content="strict-origin-when-cross-origin">
-    <!-- Where the agent pane sends typed questions: a free AI model on Cloudflare
-         (agent/worker.js) that answers only from this page. Empty means the agent uses its
-         scripted answers. The same address must be in the security policy's connect-src
+    <!-- Optional: a free AI model on Cloudflare (agent/worker.js) for typed questions the
+         agent pane has no answer to. Empty means it's off, and the pane only answers from
+         this site's own pages (brain.js). The same address must be in the security policy's connect-src
          (Server.java, AGENT_ORIGIN); a test checks they match. -->
     <meta name="agent-endpoint" content="">
     <!-- The little icon on the browser tab. -->
@@ -51,6 +51,9 @@
     <script src="ScrollTrigger.min.js" defer></script>
     <!-- ascii.js draws the ASCII art here: the graph's ASCII view and the headings. -->
     <script src="ascii.js" defer></script>
+    <!-- brain.js is how the agent pane finds its answers: from this site's own pages, in the
+         browser, with no AI and nothing sent anywhere. -->
+    <script src="brain.js" defer></script>
     <script src="motion.js" defer></script>
     <!-- Asks visitors about analytics cookies, and only loads Google Analytics if they say yes.
          "defer" means it waits until the page has loaded, so it never slows the page down. -->
@@ -194,10 +197,10 @@
         <div class="msg-agent">Ask me about the projects, the stack, or how to get in touch.</div>
       </div>
       <nav class="agent-asks" aria-label="Ask the agent">
-        <a href="#work" data-ask="work">show me the work</a>
-        <a href="activity" data-ask="tools">what's the stack?</a>
-        <a href="./#strengths" data-ask="strengths">what do you bring?</a>
-        <a href="#contact" data-ask="contact">how do I reach you?</a>
+        <a href="#work">show me the work</a>
+        <a href="activity">what's the stack?</a>
+        <a href="./#strengths">what do you bring?</a>
+        <a href="#contact">how do I reach you?</a>
       </nav>
       <form class="agent-input" hidden>
         <label class="visually-hidden" for="agent-q">Ask the agent about my work</label>

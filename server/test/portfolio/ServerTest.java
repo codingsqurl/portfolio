@@ -172,12 +172,13 @@ final class ServerTest {
             contains(terminal.text(), "there's no place like 127.0.0.1");
             isTrue(terminal.text().matches("(?s).*href=\"style\\.css\\?v=[0-9a-f]{8}\".*"), "style.css?v=<8 hex>");
             equal(200, Client.get("/motion.js?v=whatever").status());
-            // The only scripts are the cookie banner, the animations and the ASCII intro, all from this site.
+            // The only scripts are the cookie banner, the animations, the ASCII intro and the agent's answers, all from this site.
             isTrue(terminal.text().matches("(?s).*<script src=\"consent\\.js\\?v=[0-9a-f]{8}\" defer></script>.*"), "consent.js script");
             contains(terminal.text(), "<script src=\"gsap.min.js\" defer></script>");
             isTrue(terminal.text().matches("(?s).*<script src=\"motion\\.js\\?v=[0-9a-f]{8}\" defer></script>.*"), "motion.js script");
             isTrue(terminal.text().matches("(?s).*<script src=\"ascii\\.js\\?v=[0-9a-f]{8}\" defer></script>.*"), "ascii.js script");
-            equal(4, terminal.text().split("<script", -1).length - 1);
+            isTrue(terminal.text().matches("(?s).*<script src=\"brain\\.js\\?v=[0-9a-f]{8}\" defer></script>.*"), "brain.js script");
+            equal(5, terminal.text().split("<script", -1).length - 1);
             lacks(terminal.text(), "<script src=\"http");
         });
 
