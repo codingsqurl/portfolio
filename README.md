@@ -16,7 +16,9 @@ in all of them; a test fails if they stop matching.
 - Fills the work page with cards for my public GitHub repos (the home page gets the newest three), refreshed every 10 minutes.
 - Draws my GitHub contribution graph for the current year (January to December, like picking the year on my GitHub profile) in GitHub's own colours, refreshed every 10 minutes. With a `GITHUB_TOKEN` that has the `read:user` permission it includes private work, so it matches my profile exactly. `./run.sh` uses my `gh` login for that automatically; on Fly.io, set it with `fly secrets set GITHUB_TOKEN=...` (a classic token with only `read:user`).
 - Runs every request through a firewall (`server/src/portfolio/Firewall.java`) that blocks floods, scanners and anything that isn't a plain page visit.
+- Never makes a visitor wait for GitHub: they get the copy there is, and a fresh one is made in the background.
 - Sends the security headers and caching rules with every response.
+- Logs each request with the time, how long it took and the browser, and errors with their full stack trace.
 
 ## Security
 
@@ -63,13 +65,14 @@ All in `server/src/portfolio/`:
 
 The live site is a static copy on GitHub Pages at
 https://codingsqurl.com/, published from the `gh-pages` branch
-(no GitHub Actions). To publish changes, and to update its cards and
+(GitHub Actions runs the tests, but never publishes). To publish changes, and to update its cards and
 contribution graph with the latest from GitHub:
 
 ```
 ./run.sh pages
 ```
 
+It only publishes the latest `main` with nothing uncommitted, and only if every test passes.
 It's live a minute or so later. It can't refresh itself, so the GitHub data is
 as fresh as the last time this ran. My `gh` login is used only while it builds,
 so the graph includes private work; the token never goes in the published files.
@@ -80,7 +83,7 @@ so the graph includes private work; the token never goes in the published files.
 ./run.sh test
 ```
 
-111 tests in `server/test/portfolio/`, using a small runner (`Check.java`) instead
+The Java tests are in `server/test/portfolio/`, using a small runner (`Check.java`) instead
 of a test library. They start a real copy of the server and send it real
 requests, so they cover:
 
@@ -91,7 +94,11 @@ requests, so they cover:
 - That text from GitHub is escaped before it reaches the page
 - The JSON reader, the project cards and the contribution graph
 
-They never call GitHub, so they work offline. Run them before every deploy.
+- That pages never wait for GitHub, and keep the last good data if it goes down
+- The agent, both the built-in answers and the optional AI (these need Node)
+
+They never call GitHub, so they work offline. They also run on every pull request
+(`.github/workflows/test.yml`).
 
 ## Running the server on Fly.io (not in use)
 

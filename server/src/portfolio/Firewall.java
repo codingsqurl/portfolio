@@ -22,7 +22,9 @@ import java.util.regex.Pattern;
  * - Absurdly long addresses and requests that carry a body.
  * - Visitors asking for too many pages too fast (rate limiting).
  * - Bots probing for things this site doesn't have, like /wp-login.php or /.env.
- *   One probe and that IP address is banned for an hour.
+ *   Each probe is refused, and an IP address that keeps probing is banned for an hour.
+ *   Only the path counts, never what's after the "?": nothing here reads that part, and
+ *   an ordinary link like /?ref=wp-blog mustn't get a real visitor turned away.
  *
  * Fly.io already only lets web traffic in (ports 80 and 443), so this covers the
  * part a network firewall can't: what's inside the requests.
@@ -37,7 +39,7 @@ final class Firewall {
         }
     }
 
-    // The site names this server answers to. When you add your own domain, list it
+    // The site names this server answers to. To add another one, list it
     // in fly.toml under [env], e.g. ALLOWED_HOSTS = "example.com,www.example.com",
     // or visitors to that domain will be turned away.
     static final Set<String> ALLOWED_HOSTS = allowedHosts();
@@ -51,6 +53,11 @@ final class Firewall {
     static final double RATE_PER_SECOND = 2;
 
     static final long BAN_SECONDS = 60 * 60; // 1 hour
+    // A ban takes this many probes, with no more than PROBE_MEMORY seconds between them. A
+    // person might hit one by accident (a mistyped address, an old bookmark); a scanner
+    // sends dozens in a row.
+    static final int PROBES_BEFORE_BAN = 3;
+    static final long PROBE_MEMORY = 60 * 10; // 10 minutes
 
     // Addresses only an attack bot asks for: WordPress and PHP admin pages, leaked
     // secrets and git folders, and paths that try to climb out of the site folder.
@@ -64,12 +71,15 @@ final class Firewall {
 
     // Visitor IP -> {tokens left, when they were last topped up}.
     private static final Map<String, double[]> buckets = new HashMap<>();
+    // Visitor IP -> {probes so far, when the last one was}.
+    private static final Map<String, double[]> probes = new HashMap<>();
     // Visitor IP -> when their ban ends.
     private static final Map<String, Double> banned = new HashMap<>();
     private static double nextCleanup = 0;
 
     private static Set<String> allowedHosts() {
-        Set<String> hosts = new HashSet<>(Set.of("codingsqurl.fly.dev", "localhost", "127.0.0.1"));
+        Set<String> hosts = new HashSet<>(Set.of(
+                "codingsqurl.com", "www.codingsqurl.com", "codingsqurl.fly.dev", "localhost", "127.0.0.1"));
         String extra = System.getenv("ALLOWED_HOSTS");
         if (extra != null) {
             for (String host : extra.split(",")) {
@@ -129,7 +139,22 @@ final class Firewall {
         nextCleanup = now + 60;
         double full = RATE_BURST / RATE_PER_SECOND; // after this long, a visitor's bucket is full again
         buckets.values().removeIf(bucket -> now - bucket[1] > full);
+        probes.values().removeIf(probe -> now - probe[1] > PROBE_MEMORY);
         banned.values().removeIf(until -> until <= now);
+    }
+
+    /** Remembers a probe, and bans the visitor if they've sent too many. */
+    private static void countProbe(String ip, double now) {
+        double[] probe = probes.computeIfAbsent(ip, k -> new double[] {0, now});
+        if (now - probe[1] > PROBE_MEMORY) {
+            probe[0] = 0; // the last one was a while ago, so start again
+        }
+        probe[0]++;
+        probe[1] = now;
+        if (probe[0] >= PROBES_BEFORE_BAN) {
+            probes.remove(ip);
+            banned.put(ip, now + BAN_SECONDS);
+        }
     }
 
     /** Returns a refusal turning the request away, or null to let it through. */
@@ -151,8 +176,12 @@ final class Firewall {
         // Check both the address as sent and as decoded, so %-tricks can't hide a probe.
         String query = uri.getRawQuery() == null ? "" : uri.getRawQuery();
         String asSent = uri.getRawPath() + "?" + query;
-        if (PROBE.matcher(asSent).find() || PROBE.matcher(path).find()) {
-            banned.put(ip, now + BAN_SECONDS);
+        if (PROBE.matcher(uri.getRawPath()).find() || PROBE.matcher(path).find()) {
+            // Another site can make a visitor's browser ask for /.env (as a hidden picture, say).
+            // Browsers label those requests, so they're refused but never count towards a ban.
+            if (!"cross-site".equals(exchange.getRequestHeaders().getFirst("Sec-Fetch-Site"))) {
+                countProbe(ip, now);
+            }
             return new Refusal(403, "Forbidden");
         }
 

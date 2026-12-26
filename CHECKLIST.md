@@ -19,11 +19,11 @@ Your site is plain HTML and CSS with no forms, no JavaScript and no server code,
       `git rm --cached -r .claude` then add `.claude/` to a new `.gitignore`
 - [x] Add a `.gitignore` covering `.DS_Store`, `.claude/`, `.env` and `node_modules/`
 - [x] Check that no secrets, keys or private notes are anywhere in the git history
-- [x] Protect the `main` branch so it can't be force-pushed or deleted
+- [ ] Protect the `main` branch so it can't be force-pushed or deleted (it isn't yet: GitHub shows no rules on it as of December 2026)
       (repo → Settings → Rules → add a ruleset for `main`)
 
 ## 3. Host: Fly.io
-The site runs as a small Java server on Fly.io. GitHub only stores the code: no GitHub Pages, no GitHub Actions.
+The site runs as a small Java server on Fly.io. GitHub only stores the code: no GitHub Pages, and GitHub Actions only runs the tests.
 - [x] Choose a host: **Fly.io**, with the Java server in `server/`
 - [ ] Log in with `fly auth login` and deploy with `fly deploy`
 - [ ] Open https://codingsqurl.fly.dev and confirm the site loads

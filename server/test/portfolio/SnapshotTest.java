@@ -39,11 +39,13 @@ final class SnapshotTest {
             lacks(Snapshot.cspMeta(Server.CSP), "frame-ancestors");
         });
 
-        test("link previews point at the Pages address, not fly.dev", () -> {
+        test("link previews point at the Pages address", () -> {
             String page = Snapshot.forPages(Server.finish(Files.readString(Path.of("index.html"))), BASE);
             contains(page, "property=\"og:url\" content=\"" + BASE + "\"");
             contains(page, "property=\"og:image\" content=\"" + BASE + "og-image.png\"");
-            lacks(page, "codingsqurl.fly.dev");
+            // And they follow the copy if it's ever published somewhere else.
+            contains(Snapshot.forPages(Server.finish(Files.readString(Path.of("index.html"))), "https://x.example/"),
+                    "property=\"og:url\" content=\"https://x.example/\"");
         });
 
         test("the canonical address and structured data point at the Pages address too", () -> {
@@ -57,7 +59,6 @@ final class SnapshotTest {
                     java.time.LocalDate.of(2027, 3, 4));
             contains(sitemap, "<loc>" + BASE + "</loc>");
             contains(sitemap, "<lastmod>2027-03-04</lastmod>");
-            lacks(sitemap, "fly.dev");
         });
 
         test("the 404 page's links stay at the root of the custom domain", () -> {

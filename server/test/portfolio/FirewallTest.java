@@ -33,6 +33,8 @@ final class FirewallTest {
         });
 
         test("this site's own names are allowed, with or without a port", () -> {
+            equal(200, Client.send("GET", "/", Client.freshIp(), "Host: codingsqurl.com").status());
+            equal(200, Client.send("GET", "/", Client.freshIp(), "Host: www.codingsqurl.com").status());
             equal(200, Client.send("GET", "/", Client.freshIp(), "Host: codingsqurl.fly.dev").status());
             equal(200, Client.send("GET", "/", Client.freshIp(), "Host: localhost:8000").status());
             equal(200, Client.send("GET", "/", Client.freshIp(), "Host: CodingSqurl.Fly.Dev").status());
@@ -53,22 +55,44 @@ final class FirewallTest {
 
         test("probes for things this site doesn't have are refused with 403", () -> {
             for (String probe : new String[] {"/wp-login.php", "/.env", "/.git/config", "/admin",
-                    "/phpmyadmin/", "/cgi-bin/test", "/x?file=../../etc/passwd", "/%2e%2e/etc/passwd",
+                    "/phpmyadmin/", "/cgi-bin/test", "/%2e%2e/etc/passwd",
                     "/%2Eenv", "/WP-ADMIN/"}) {
                 equal(403, Client.get(probe).status());
             }
         });
 
-        test("one probe bans that visitor from the whole site", () -> {
+        test("one probe is refused but doesn't ban, since a person can hit one by accident", () -> {
+            String visitor = Client.freshIp();
+            equal(403, Client.send("GET", "/.env", visitor).status());
+            equal(200, Client.send("GET", "/", visitor).status());
+        });
+
+        test("what's after the ? never gets anyone refused or banned", () -> {
+            String visitor = Client.freshIp();
+            for (String query : new String[] {"q=a..b", "ref=wp-blog", "from=/admin", "file=../../etc/passwd", "u=x.php"}) {
+                equal(200, Client.send("GET", "/?" + query, visitor).status());
+            }
+        });
+
+        test("another site can't get its visitors banned by making their browsers probe", () -> {
+            String visitor = Client.freshIp();
+            for (int i = 0; i < 5; i++) {
+                equal(403, Client.send("GET", "/.env", visitor, "Sec-Fetch-Site: cross-site").status());
+            }
+            equal(200, Client.send("GET", "/", visitor).status());
+        });
+
+        test("a visitor who keeps probing is banned from the whole site", () -> {
             String bot = Client.freshIp();
-            equal(403, Client.send("GET", "/.env", bot).status());
+            probe(bot);
             equal(403, Client.send("GET", "/", bot).status());
             equal(403, Client.send("GET", "/style.css", bot).status());
         });
 
         test("a ban doesn't touch anyone else", () -> {
             String bot = Client.freshIp();
-            equal(403, Client.send("GET", "/wp-login.php", bot).status());
+            probe(bot);
+            equal(403, Client.send("GET", "/", bot).status());
             equal(200, Client.get("/").status());
         });
 
@@ -101,7 +125,7 @@ final class FirewallTest {
 
         test("the visitor is identified by Fly's header, which Fly sets itself", () -> {
             String ip = Client.freshIp();
-            equal(403, Client.send("GET", "/xmlrpc.php", ip).status());
+            probe(ip);
             equal(403, Client.send("GET", "/", ip).status());
             // The same machine without Fly's header is a different visitor.
             equal(200, Client.send("GET", "/", null).status());
@@ -114,12 +138,20 @@ final class FirewallTest {
             try {
                 String victim = Client.freshIp();
                 // A probe claiming to come from the victim bans the sender's real address instead.
-                equal(403, Client.send("GET", "/xmlrpc.php", victim).status());
+                probe(victim);
+                equal(403, Client.send("GET", "/", victim).status());
                 System.setProperty("portfolio.behindFly", "true");
                 equal(200, Client.send("GET", "/", victim).status());
             } finally {
                 System.setProperty("portfolio.behindFly", "true");
             }
         });
+    }
+
+    /** Probes just often enough to be banned. */
+    private static void probe(String ip) throws Exception {
+        for (int i = 0; i < Firewall.PROBES_BEFORE_BAN; i++) {
+            equal(403, Client.send("GET", "/xmlrpc.php", ip).status());
+        }
     }
 }

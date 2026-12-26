@@ -194,9 +194,9 @@ final class ServerTest {
             equal(200, sitemap.status());
             equal("application/xml; charset=utf-8", sitemap.header("Content-Type"));
             for (String path : Server.PAGES.keySet()) {
-                contains(sitemap.text(), "<loc>https://codingsqurl.fly.dev" + path + "</loc>");
+                contains(sitemap.text(), "<loc>https://codingsqurl.com" + path + "</loc>");
             }
-            contains(sitemap.text(), "<loc>https://codingsqurl.fly.dev/terminal</loc>");
+            contains(sitemap.text(), "<loc>https://codingsqurl.com/terminal</loc>");
         });
 
         test("the terminal page loads, with only this site's scripts", () -> {
@@ -209,7 +209,7 @@ final class ServerTest {
             equal(200, Client.get("/motion.js?v=whatever").status());
             // The only scripts are the cookie banner, the animations, the ASCII intro and the agent's answers, all from this site.
             isTrue(terminal.text().matches("(?s).*<script src=\"consent\\.js\\?v=[0-9a-f]{8}\" defer></script>.*"), "consent.js script");
-            contains(terminal.text(), "<script src=\"gsap.min.js\" defer></script>");
+            isTrue(terminal.text().matches("(?s).*<script src=\"gsap\\.min\\.js\\?v=[0-9a-f]{8}\" defer></script>.*"), "gsap script");
             isTrue(terminal.text().matches("(?s).*<script src=\"motion\\.js\\?v=[0-9a-f]{8}\" defer></script>.*"), "motion.js script");
             isTrue(terminal.text().matches("(?s).*<script src=\"ascii\\.js\\?v=[0-9a-f]{8}\" defer></script>.*"), "ascii.js script");
             isTrue(terminal.text().matches("(?s).*<script src=\"brain\\.js\\?v=[0-9a-f]{8}\" defer></script>.*"), "brain.js script");
@@ -231,14 +231,14 @@ final class ServerTest {
         test("robots.txt allows everything and points to the sitemap", () -> {
             String robots = Client.get("/robots.txt").text();
             contains(robots, "Allow: /");
-            contains(robots, "Sitemap: https://codingsqurl.fly.dev/sitemap.xml");
+            contains(robots, "Sitemap: https://codingsqurl.com/sitemap.xml");
         });
 
         test("the page tells search engines its title, summary and official address", () -> {
             String page = Client.get("/").text();
             contains(page, "<title>coding squrl · Self-Taught Full-Stack Developer</title>");
             contains(page, "<meta name=\"description\" content=\"coding_squrl is a self-taught full-stack developer");
-            contains(page, "<link rel=\"canonical\" href=\"https://codingsqurl.fly.dev/\">");
+            contains(page, "<link rel=\"canonical\" href=\"https://codingsqurl.com/\">");
         });
 
         test("the structured data for Google is valid JSON and names me", () -> {
@@ -254,7 +254,7 @@ final class ServerTest {
         });
 
         test("nothing else in the repo can be reached, even by name", () -> {
-            for (String path : new String[] {"/README.md", "/index.html", "/work.html", "/activity.html", "/contact.html", "/404.html", "/terminal.html", "/Dockerfile",
+            for (String path : new String[] {"/README.md", "/404.html", "/500.html", "/Dockerfile",
                     "/fly.toml", "/run.sh", "/CHECKLIST.md", "/server/src/portfolio/Server.java", "/a/b/c"}) {
                 equal(404, Client.get(path).status());
             }
@@ -264,8 +264,84 @@ final class ServerTest {
             Client.Reply missing = Client.get("/nope");
             equal(404, missing.status());
             contains(missing.text(), "<title>Page not found");
-            equal(Server.CSP_404, missing.header("Content-Security-Policy"));
-            contains(Server.CSP_404, "style-src 'self' 'unsafe-inline'");
+            equal(Server.CSP_OWN_STYLES, missing.header("Content-Security-Policy"));
+            contains(Server.CSP_OWN_STYLES, "style-src 'self' 'unsafe-inline'");
+        });
+
+        test("/work/ and /work.html go to /work, and the same for every page", () -> {
+            for (String page : new String[] {"/work", "/activity", "/contact", "/terminal"}) {
+                for (String other : new String[] {page + "/", page + ".html"}) {
+                    Client.Reply reply = Client.get(other);
+                    equal(301, reply.status());
+                    equal(page, reply.header("Location"));
+                }
+            }
+            equal("/", Client.get("/index.html").header("Location"));
+            equal("/work?utm_source=x", Client.get("/work/?utm_source=x").header("Location"));
+            // Only real pages: never an address someone else made up.
+            for (String bad : new String[] {"/nope/", "/work//", "/404.html"}) equal(404, Client.get(bad).status());
+            equal(null, Client.get("//evil.example/").header("Location"));
+        });
+
+        test("if something breaks, visitors get a proper page and no details", () -> {
+            Server.Router real = Server.router;
+            Server.router = exchange -> {
+                exchange.getResponseHeaders().set("Cache-Control", "public, max-age=600");
+                throw new IllegalStateException("secret detail");
+            };
+            try {
+                Client.Reply broken = Client.get("/");
+                equal(500, broken.status());
+                equal("text/html; charset=utf-8", broken.header("Content-Type"));
+                equal("no-store", broken.header("Cache-Control"));
+                equal("nosniff", broken.header("X-Content-Type-Options"));
+                contains(broken.text(), "<title>Something broke");
+                lacks(broken.text(), "secret detail");
+                lacks(broken.text(), "<script");
+            } finally {
+                Server.router = real;
+            }
+            equal(200, Client.get("/").status());
+        });
+
+        test("the log says when, who, what, how long and with what, and can't be faked", () -> {
+            var when = java.time.Instant.parse("2027-01-02T03:04:05.678Z");
+            equal("2027-01-02T03:04:05.678Z 203.0.113.9 \"GET /work\" 200 12ms \"Firefox\"",
+                    Server.logLine(when, "203.0.113.9", "GET", "/work", 200, 12, "Firefox"));
+            contains(Server.logLine(when, "x", "GET", "/", 200, 1, null), "\"-\"");
+            lacks(Server.logLine(when, "x", "GET", "/", 200, 1, "a\nfake \"line\""), "\n");
+            isTrue(Server.printable("a".repeat(5000)).length() < 400, "long ones are cut");
+        });
+
+        test("gzip is only used for browsers that want it", () -> {
+            for (String yes : new String[] {"gzip", "br, gzip", "gzip;q=0.5", "*", "GZIP", "gzip; q=1.0"}) isTrue(Server.acceptsGzip(yes), yes);
+            for (String no : new String[] {"", "br", "gzip;q=0", "gzip; q=0.0", "gzip;q=0, *", "*;q=0", "identity"}) isTrue(!Server.acceptsGzip(no), no);
+            isTrue(!Server.acceptsGzip(null), "no header");
+            equal(null, Client.get("/", "Accept-Encoding: gzip;q=0").header("Content-Encoding"));
+        });
+
+        test("a file asked for by its fingerprint is kept for a year, and only then", () -> {
+            var scripts = java.util.regex.Pattern.compile("<script src=\"([^\"]+)\"").matcher(Client.get("/").text());
+            int seen = 0;
+            while (scripts.find()) {
+                seen++;
+                equal("public, max-age=31536000, immutable", Client.get("/" + scripts.group(1)).header("Cache-Control"));
+            }
+            equal(Server.SCRIPTS.length, seen);
+            equal("public, max-age=3600", Client.get("/motion.js").header("Cache-Control"));
+            equal("public, max-age=3600", Client.get("/motion.js?v=00000000").header("Cache-Control"));
+        });
+
+        test("files that haven't changed aren't sent again", () -> {
+            for (String file : new String[] {"/motion.js", "/og-image.png", "/plex-mono.woff2", "/style.css"}) {
+                String etag = Client.get(file).header("ETag");
+                for (String has : new String[] {etag, "W/" + etag, "\"old\", " + etag, "*"}) {
+                    Client.Reply again = Client.get(file, "If-None-Match: " + has);
+                    equal(304, again.status());
+                    equal(0, again.body().length);
+                }
+                equal(200, Client.get(file, "If-None-Match: \"old\"").status());
+            }
         });
 
         test("the health check answers ok, whatever site name Fly asks for", () -> {

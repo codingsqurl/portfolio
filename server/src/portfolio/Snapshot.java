@@ -16,7 +16,7 @@ import java.time.LocalDate;
  * - Pages can't send headers, so the no-scripts security policy goes in a
  *   meta tag instead, with the fingerprint of the styles inside that page. (frame-ancestors only works as a header, so it's left out.)
  * - Every full address (link previews, the canonical address, the structured data,
- *   the sitemap and robots.txt) points at the Pages address instead of fly.dev.
+ *   the sitemap and robots.txt) points at wherever this copy is going.
  * - A CNAME file names the custom domain (codingsqurl.com) for GitHub Pages.
  * - If the Pages address has a folder (like /portfolio/), the 404 page's links get it.
  *
@@ -29,7 +29,7 @@ public final class Snapshot {
     private Snapshot() {}
 
     static final String[] FILES = {"style.css", "consent.js", "motion.js", "ascii.js", "brain.js", "gsap.min.js", "ScrollTrigger.min.js", "favicon.svg", "og-image.png", "squirrel.png", "space-grotesk.woff2", "plex-mono.woff2"};
-    static final String FLY = "https://codingsqurl.fly.dev/";
+    static final String HOME = "https://codingsqurl.com/"; // the address written in the files
 
     public static void main(String[] args) throws Exception {
         if (args.length != 2) {
@@ -59,7 +59,7 @@ public final class Snapshot {
         Files.writeString(out.resolve("404.html"), notFoundForPages(Minify.html(notFound), base), StandardCharsets.UTF_8);
 
         String robots = Files.readString(Server.SITE.resolve("robots.txt"), StandardCharsets.UTF_8);
-        Files.writeString(out.resolve("robots.txt"), robots.replace(FLY, base), StandardCharsets.UTF_8);
+        Files.writeString(out.resolve("robots.txt"), robots.replace(HOME, base), StandardCharsets.UTF_8);
         String sitemap = Files.readString(Server.SITE.resolve("sitemap.xml"), StandardCharsets.UTF_8);
         Files.writeString(out.resolve("sitemap.xml"), sitemapForPages(sitemap, base, LocalDate.now()), StandardCharsets.UTF_8);
 
@@ -85,12 +85,12 @@ public final class Snapshot {
     static String forPages(Server.Ready page, String base) {
         return page.html()
                 .replace("<meta charset=\"UTF-8\">", "<meta charset=\"UTF-8\">\n    " + cspMeta(page.csp()))
-                .replace(FLY, base);
+                .replace(HOME, base);
     }
 
     /** The sitemap, pointing at the Pages address and dated today, since that's when this copy was made. */
     static String sitemapForPages(String sitemap, String base, LocalDate today) {
-        return sitemap.replace(FLY, base).replaceAll("<lastmod>[^<]*</lastmod>", "<lastmod>" + today + "</lastmod>");
+        return sitemap.replace(HOME, base).replaceAll("<lastmod>[^<]*</lastmod>", "<lastmod>" + today + "</lastmod>");
     }
 
     /** The CNAME file: just the site's domain, like codingsqurl.com, on one line. */
@@ -102,7 +102,7 @@ public final class Snapshot {
     static String notFoundForPages(String page, String base) {
         String folder = URI.create(base).getPath();
         return page
-                .replace("<meta charset=\"UTF-8\">", "<meta charset=\"UTF-8\">\n    " + cspMeta(Server.CSP_404))
+                .replace("<meta charset=\"UTF-8\">", "<meta charset=\"UTF-8\">\n    " + cspMeta(Server.CSP_OWN_STYLES))
                 .replace("href=\"/favicon.svg\"", "href=\"" + folder + "favicon.svg\"")
                 .replace("src=\"/ascii.js\"", "src=\"" + folder + "ascii.js\"")
                 .replace("href=\"/\"", "href=\"" + folder + "\"");
