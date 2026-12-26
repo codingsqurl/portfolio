@@ -13,8 +13,10 @@ import java.time.LocalDate;
  * the server does on every refresh: fills in the project cards and contribution
  * graph. Then it adjusts the pages for their new home:
  *
- * - Pages can't send headers, so the no-scripts security policy goes in a
- *   meta tag instead, with the fingerprints of the styles and theme.js inside that page. (frame-ancestors only works as a header, so it's left out.)
+ * - Pages can't send headers of our own, so the security policy goes in a meta tag instead,
+ *   with the fingerprints of the styles and theme.js inside that page. (frame-ancestors only
+ *   works as a header, so it's left out.) The other headers can only come from Cloudflare, once
+ *   it's switched on in front: see docs/cloudflare.md. The meta tag has to stay even then.
  * - Every full address (link previews, the canonical address, the structured data,
  *   the sitemap and robots.txt) points at wherever this copy is going.
  * - A CNAME file names the custom domain (codingsqurl.com) for GitHub Pages.

@@ -1,6 +1,7 @@
 package portfolio;
 
 import static portfolio.Check.contains;
+import static portfolio.Check.equal;
 import static portfolio.Check.isTrue;
 import static portfolio.Check.lacks;
 import static portfolio.Check.section;
@@ -8,6 +9,8 @@ import static portfolio.Check.test;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /** The GitHub Pages copy: the security policy, link previews, 404 links and CNAME. */
 final class SnapshotTest {
@@ -39,6 +42,26 @@ final class SnapshotTest {
 
         test("the meta tag leaves out frame-ancestors, which browsers ignore there", () -> {
             lacks(Snapshot.cspMeta(Server.CSP), "frame-ancestors");
+        });
+
+        test("the headers for Cloudflare in docs/cloudflare.md match the server's", () -> {
+            Map<String, String> expected = new LinkedHashMap<>(Server.SECURITY_HEADERS);
+            // The header allows inline styles and scripts because each page's meta tag, which browsers
+            // enforce as well, names the exact ones. docs/cloudflare.md explains why.
+            expected.put("Content-Security-Policy",
+                    Server.CSP_OWN_STYLES.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'"));
+            expected.put("X-Frame-Options", "DENY");
+
+            String doc = Files.readString(Path.of("docs/cloudflare.md"));
+            String start = "```headers\n";
+            contains(doc, start);
+            String list = doc.substring(doc.indexOf(start) + start.length());
+            Map<String, String> written = new LinkedHashMap<>();
+            for (String line : list.substring(0, list.indexOf("\n```")).split("\n")) {
+                String[] parts = line.split(": ", 2);
+                written.put(parts[0], parts[1]);
+            }
+            equal(expected, written);
         });
 
         test("link previews point at the Pages address", () -> {

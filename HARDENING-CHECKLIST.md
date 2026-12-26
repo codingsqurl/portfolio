@@ -2,6 +2,8 @@
 
 Hardening means shrinking what an attacker can reach and what they can do if they get in. This covers the server, the container and the Fly.io setup. For accounts and devices, see `SECURITY-CHECKLIST.md`.
 
+**This isn't the live site.** The live site is a static copy on GitHub Pages, so there's no server, container or firewall of ours behind it. A ticked box here means the code does it when the Java server runs. For the live site's headers, see `docs/cloudflare.md`.
+
 ## 1. Network and firewall
 - [x] Only web traffic reaches the server. Fly opens ports 80 and 443 and nothing else, so there's no SSH or database port to attack
 - [x] Plain `http://` is redirected to `https://` (`force_https` in `fly.toml`)
@@ -14,7 +16,7 @@ Hardening means shrinking what an attacker can reach and what they can do if the
   - [x] Probes for things like `/wp-login.php`, `/.env`, `/.git` or `../` get `403`, and that IP is banned for an hour
   - [x] The firewall reads the visitor's IP from `Fly-Client-IP`, which Fly sets itself, so it can't be faked to dodge a ban
 - [x] The firewall answers to `codingsqurl.com` and `www.codingsqurl.com`. For any other domain, add it to `ALLOWED_HOSTS` under `[env]` in `fly.toml`, or the firewall will turn its visitors away
-- [ ] Consider putting Cloudflare (free plan) in front of the site once it has a domain. It absorbs big floods that would overwhelm one small machine
+- [ ] If the server ever goes live, keep Cloudflare (free plan) in front of it. It absorbs big floods that would overwhelm one small machine. The firewall would then need to read the visitor's IP from Cloudflare, or it would see everyone as a few addresses
 
 ## 2. What the server will serve
 - [x] Only an explicit list of files can be served. The README, checklists and server code can't be reached, even by guessing
@@ -24,11 +26,12 @@ Hardening means shrinking what an attacker can reach and what they can do if the
 - [x] Everything from GitHub (repo names, descriptions, contribution counts) is HTML-escaped before it goes on the page
 
 ## 3. Browser protections
-- [x] Content-Security-Policy: only this site's files load, scripts never run, and no other site can frame it
-- [x] Strict-Transport-Security, so browsers never fall back to plain http
+The Java server sends all of these. The live site has only the Content-Security-Policy, in a meta tag, without the rule against framing, until Cloudflare is on.
+- [x] Content-Security-Policy: only this site's files load (plus Google Analytics, once a visitor accepts cookies), the only inline script that can run is `theme.js` (named by its fingerprint), and no other site can frame it
+- [x] Strict-Transport-Security, on subdomains too, so browsers never fall back to plain http
 - [x] X-Content-Type-Options, Referrer-Policy, Permissions-Policy and Cross-Origin-Opener-Policy
 - [x] Refusals from the firewall carry the same headers
-- [ ] Once the site has been on https for a few weeks with no problems, add `; includeSubDomains` to Strict-Transport-Security, and later consider `; preload`
+- [ ] Once Cloudflare has sent the headers for a few months with no problems, consider adding `; preload` to Strict-Transport-Security
 - [ ] Re-scan at securityheaders.com and observatory.mozilla.org after any change to the headers
 
 ## 4. The container

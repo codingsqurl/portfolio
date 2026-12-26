@@ -22,31 +22,31 @@ Your site is plain HTML and CSS with no forms, no JavaScript and no server code,
 - [ ] Protect the `main` branch so it can't be force-pushed or deleted (it isn't yet: GitHub shows no rules on it as of December 2026)
       (repo → Settings → Rules → add a ruleset for `main`)
 
-## 3. Host: Fly.io
-The site runs as a small Java server on Fly.io. GitHub only stores the code: no GitHub Pages, and GitHub Actions only runs the tests.
-- [x] Choose a host: **Fly.io**, with the Java server in `server/`
-- [ ] Log in with `fly auth login` and deploy with `fly deploy`
-- [ ] Open https://codingsqurl.fly.dev and confirm the site loads
-- [ ] Turn off GitHub Pages once Fly is live, so the old copy stops being served
-- [ ] Add a spending limit or billing alert in the Fly dashboard so a surprise bill can't happen
+## 3. Host: GitHub Pages
+The live site is a static copy on GitHub Pages, published with `./run.sh pages`. The Java server can also run on Fly.io, but isn't deployed (see the README).
+- [x] Choose a host: **GitHub Pages**, with Cloudflare to go in front for the security headers (`docs/cloudflare.md`)
+- [x] Publish the site and confirm it loads at https://codingsqurl.com/
 
 ## 4. Domain
-- [ ] Buy a domain from a registrar that doesn't charge a markup, such as Cloudflare Registrar or Porkbun
-- [ ] Turn on two-factor login at the registrar
-- [ ] Turn on registrar lock (transfer lock) so nobody can move the domain away from you
-- [ ] Turn on WHOIS privacy so your name, address and phone number aren't public
-- [ ] Turn on auto-renew. An expired domain can be bought by someone else, who then serves whatever they want on it
-- [ ] Point the domain at your host and add it as a custom domain there
-- [ ] Decide between `www` and the bare domain, and redirect the other one to it
+- [x] Buy a domain from a registrar that doesn't charge a markup: `codingsqurl.com`, at Cloudflare
+- [ ] Turn on two-factor login at Cloudflare. It holds the domain, the DNS and soon the headers
+- [x] Turn on registrar lock (transfer lock) so nobody can move the domain away from you
+- [ ] Check WHOIS privacy is on, so your name, address and phone number aren't public
+- [ ] Check auto-renew is on. An expired domain can be bought by someone else, who then serves whatever they want on it
+- [x] Point the domain at your host and add it as a custom domain there
+- [x] Decide between `www` and the bare domain, and redirect the other one to it (`www` goes to `codingsqurl.com`)
 
 ## 5. HTTPS
-- [ ] Confirm Fly issued a certificate and the site loads over `https://`
-- [x] Force all `http://` traffic to redirect to `https://` (`force_https` in `fly.toml`)
-- [x] Turn on HSTS so browsers never try plain http again (the server sends it, see step 6)
+- [x] Confirm GitHub issued a certificate and the site loads over `https://`
+- [x] Force all `http://` traffic to redirect to `https://` (Enforce HTTPS, in the repo's Pages settings)
+- [ ] Turn on HSTS so browsers never try plain http again. It comes with the Cloudflare headers in step 6
+- [ ] By 1 March 2027, if Cloudflare is on: help GitHub renew its certificate, which runs out on 25 March (steps in `docs/cloudflare.md`)
 
 ## 6. Security headers
-The server sends these with every response. They're listed in `SECURITY_HEADERS` in `server/src/portfolio/Server.java`.
-- [x] Send the Content-Security-Policy, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, Cross-Origin-Opener-Policy and Strict-Transport-Security headers. Loosen the Content-Security-Policy if you later add Google Fonts, scripts or embeds, or they'll be blocked
+GitHub Pages can't send these, so the live site doesn't have them yet. The Java server sends them (`SECURITY_HEADERS` in `server/src/portfolio/Server.java`), and Cloudflare will add the same ones to the live site.
+- [x] Put the Content-Security-Policy in a meta tag on every live page. Loosen it if you later add Google Fonts, scripts or embeds, or they'll be blocked
+- [ ] Switch on Cloudflare, following `docs/cloudflare.md`, for the Content-Security-Policy, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, Cross-Origin-Opener-Policy, X-Frame-Options and Strict-Transport-Security headers
+- [ ] Run `sh docs/check-cloudflare.sh` until everything passes. Only then may the site or the docs say the headers are live
 - [ ] Check that the page still looks right with the headers on (open the browser console and look for blocked resources)
 - [ ] Scan the live site at securityheaders.com and aim for an A
 - [ ] Scan it at observatory.mozilla.org as well

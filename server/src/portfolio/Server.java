@@ -131,6 +131,9 @@ public final class Server {
     // The 404 and 500 pages keep their styles inside themselves, so they need inline styles allowed.
     static final String CSP_OWN_STYLES = CSP.replace("style-src 'self'", "style-src 'self' 'unsafe-inline'");
 
+    // Only this server sends these. The live site is on GitHub Pages, which can't: there they
+    // come from a Cloudflare rule, once it's switched on. docs/cloudflare.md has that copy, and a
+    // test fails if the two differ. After a change, update the rule in Cloudflare too.
     static final Map<String, String> SECURITY_HEADERS = orderedMap(
             "Content-Security-Policy", CSP,
             "X-Content-Type-Options", "nosniff",

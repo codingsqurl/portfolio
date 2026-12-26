@@ -12,6 +12,9 @@ in all of them; a test fails if they stop matching.
 
 ## What the server does
 
+This is the Java server, which runs on my computer. The live site is only the files it builds, so
+the firewall, the headers and the 10-minute refresh aren't part of it.
+
 - Serves the pages, plus an explicit list of public files. Nothing else in the repo is reachable.
 - Fills the work page with cards for my public GitHub repos (the home page gets the newest three), refreshed every 10 minutes.
 - Draws my GitHub contribution graph for the current year (January to December, like picking the year on my GitHub profile) in the site's own green, refreshed every 10 minutes. With a `GITHUB_TOKEN` that has the `read:user` permission it includes private work, so it matches my profile exactly. `./run.sh` uses my `gh` login for that automatically; on Fly.io, set it with `fly secrets set GITHUB_TOKEN=...` (a classic token with only `read:user`).
@@ -22,6 +25,12 @@ in all of them; a test fails if they stop matching.
 
 ## Security
 
+The live site is static files on GitHub Pages, over https, with a strict Content-Security-Policy in
+a meta tag on every page. GitHub Pages can't send the server's other security headers. Cloudflare will add
+them once it's switched on in front, which hasn't happened yet.
+
+- `docs/cloudflare.md`: the Cloudflare settings and headers, and the steps to switch it on.
+  `sh docs/check-cloudflare.sh` checks what's really live
 - `CHECKLIST.md`: going live
 - `SECURITY-CHECKLIST.md`: accounts, devices, phishing and what to do if something goes wrong
 - `HARDENING-CHECKLIST.md`: the server, container, firewall and Fly.io setup
@@ -99,7 +108,7 @@ requests, so they cover:
 
 - The firewall: every kind of request it refuses, bans, rate limits, and that
   real visitors still get through
-- The security headers, caching, gzip, HEAD and 304 replies
+- The security headers (and that the list for Cloudflare matches), caching, gzip, HEAD and 304 replies
 - That nothing outside the public files can be reached
 - That text from GitHub is escaped before it reaches the page
 - The JSON reader, the project cards and the contribution graph
