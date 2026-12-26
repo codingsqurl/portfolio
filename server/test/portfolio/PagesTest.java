@@ -89,6 +89,17 @@ final class PagesTest {
             for (String file : List.of("work.html", "activity.html", "contact.html")) equal(home, frame(file));
         });
 
+        test("only the README has the terminal along the bottom, and every page can open :terminal", () -> {
+            for (String path : Server.PAGES.keySet()) {
+                String html = Client.get(path).text();
+                equal(path.equals("/"), html.contains("class=\"term-pane\""));
+                equal(path.equals("/"), html.contains("data-sheet=\"term\""));
+                contains(html, "<a class=\"tabline-out\" href=\"terminal\">");
+                contains(html, "<a class=\"ll-link ll-terminal\" href=\"terminal\">");
+            }
+            contains(Client.get("/terminal").text(), "class=\"term-pane\"");
+        });
+
         test("the home page shows only the newest projects, and the work page shows them all", () -> {
             var json = new StringBuilder("[");
             for (int i = 1; i <= 5; i++) {
@@ -117,7 +128,7 @@ final class PagesTest {
         });
     }
 
-    /** The parts every page repeats: the tabs, the footer, and everything from the terminal
+    /** The parts every page repeats: the tabs, the footer, and everything from the links
      *  pane down. The two things that should differ (which tab is open, and the file name
      *  in the statusline) are taken out first. */
     private static String frame(String file) throws Exception {
@@ -125,8 +136,12 @@ final class PagesTest {
         return between(page, "<meta name=\"agent-endpoint\"", ">")
                 + between(page, "<nav class=\"site-nav", "</nav>").replace(" aria-current=\"page\"", "")
                 + between(page, "<footer", "</footer>")
-                + page.substring(page.indexOf("<section class=\"term-pane\""))
-                        .replaceAll("(class=\"ll-file\"[^>]*>)[^<]*", "$1");
+                + page.substring(page.indexOf("<nav class=\"links-pane\""))
+                        .replaceAll("(class=\"ll-file\"[^>]*>)[^<]*", "$1")
+                        // Only the README has the terminal, so only it has the button for it,
+                        // and its comments say where the panes sit.
+                        .replaceAll(" *<button [^>]*data-sheet=\"term\".*\n", "")
+                        .replaceAll("(?s)<!--.*?-->", "");
     }
 
     private static String between(String text, String start, String end) {

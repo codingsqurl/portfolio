@@ -3607,6 +3607,27 @@ body.ide::before {
 
 
 /* =====================================================================
+   The terminal is only on the README (2026-12-26)
+   The other pages don't have the pane along the bottom, so the editor runs down to the
+   statusline there, and the links move under the agent.
+   ===================================================================== */
+@media (min-width: 900px) {
+  .ide:not(:has(.term-pane)) {
+    --links-h: clamp(170px, 21vh, 210px);
+    --term-h: 0px;
+  }
+  .ide:not(:has(.term-pane)) .links-pane {
+    right: 0;
+    width: var(--agent-w);
+    height: var(--links-h);
+  }
+  .ide:not(:has(.term-pane)) .agent {
+    bottom: calc(var(--ll-h) + var(--links-h));
+  }
+}
+
+
+/* =====================================================================
    Hovers and presses (2026-12-26)
    Everything that reacts to the pointer lives here. Three rules:
    - Colours change at once. Only opacity and movement (translate, scale) are animated,
@@ -3706,7 +3727,7 @@ body.ide::before {
      its edge never slides out from under the pointer. */
   .card,
   .strength,
-  .github-panel,
+  .contrib,
   .qa {
     position: relative;
     isolation: isolate; /* keeps the frame and the light behind the words */
@@ -3725,7 +3746,7 @@ body.ide::before {
     pointer-events: none;
   }
   #work .card-grid.is-list > .card::after {
-    inset: 0 -12px;
+    inset: -1px;
   }
   .card > *,
   .card::before {
@@ -3761,7 +3782,7 @@ body.ide::before {
     inset: -13px;
   }
   #work .card-grid.is-list > .card > .hover-light {
-    inset: 1px -11px;
+    inset: 0;
   }
   .hover-light i {
     position: absolute;

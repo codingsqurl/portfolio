@@ -155,7 +155,7 @@
         <div class="band-inner">
           <h2>Let's build <span class="t-grad">something.</span></h2>
           <p class="lead">Got a project, or want a teammate? Email me, or say hi on GitHub.</p>
-          <!-- GitHub stays first: motion.js reads the first button for the terminal's ./say-hi.sh. -->
+          <!-- GitHub stays first: motion.js reads the first button for the agent's answer. -->
           <div class="contact-actions">
             <a class="button" href="https://github.com/codingsqurl">Say hi on GitHub</a>
             <a class="link-arrow" href="mailto:squrl@codingsqurl.com">squrl@codingsqurl.com</a>
@@ -202,18 +202,7 @@
       <p class="agent-note" hidden>Answered by an AI (Llama 3.1 on Cloudflare) from this site only. It can be wrong.</p>
     </aside>
 
-    <!-- The terminal split under the editor. motion.js runs a command as you reach each
-         section; what they print is read from the page, so it's always true. -->
-    <section class="term-pane" id="term" aria-label="Terminal">
-      <div class="pane-head"><span class="pane-title">term://~/portfolio//zsh</span><button class="sheet-close" type="button" aria-label="Close the terminal" hidden>✕</button></div>
-      <div class="term-out" role="log" aria-live="off">
-        <p><span class="ps1"></span>git status</p>
-        <p class="out">On branch main · nothing to commit, working tree clean</p>
-        <p class="term-idle"><span class="ps1"></span><span class="term-cursor"></span></p>
-      </div>
-    </section>
-
-    <!-- The links split, beside the terminal, so my links are always one click away.
+    <!-- The links split, under the agent, so my links are always one click away.
          On phones it opens as a sheet from the statusline, like the agent and terminal.
          The logos are the same Simple Icons shapes as the footer card, drawn here so
          nothing loads from anywhere else.
@@ -257,7 +246,7 @@
       </ul>
     </nav>
 
-    <!-- The email bar: pinned just above the terminal on computers, so my email never
+    <!-- The email bar: pinned just above the statusline on computers, so my email never
          scrolls away. Phones only have room for one bar, so there it's hidden, and my email
          is with the tabs at the top, in the contact section and in the footer. -->
     <p class="mail-bar"><span class="mail-bar-label" aria-hidden="true">:email</span> <a href="mailto:squrl@codingsqurl.com">squrl@codingsqurl.com</a></p>
@@ -276,7 +265,6 @@
       <a class="ll-link" href="#tabs">pages</a>
       <a class="ll-link ll-terminal" href="terminal">:terminal</a>
       <button class="ll-sheet" type="button" data-sheet="agent" aria-controls="agent" aria-expanded="false">agent</button>
-      <button class="ll-sheet" type="button" data-sheet="term" aria-controls="term" aria-expanded="false">term</button>
       <button class="ll-sheet" type="button" data-sheet="links" aria-controls="links" aria-expanded="false">links</button>
     </div>
 

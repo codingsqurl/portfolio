@@ -992,7 +992,7 @@
 
     // A soft light follows the cursor across the cards and the dark panels. It's a patch of
     // light that slides (a transform), trimmed to the panel; style.css fades it in and out.
-    var lights = $$(".card, .strength, .github-panel, .qa").map(function (panel) {
+    var lights = $$(".card, .strength, .github-panel .contrib, .qa").map(function (panel) {
       var box = document.createElement("span");
       box.className = "hover-light";
       box.setAttribute("aria-hidden", "true");
@@ -1740,9 +1740,9 @@
       { id: "top" },
       { id: "about", run: "about" },
       { id: "strengths", run: "strengths" },
-      { id: "work", run: here === "home" ? "latest" : "work" },
-      { id: "activity", run: "activity" },
-      { id: "contact", run: "contact" }
+      { id: "work", run: "latest" },
+      { id: "activity" },
+      { id: "contact" }
     ].filter(function (s) { return $("#" + s.id); });
 
     var text = function (el) { return el ? el.textContent.replace(/\s+/g, " ").trim() : ""; };
@@ -1759,10 +1759,6 @@
     var COMMANDS = {
       strengths: function (doc) { return ["grep '^##' README.md", texts(".strength h3", doc).map(function (t) { return "## " + t; })]; },
       latest: function (doc) { return ["ls ~/projects/latest", [{ text: projects(doc).join("  "), cls: "out-blue" }]]; },
-      work: function (doc) { return ["ls ~/projects", [{ text: projects(doc).join("  "), cls: "out-blue" }]]; },
-      activity: function (doc) { return ["gh contributions --year", [contribs(doc)]]; },
-      tools: function (doc) { return ["ls ~/tools", [tools(doc).join("  ")]]; },
-      contact: function (doc) { return ["./say-hi.sh", ["opening " + github(doc)]]; },
       about: function (doc) { return ["whatis coding_squrl", ["coding_squrl (1) - " + text($("#about .qa dd", doc))]]; }
     };
 
@@ -2177,8 +2173,6 @@
         lastSection = section;
         if (heroStarted || !isHome || !window.matchMedia(MOTION_OK).matches) run(section.run);
       }
-      var chips = $(".chips");
-      if (chips && chips.getBoundingClientRect().top <= cursorY) run("tools");
 
       var max = document.documentElement.scrollHeight - window.innerHeight;
       var pct = max > 0 ? Math.round(y / max * 100) : 0;
