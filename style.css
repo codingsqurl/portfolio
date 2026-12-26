@@ -3628,6 +3628,121 @@ body.ide::before {
 
 
 /* =====================================================================
+   Staggered blocks (2026-12-26)
+   On computers and wide tablets the blocks alternate: one sits a little left of the
+   middle, the next a little right. Each is narrower than the page by twice --shift, so
+   the most it moves is a few lines of the gutter and your eye stays near the middle.
+   Headings don't move. Phones keep one plain column.
+   ===================================================================== */
+@media (min-width: 900px) {
+  .ide {
+    --shift: clamp(22px, 2.6vw, 44px);
+  }
+  .ide .qa,
+  .ide .strengths-banner,
+  .ide .contact-actions,
+  #work .card-grid,
+  .github-panel .contrib,
+  .ide .chips {
+    box-sizing: border-box;
+    max-width: none;
+    width: calc(100% - 2 * var(--shift));
+    margin-left: 0;
+    margin-right: 0;
+  }
+
+  /* Home: about left, strengths right (their second row left), projects right. */
+  .ide .strengths-banner {
+    position: relative;
+    left: calc(2 * var(--shift));
+  }
+  .ide .strength:nth-child(n + 3) {
+    left: calc(-2 * var(--shift));
+  }
+  /* Projects, as a grid: the panel sits in the middle. */
+  #work .card-grid {
+    margin-left: var(--shift);
+  }
+  /* Projects, as a list: every row is its own panel, stepping left and right. The language
+     and date go under the name, which leaves room for the whole name and more of the
+     description. */
+  .ide #work .card-grid.is-list {
+    width: 100%;
+    margin-left: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .ide #work .card-grid.is-list > .card {
+    grid-template-columns: 23ch minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name desc links"
+      "label desc links";
+    row-gap: 4px;
+    width: calc(100% - 2 * var(--shift));
+    padding: 16px clamp(16px, 2vw, 24px);
+    border: 1px solid var(--nv-split);
+    background: var(--nv-pane);
+  }
+  .ide #work .card-grid.is-list > .card + .card {
+    margin-top: 12px;
+  }
+  .ide #work .card-grid.is-list > .card:nth-of-type(even) {
+    margin-left: calc(2 * var(--shift));
+  }
+  .ide #work .card-grid.is-list > .card::before {
+    content: none;
+  }
+  #work .card-grid.is-list .card p:not(.card-label):not(.card-links) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+  .ide #work .card-grid.is-list .card .card-links {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+  }
+
+  /* Activity: each graph is its own panel, so they can step left and right. */
+  .ide .github-panel {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .github-panel .contrib {
+    padding: clamp(20px, 3vw, 32px);
+    border: 1px solid var(--nv-split);
+    background: var(--nv-pane);
+  }
+  .github-panel .contrib:nth-of-type(even),
+  .ide .chips {
+    margin-left: calc(2 * var(--shift));
+  }
+
+  /* Contact: the buttons left, the other places to find me right. */
+  .ide #contact .qa {
+    margin-left: calc(2 * var(--shift));
+  }
+}
+/* Small laptops and wide tablets: a project's description goes under its name, and the
+   overview's cross goes under its words, since they don't fit side by side. */
+@media (min-width: 900px) and (max-width: 1199.98px) {
+  .ide #work .card-grid.is-list > .card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name links"
+      "label links"
+      "desc desc";
+  }
+  .overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+
+/* =====================================================================
    Hovers and presses (2026-12-26)
    Everything that reacts to the pointer lives here. Three rules:
    - Colours change at once. Only opacity and movement (translate, scale) are animated,
