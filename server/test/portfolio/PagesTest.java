@@ -36,8 +36,9 @@ final class PagesTest {
         test("each page has the sections that belong on it, and one main heading", () -> {
             Map<String, List<String>> sections = Map.of(
                     "/", List.of("about", "strengths", "work"),
-                    "/work", List.of("work", "contact"),
+                    "/work", List.of("case-studies", "work", "contact"),
                     "/activity", List.of("activity"),
+                    "/resume", List.of("resume"),
                     "/contact", List.of("contact"));
             for (var page : sections.entrySet()) {
                 String html = Client.get(page.getKey()).text();
@@ -56,7 +57,7 @@ final class PagesTest {
         });
 
         test("every link from one page to another goes somewhere", () -> {
-            for (String file : List.of("index.html", "work.html", "activity.html", "contact.html", "terminal.html")) {
+            for (String file : List.of("index.html", "work.html", "activity.html", "resume.html", "contact.html", "terminal.html")) {
                 var links = java.util.regex.Pattern.compile("<a [^>]*href=\"([^\"]+)\"").matcher(Files.readString(Path.of(file)));
                 while (links.find()) {
                     String href = links.group(1);
@@ -83,10 +84,10 @@ final class PagesTest {
             }
         });
 
-        // Each page is a complete file, so the frame round it is written out in all four.
+        // Each page is a complete file, so the frame round it is written out in all five.
         test("the frame is the same on every page", () -> {
             String home = frame("index.html");
-            for (String file : List.of("work.html", "activity.html", "contact.html")) equal(home, frame(file));
+            for (String file : List.of("work.html", "activity.html", "resume.html", "contact.html")) equal(home, frame(file));
         });
 
         test("only the README has the terminal along the bottom, and every page can open :terminal", () -> {
@@ -120,6 +121,26 @@ final class PagesTest {
             String json = "[{\"name\": \"proposals\", \"pushed_at\": \"2026-01-01T00:00:00Z\"},"
                     + "{\"name\": \"stash-and-ship-preview\", \"pushed_at\": \"2026-01-01T00:00:00Z\"}]";
             equal(0, Projects.parseRepos(json).size());
+        });
+
+        test("testimonials only show when there's a real quote in them", () -> {
+            String page = Minify.html(Files.readString(Path.of("index.html"))); // without the example in the comment
+            String section = between(page, "id=\"testimonials\"", "</section>");
+            equal(section.contains("<blockquote>"), !section.startsWith(" hidden>"));
+        });
+
+        test("each case study has its problem, role, decisions, result and picture", () -> {
+            String[] cases = Client.get("/work").text().split("<article class=\"case\"");
+            equal(4, cases.length); // what's before the first one, then three
+            for (int i = 1; i < cases.length; i++) {
+                for (String part : List.of("The problem", "My role", "Decisions", "The result")) contains(cases[i], "<dt>" + part + "</dt>");
+                String picture = between(cases[i], "src=\"", "\"");
+                equal("image/webp", Client.get("/" + picture).header("Content-Type"));
+            }
+        });
+
+        test("notes to myself never reach a visitor", () -> {
+            for (String path : Server.PAGES.keySet()) isTrue(!Client.get(path).text().contains("TODO"), path + " has a TODO in it");
         });
 
         test("the container gets every page and public file", () -> {

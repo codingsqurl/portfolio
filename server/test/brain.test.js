@@ -88,10 +88,18 @@ test("a vague description that fits two projects names both", () => {
   assert.match(ask("the tree service one").text, /Woodchuckers719 and woodlinktree/);
 });
 
+test("points to the resume", () => {
+  for (const q of ["can I see your resume", "do you have a CV?"]) {
+    const got = ask(q);
+    assert.equal(got.kind, "answer", q);
+    assert.ok(got.parts.some((p) => p.href === "resume"), `"${q}" links to it`);
+  }
+});
+
 test("says when it doesn't know, and offers the email", () => {
   for (const q of ["what's your phone number?", "where do you live?", "what's your address", "how old are you?", "what's your real name",
     "how much do you charge?", "what are your rates", "how many years of experience do you have", "where did you go to college", "do you speak spanish", "did you work at google",
-    "can I see your resume", "when can you start", "do you know php?", "have you used kubernetes", "do you like pineapple on pizza",
+    "do you have testimonials", "when can you start", "do you know php?", "have you used kubernetes", "do you like pineapple on pizza",
     "asdf qwer zxcv", "purple monkey dishwasher"]) {
     const got = ask(q);
     assert.equal(got.kind, "unknown", `"${q}" was ${got.kind}: ${got.text}`);

@@ -88,11 +88,11 @@
   // Things a visitor may fairly wonder that the site doesn't answer. (The email is the answer.)
   var NOT_SAID = [
     [/\b(phone|(mobile|cell) (phone|number|no)|whatsapp|telephone|call you|text you|number to call)\b/, "There's no phone number on this site."],
-    [/\b(address|street|zip|postcode|where (do|does|are|is) (you|they|he|she|coding.?squrl|abel)\b.{0,12}(live|based|located|from)?|home town|hometown|which (city|country|state)|what (city|country|state)|time ?zone|location)\b/, "This site doesn't say where I'm based."],
+    [/\b(address|street|zip|postcode|where (do|does|are|is) (you|they|he|she|coding.?squrl)\b.{0,12}(live|based|located|from)?|home town|hometown|which (city|country|state)|what (city|country|state)|time ?zone|location)\b/, "This site doesn't say where I'm based."],
     [/\b(how old|age|birthday|born|married|wife|husband|girlfriend|boyfriend|kids|family|religio\w+|gender|real name|full name|last name|surname)\b/, "That's personal, and it isn't on this site."],
     [/\b(price|prices|pricing|cost|costs|rate|rates|charge|charges|fee|fees|quote|budget|salary|how much (do|does|would|is|for|to))\b/, "There are no prices on this site, so I won't guess."],
     [/\b(how (many|much) (years|experience)|years of|how long have|since when|degree|university|college|school|certificat\w+|diploma|graduat\w+)\b/, "This site says self-taught, and nothing about years or schools."],
-    [/\b(resume|cv|curriculum|references?|testimonials?|reviews?)\b/, "There isn't one on this site."],
+    [/\b(references?|testimonials?|reviews?)\b/, "There aren't any on this site yet."],
     [/\b(speak|fluent|bilingual)\b/, "This site doesn't say which languages I speak."],
     [/\b(work|worked|working|job) at\b|\b(past|previous|former|last) (job|employer|company)/, "This site doesn't list any employers."],
     [/\b(how long (does|would|will)|turnaround|deadline|when can you (start|finish)|start date|notice period)\b/, "This site doesn't give any dates."]
@@ -122,7 +122,7 @@
     activity: "activity:3 active:3 contribution:3 contributions:3 commits:2 commit:2 graph:3 busy:2 often:1 github:1 year:1 much:1",
     strengths: "strength:3 strengths:3 good:2 best:2 bring:3 offer:2 offers:2 why:1 special:2 stand:1 different:1 unique:2 value:2 choose:2 you:1",
     better: "weakness:4 weaknesses:4 improve:3 improving:3 improvement:3 better:2 learning:2 learn:2 bad:1 struggle:3 getting:1",
-    about: "who:2 about:2 yourself:3 introduce:3 bio:3 background:2 story:1 squrl:2 squirrel:2 abel:2 coding_squrl:3 developer:1 you:1 tell:1",
+    about: "who:2 about:2 yourself:3 introduce:3 bio:3 background:2 story:1 squrl:2 squirrel:2 coding_squrl:3 developer:1 you:1 tell:1",
     built: "server:2 hosted:2 hosting:2 website:1 site:1 page:1 this:1 built:1 made:1 how:1 framework:1 run:1 runs:1",
     security: "secure:3 security:3 safe:2 safety:2 firewall:3 encryption:3 encrypted:3 privacy:3 private:1",
     github: "github:3 code:2 source:2 open:1",
@@ -141,7 +141,7 @@
   // Whole phrases that settle it, whatever the words on their own would suggest.
   var PHRASES = [
     [/\b(build|make|design|create|develop|code) (me|us|my|our)\b|\b(i|we)( would|'d)? (need|want|like) (a|an|some|help|someone|your help)\b|\bhelp (me|us) (build|make|with)\b|\bwork (with|for) (me|us)\b/, "hire"],
-    [/\bwhat (do|does|can) (you|he|she|they|coding.?squrl|abel) (do|offer)\b|\bwhat('s| is)? (this|this site|this page)\??$/, "about"],
+    [/\bwhat (do|does|can) (you|he|she|they|coding.?squrl) (do|offer)\b|\bwhat('s| is)? (this|this site|this page)\??$/, "about"],
     [/\b(who|how|what).{0,20}\b(made|built|build|runs?|powers?|hosts?|designed|coded)\b.{0,12}\b(this|the) (site|website|page|portfolio)\b|\bhow (was|is) (this|the|your) (site|website|page|portfolio)\b/, "built"]
   ];
 
@@ -343,6 +343,10 @@
     // "What's in your portfolio?" means all of it, not the repo that happens to have that name.
     if (p && p.name === "portfolio" && !/\b(site|repo|repository|code|project)\b/.test(text)) p = null;
     if (p) return project(p, f);
+
+    if (/\b(resume|cv|curriculum vitae)\b/.test(text)) {
+      return reply("answer", null, ["It's here: ", { text: "coding_squrl's resume", href: "resume" }, ". There's a PDF to download too."]);
+    }
 
     var tool = toolsIn(words, f);
     if (tool) return toolAnswer(tool, f);

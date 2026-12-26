@@ -62,7 +62,16 @@ public final class Server {
             Map.entry("gsap.min.js", 60 * 60 * 24),    // 1 day (the GSAP animation library)
             Map.entry("ScrollTrigger.min.js", 60 * 60 * 24),
             Map.entry("favicon.svg", 60 * 60 * 24),    // 1 day
+            Map.entry("favicon.ico", 60 * 60 * 24),    // 1 day (older browsers ask for this one)
+            Map.entry("apple-touch-icon.png", 60 * 60 * 24), // 1 day (iPhone home screens)
+            Map.entry("icon-192.png", 60 * 60 * 24),   // 1 day (Android, named in the manifest)
+            Map.entry("icon-512.png", 60 * 60 * 24),
+            Map.entry("site.webmanifest", 60 * 60 * 24),
             Map.entry("og-image.png", 60 * 60 * 24),   // 1 day
+            Map.entry("case-woodchuckers.webp", 60 * 60 * 24), // 1 day (the case studies' pictures)
+            Map.entry("case-eande.webp", 60 * 60 * 24),
+            Map.entry("case-portfolio.webp", 60 * 60 * 24),
+            Map.entry("resume.pdf", 60 * 60),          // 1 hour, so a new one reaches people quickly
             Map.entry("squirrel.png", 60 * 60 * 24),   // 1 day (the intro's squirrel)
             Map.entry("robots.txt", 60 * 60 * 24),     // 1 day
             Map.entry("sitemap.xml", 60 * 60 * 24),    // 1 day
@@ -77,17 +86,22 @@ public final class Server {
             "/", "index.html",
             "/work", "work.html",
             "/activity", "activity.html",
+            "/resume", "resume.html",
             "/contact", "contact.html");
 
-    static final Map<String, String> CONTENT_TYPES = Map.of(
-            "svg", "image/svg+xml",
-            "png", "image/png",
-            "woff2", "font/woff2",
-            "txt", "text/plain; charset=utf-8",
-            "xml", "application/xml; charset=utf-8",
-            "css", "text/css; charset=utf-8",
-            "js", "text/javascript; charset=utf-8",
-            "html", "text/html; charset=utf-8");
+    static final Map<String, String> CONTENT_TYPES = Map.ofEntries(
+            Map.entry("svg", "image/svg+xml"),
+            Map.entry("png", "image/png"),
+            Map.entry("woff2", "font/woff2"),
+            Map.entry("txt", "text/plain; charset=utf-8"),
+            Map.entry("xml", "application/xml; charset=utf-8"),
+            Map.entry("css", "text/css; charset=utf-8"),
+            Map.entry("js", "text/javascript; charset=utf-8"),
+            Map.entry("html", "text/html; charset=utf-8"),
+            Map.entry("ico", "image/x-icon"),
+            Map.entry("webp", "image/webp"),
+            Map.entry("webmanifest", "application/manifest+json"),
+            Map.entry("pdf", "application/pdf"));
 
     // How often to ask GitHub for the latest repos and contribution graph, and how soon to
     // try again if it fails. Every 10 minutes keeps the graph close to GitHub's own, and is
@@ -119,7 +133,7 @@ public final class Server {
             "Content-Security-Policy", CSP,
             "X-Content-Type-Options", "nosniff",
             "Referrer-Policy", "strict-origin-when-cross-origin",
-            "Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
+            "Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
             "Cross-Origin-Opener-Policy", "same-origin",
             // Stop other sites embedding this site's files (images, CSS) from their pages.
             "Cross-Origin-Resource-Policy", "same-origin",
