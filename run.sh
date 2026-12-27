@@ -41,7 +41,8 @@ run_tests() {
   javac -d build-test --release 21 $(find server/src server/test -name '*.java')
   # The agent's answers (brain.js) and its AI (worker.js) are JavaScript, so Node runs their tests.
   if command -v node >/dev/null 2>&1; then
-    # browser.test.js opens the pages in Chrome, to check the phone bar and the colour schemes.
+    # browser.test.js opens the pages in Chrome, to check the phone bar, the colour schemes, what
+    # plays once a visit, and that the page rests when nothing moves.
     node --test --test-reporter=spec server/test/brain.test.js server/test/worker.test.js server/test/browser.test.js
   else
     echo "Skipped the agent's and the browser's tests (server/test/*.test.js): they need Node."

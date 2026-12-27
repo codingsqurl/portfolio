@@ -286,7 +286,6 @@ h1 {
   letter-spacing: -0.045em;
   line-height: 1.02;
 }
-h2 { font-size: clamp(2rem, 5vw, 3.5rem); }
 h3 { font-size: clamp(1.4rem, 2.5vw, 1.75rem); }
 
 p { margin: 0 0 1em; }
@@ -307,11 +306,6 @@ a {
   box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.12), 0 8px 30px rgba(0, 0, 0, 0.25);
 }
 
-.brand {
-  font-weight: 600;
-  color: var(--text);
-  letter-spacing: -0.01em;
-}
 
 .nav-links {
   display: flex;
@@ -454,10 +448,6 @@ a {
   content: " ›";
 }
 
-.hero .link-arrow {
-  color: var(--accent);
-}
-
 
 /* ---------- Full-width bands ---------- */
 
@@ -480,11 +470,6 @@ a {
   color: var(--text-muted);
   max-width: 36ch;
   margin: 0 auto 1.5em;
-}
-
-/* The same lead text, but lighter so it reads well on a black band. */
-.lead-dark {
-  color: var(--text-muted);
 }
 
 
@@ -512,10 +497,6 @@ a {
   border-top: 0;
 }
 
-.qa dt {
-  font-weight: 600;
-  font-size: clamp(1rem, 1.6vw, 1.15rem);
-}
 
 .qa dd {
   margin: 0; /* Browsers indent <dd> by default; we don't want that here. */
@@ -580,12 +561,6 @@ a {
 /* ---------- Strengths banner ----------
    The four "what I bring" points, blended into one panel instead of four
    separate cards: stacked top to bottom, no lines between them. */
-.strengths-banner {
-  margin-top: clamp(24px, 4vw, 40px);
-  border-radius: 18px;
-  overflow: hidden; /* keeps the segments inside the panel's rounded corners */
-  text-align: left;
-}
 
 .strength {
   padding: clamp(16px, 2.2vw, 24px) clamp(20px, 3vw, 32px);
@@ -617,10 +592,6 @@ a {
   line-height: 1.55;
 }
 
-/* Compress the strengths section a little: slightly less top and bottom room than a full band. */
-#strengths {
-  padding-block: clamp(44px, 8vw, 84px);
-}
 
 /* A project: just its label, name, summary and links, sitting in the Work panel. */
 .card h3 {
@@ -632,13 +603,6 @@ a {
   margin: 0;
 }
 
-.card .card-label {
-  font-size: 0.8rem;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  color: var(--accent);
-  margin-bottom: 8px;
-}
 
 /* The "View code →" links on cards that come from GitHub. margin-top: auto pushes
    them to the bottom of the card, level with the links on the cards beside it. */
@@ -648,10 +612,6 @@ a {
   display: flex;
   flex-wrap: wrap;
   gap: 16px;
-}
-
-.card .card-links a {
-  color: var(--accent);
 }
 
 
@@ -711,14 +671,6 @@ a {
   font-size: 9px;
 }
 
-/* On phones the wide graphs are drawn at 620px and shrink a little, which made their
-   labels about 8px. Bigger text here brings them back to a readable 10-11px. */
-@media (max-width: 700px) {
-  .contrib:not(.overview) text {
-    font-size: 12px;
-  }
-}
-
 /* Shades from "no commits" (0) to "lots of commits" (4), from the palette at the top. */
 .contrib-l0 { fill: var(--day-0); background-color: var(--day-0); }
 .contrib-l1 { fill: var(--day-1); background-color: var(--day-1); }
@@ -775,9 +727,6 @@ a {
   overflow-wrap: anywhere; /* repo names like codingsqurl/woodlinktree break if they must */
 }
 
-.overview-repos a {
-  color: var(--accent);
-}
 
 /* The cross fills its column, up to 360px (its natural size). Its labels are drawn a little bigger than the
    other graphs' so they stay readable when it shrinks to fit a phone. overflow: visible
@@ -916,6 +865,7 @@ a {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  will-change: transform; /* its own layer, so the page isn't painted again with every frame of it */
   animation: shimmer 8s linear infinite;
 }
 
@@ -966,7 +916,6 @@ a {
 .chips li:nth-child(3n + 3) { --bulb: var(--c-red); }
 
 /* Each chip waits 0.35s longer than the one before, so the light runs along the row. */
-.chips li:nth-child(1)  { animation-delay: 0s; }
 .chips li:nth-child(2)  { animation-delay: 0.35s; }
 .chips li:nth-child(3)  { animation-delay: 0.7s; }
 .chips li:nth-child(4)  { animation-delay: 1.05s; }
@@ -986,83 +935,12 @@ a {
 .chips li:nth-child(18) { animation-delay: 5.95s; }
 .chips li:nth-child(19) { animation-delay: 6.3s; }
 
-@keyframes chip-light {
-  0%, 30%, 100% {
-    border-color: rgba(255, 255, 255, 0.2);
-    box-shadow: none;
-    color: var(--text);
-  }
-  12% {
-    border-color: var(--bulb);
-    box-shadow: 0 0 12px var(--bulb);
-    color: #ffffff;
-  }
-}
 
-
-/* ---------- Animation helpers (motion.js) ----------
-   motion.js adds these elements and classes. Without it, none of this applies. */
-
-/* The scroll progress line along the bottom of the nav, in rasta colours. */
-.scroll-progress {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2px;
-  background: linear-gradient(90deg, var(--c-green), var(--c-gold), var(--c-red));
-  transform-origin: 0 50%;
-  transform: scaleX(0);
-  pointer-events: none;
-}
-
-/* The glass pill that slides under the nav link for the section you're on. */
 .nav-links {
   position: relative;
-  isolation: isolate; /* keeps the pill behind the links, not behind the whole page */
+  isolation: isolate;
   align-items: center;
 }
-
-.nav-pill {
-  position: absolute;
-  left: 0;
-  top: 50%;
-  height: 28px;
-  margin-top: -14px;
-  z-index: -1;
-  border-radius: 980px;
-  background: var(--glass-fill), rgba(255, 255, 255, 0.06);
-  box-shadow: var(--glass-edge);
-  pointer-events: none;
-  opacity: 0;
-}
-
-.nav-links a[aria-current] {
-  opacity: 1;
-}
-
-/* The moving background glow. motion.js swaps it in for body::before, which paints the
-   same three blobs but can't move. It's a little bigger than the screen so the edges
-   never show when the blobs drift. */
-.glow-live body::before {
-  display: none;
-}
-
-.glow-layer {
-  position: fixed;
-  inset: -8%;
-  z-index: -1;
-  pointer-events: none;
-}
-
-.glow-layer span {
-  position: absolute;
-  inset: 0;
-}
-
-.glow-green { background: radial-gradient(45% 50% at 12% 25%, color-mix(in srgb, var(--c-green) 22%, transparent), transparent 70%); }
-.glow-red   { background: radial-gradient(45% 50% at 88% 70%, color-mix(in srgb, var(--c-red) 18%, transparent), transparent 70%); }
-.glow-gold  { background: radial-gradient(40% 40% at 50% 50%, color-mix(in srgb, var(--c-gold) 13%, transparent), transparent 70%); }
 
 
 /* ---------- Cookie banner ----------
@@ -1129,21 +1007,12 @@ a {
   .qa-item {
     grid-template-columns: 1fr;
   }
-
-  /* Four nav links plus the name is a squeeze on phones, so tighten them up. */
-  .nav-links a {
-    font-size: 0.75rem;
-  }
 }
 
 /* Tiny phones (an iPhone SE is 320px wide): squeeze the nav a little more. */
 @media (max-width: 360px) {
   .nav-links {
     gap: 12px;
-  }
-
-  .brand {
-    font-size: 0.95rem;
   }
 }
 
@@ -1223,6 +1092,11 @@ a {
     background: #000000;
     cursor: pointer;
     animation: ascii-intro-gone 0s 1.5s forwards;
+  }
+
+  /* It plays once a visit; after that the terminal is there from the start (theme.js). */
+  .intro-played .ascii-intro {
+    display: none;
   }
 
   /* motion.js is running, so it decides when the intro goes. */
@@ -1357,31 +1231,12 @@ a {
   .hero-grid {
     gap: 0;
   }
-
-  .hero-main {
-    display: contents;
-  }
-
-  .hero h1 { order: 1; }
-  .hero-sub { order: 2; margin-top: clamp(18px, 4vw, 28px); }
-  .hero-actions { order: 3; }
-  .hero-status { order: 4; }
 }
 
 @media (min-width: 960px) {
   .hero-grid {
     grid-template-columns: 1fr 1fr;
     align-items: start;
-  }
-
-  /* The name shares the width with the pitch now, so it's sized to fit its column. */
-  .hero-name {
-    font-size: clamp(2.2rem, 6.2vw, 5rem);
-  }
-
-  .hero-sub {
-    /* Lines up with the name rather than the small greeting above it. */
-    padding-top: clamp(1.25rem, 3vw, 2rem);
   }
 }
 
@@ -1548,22 +1403,12 @@ a {
 
 /* =====================================================================
    Futurist look (2026-11-27)
-   Restyled after futurist-iq.com, in this site's own colours: the black page, a particle
-   field drifting behind everything (motion.js draws it), the rasta gradient, Space
-   Grotesk for words and IBM Plex Mono for small labels, glassy cards with a hairline
-   edge, and pill buttons. It sits last so it wins over the older rules above; the
+   Restyled after futurist-iq.com, in this site's own colours: the black page, the rasta
+   gradient, IBM Plex Mono, glassy cards with a hairline edge, and pill buttons. It sits last so it wins over the older rules above; the
    older rules still do the layout work this block doesn't touch.
    ===================================================================== */
 
-/* Both fonts are served from this site (the security rules allow no outside files).
-   Space Grotesk is one variable file that covers every weight from 300 to 700. */
-@font-face {
-  font-family: "Space Grotesk";
-  src: url("space-grotesk.woff2") format("woff2-variations"), url("space-grotesk.woff2") format("woff2");
-  font-weight: 300 700;
-  font-style: normal;
-  font-display: swap;
-}
+/* The font is served from this site (the security rules allow no outside files). */
 @font-face {
   font-family: "IBM Plex Mono";
   src: url("plex-mono.woff2") format("woff2");
@@ -1594,9 +1439,8 @@ a {
 }
 
 :root {
-  --font-sans: "Space Grotesk", system-ui, sans-serif;
+  --font-sans: system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", "Plex Stand-in Windows", "Plex Stand-in", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   --content-width: 1200px;
   --gutter: clamp(1.25rem, 4vw, 4rem);
@@ -1615,9 +1459,6 @@ body {
 }
 
 /* ----- Type ----- */
-h1, h2, h3 {
-  font-family: var(--font-sans);
-}
 h2 {
   font-size: clamp(1.9rem, 4.6vw, 3.8rem);
   font-weight: 540;
@@ -1682,13 +1523,6 @@ h3 {
   text-transform: uppercase;
   color: var(--c-ink-dim);
   opacity: 1;
-}
-.nav-links a[aria-current] {
-  color: var(--c-ink);
-}
-.nav-pill {
-  background: rgba(255, 255, 255, 0.06);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
 }
 .nav-links {
   gap: clamp(14px, 2.4vw, 32px);
@@ -1800,32 +1634,8 @@ h3 {
   background-clip: text;
   color: transparent;
 }
-@media (min-width: 960px) {
-  .hero-name,
-  .hero .hero-name {
-    font-size: clamp(4rem, 8.2vw, 8rem);
-  }
-}
 .hero-caret {
   background: var(--c-gold);
-}
-
-/* "Scroll", bobbing gently at the bottom of the hero. */
-.hero-scroll {
-  position: absolute;
-  left: 50%;
-  bottom: 2rem;
-  margin: 0;
-  color: var(--c-ink-dim);
-  transform: translateX(-50%);
-  animation: hero-scroll 2.4s ease-in-out infinite;
-}
-@keyframes hero-scroll {
-  0%, 100% { opacity: 0.7; transform: translateX(-50%); }
-  50%      { opacity: 1; transform: translate(-50%, 6px); }
-}
-@media (max-height: 560px) {
-  .hero-scroll { display: none; }
 }
 
 /* ----- Sections -----
@@ -1918,10 +1728,7 @@ h3 {
   text-transform: uppercase;
 }
 
-/* Projects as a list: hairlines in the new line colour, numbers in mono. */
-#work .card-grid.is-list > .card {
-  border-top-color: var(--c-line);
-}
+/* Projects as a list: numbers in mono. */
 #work .card-grid.is-list > .card::before {
   font-family: var(--font-mono);
   font-size: 0.75rem;
@@ -1960,9 +1767,6 @@ h3 {
   margin-left: 0;
   margin-right: 0;
 }
-.qa dt {
-  font-weight: 520;
-}
 .qa-item {
   border-color: var(--c-line);
 }
@@ -1985,18 +1789,6 @@ h3 {
   border-color: var(--c-line);
   background-color: rgba(255, 255, 255, 0.03);
   color: var(--c-ink-dim);
-}
-@keyframes chip-light {
-  0%, 30%, 100% {
-    border-color: var(--c-line);
-    box-shadow: none;
-    color: var(--c-ink-dim);
-  }
-  12% {
-    border-color: var(--bulb);
-    box-shadow: 0 0 14px -2px var(--bulb);
-    color: var(--c-ink);
-  }
 }
 
 /* ----- Contact: the call to action ----- */
@@ -2022,19 +1814,10 @@ h3 {
     font-size: 0.7rem;
     letter-spacing: 0.08em;
   }
-  .hero-status {
-    font-size: 0.7rem;
-    letter-spacing: 0.1em;
-  }
-  .hero-name,
-  .hero .hero-name {
-    font-size: clamp(2.4rem, 11.6vw, 4rem);
-  }
 }
 
 /* The narrowest phones: a smaller name and tighter links, so the nav still fits. */
 @media (max-width: 380px) {
-  .brand { font-size: 0.98rem; }
   .nav-links li a {
     padding: 6px 3px;
     letter-spacing: 0.04em;
@@ -2049,10 +1832,6 @@ h3 {
 /* On the tabs it goes inside, or the bar's own edges cut the top and bottom off. */
 .tabline a:focus-visible {
   outline-offset: -2px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero-scroll { animation: none; opacity: 1; }
 }
 
 
@@ -2201,10 +1980,6 @@ body.ide::before {
   background: var(--nv-bg);
   box-shadow: inset 0 2px 0 var(--page);
 }
-.tabline .nav-pill,
-.tabline .scroll-progress {
-  display: none;
-}
 .tabline-out {
   align-self: stretch;
   margin-left: auto;
@@ -2235,7 +2010,18 @@ body.ide::before {
   pointer-events: none;
   user-select: none;
 }
+/* These move or change as the page scrolls. Each is its own layer, so the page behind them
+   isn't painted again every time. */
+.numbers,
+.gutter b,
+.cursorline,
+.scrollthumb {
+  will-change: transform;
+}
 .gutter b {
+  display: block;
+  height: var(--line-h);
+  contain: strict;
   font-weight: 400;
   color: var(--c-gold);
 }
@@ -2302,12 +2088,6 @@ body.ide::before {
   .hero-cube {
     height: clamp(300px, 44vh, 480px);
     margin-top: 0.5rem;
-  }
-}
-@media (min-width: 900px) {
-  .ide .hero {
-    min-height: calc(100vh - var(--tab-h) - var(--term-h) - var(--ll-h));
-    min-height: calc(100svh - var(--tab-h) - var(--term-h) - var(--ll-h));
   }
 }
 .ide .hero-name {
@@ -2383,9 +2163,6 @@ body.ide::before {
   border-color: var(--nv-split);
   border-radius: 0;
 }
-.ide .strengths-banner {
-  background: none;
-}
 
 /* Projects as ls -l. */
 .ide #work .card-grid.is-list > .card {
@@ -2445,10 +2222,6 @@ body.ide::before {
 .ide .chips li::before {
   content: "- ";
   color: var(--nv-dim);
-}
-.ide .skills-title::before {
-  content: "## ";
-  color: var(--c-green);
 }
 @keyframes chip-light {
   0%, 30%, 100% { color: var(--c-ink-dim); text-shadow: none; }
@@ -3254,9 +3027,6 @@ body.ide::before {
 .mail-bar a {
   color: var(--c-gold);
 }
-.ide:has(.mail-bar) {
-  padding-bottom: calc(var(--ll-h) + var(--mail-h));
-}
 .ide:has(.mail-bar) .cookie-banner {
   bottom: calc(var(--ll-h) + var(--mail-h) + 12px);
 }
@@ -3272,10 +3042,6 @@ body.ide::before {
   .ide:has(.mail-bar) .cookie-banner {
     bottom: calc(var(--term-h) + var(--ll-h) + var(--mail-h) + 12px);
   }
-}
-.ide:has(.mail-bar) .hero {
-  min-height: calc(100vh - var(--tab-h) - var(--ll-h) - var(--mail-h));
-  min-height: calc(100svh - var(--tab-h) - var(--ll-h) - var(--mail-h));
 }
 @media (min-width: 900px) {
   .ide:has(.mail-bar) .hero {
@@ -3577,9 +3343,6 @@ body.ide::before {
   font-weight: 400;
   letter-spacing: -0.04em;
   line-height: 1.04;
-}
-.ide #contact h1 {
-  font-size: clamp(2.2rem, 6vw, 5rem);
 }
 
 /* The tools heading is an <h2> now, under the page's <h1>, but it's still a smaller one. */

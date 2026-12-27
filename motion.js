@@ -1,4 +1,4 @@
-// Animations, made with GSAP (gsap.min.js and ScrollTrigger.min.js, served from this site).
+// Animations, made with GSAP (gsap.min.js, served from this site).
 //
 // The rules this file follows:
 // - Everything is visible without it. If this script fails, the page still works and
@@ -20,8 +20,6 @@
   if (!window.gsap) return;
 
   var gsap = window.gsap;
-  var ScrollTrigger = window.ScrollTrigger;
-  if (ScrollTrigger) gsap.registerPlugin(ScrollTrigger);
 
   // A confident arrival: fast at first, then settles gently.
   var ARRIVE = "expo.out";
@@ -54,25 +52,69 @@
 
   // Runs fn once, the first time el comes into view above that line: when its top has
   // risen lift pixels past it (or straight away if it's already there when the page
-  // loads). clamp() keeps the trigger point within how far the page can actually scroll,
-  // so the last section still plays on very tall screens.
-  function onFirstView(el, fn, lift) {
-    if (!el || !ScrollTrigger) return;
+  // loads). The browser does the watching, so nothing is measured while the page scrolls.
+  //
+  // prepare is optional: it's run earlier, for things that take a while to set up (see soon).
+  var SOON = 600; // pixels below the line
+  var waiting = []; // the ones that haven't been seen yet
+  var line = null;  // editorBottom(), kept until the window changes size
+  function onFirstView(el, fn, lift, prepare) {
+    if (!el || !("IntersectionObserver" in window)) return;
     lift = lift == null ? 40 : lift;
-    var done = false;
-    function run() {
-      if (done) return;
-      done = true;
-      fn();
-    }
-    ScrollTrigger.create({
-      trigger: el,
-      start: function () { return "clamp(top " + Math.round(editorBottom() - lift) + "px)"; },
-      invalidateOnRefresh: true,
-      onEnter: run,
-      onLeave: run
-    });
-    if (el.getBoundingClientRect().top < editorBottom() - lift) run();
+    if (prepare) soon(el, prepare);
+    watch(el, fn, lift);
+  }
+  // Runs fn once, before el is seen: whenever the browser next has nothing better to do, or,
+  // if it's never idle, just before el is scrolled to. So a page full of graphs never sets
+  // them all up in one go.
+  function soon(el, fn) {
+    if (!("IntersectionObserver" in window)) { fn(); return; }
+    var one = watch(el, fn, -SOON);
+    if (window.requestIdleCallback) requestIdleCallback(one.run);
+  }
+  function watch(el, fn, lift) {
+    var one = {
+      look: function () {
+        if (one.eye) one.eye.disconnect();
+        if (line === null) line = editorBottom();
+        // The area it watches ends at the line, and goes far above the window, so something
+        // already scrolled past counts as seen too.
+        var below = Math.round(line - lift - window.innerHeight);
+        one.eye = new IntersectionObserver(function (entries) {
+          if (entries[entries.length - 1].isIntersecting) one.run();
+        }, { rootMargin: "100000px 0px " + below + "px 0px" });
+        one.eye.observe(el);
+      },
+      run: function () {
+        var at = waiting.indexOf(one);
+        if (at < 0) return;
+        waiting.splice(at, 1);
+        one.eye.disconnect();
+        fn();
+      }
+    };
+    waiting.push(one);
+    one.look();
+    return one;
+  }
+  window.addEventListener("resize", function () {
+    line = null;
+    waiting.forEach(function (one) { one.look(); });
+  });
+  // At the bottom of the page nothing can rise any further, so whatever's left plays.
+  function playTheRest() { waiting.slice().forEach(function (one) { one.run(); }); }
+
+  // The heading scramble, the home agent typing its opening and the terminal's show play in
+  // full once per visit; after that the page is simply finished. A visit is this browser tab
+  // until it's closed (session storage, nothing longer). True the first time it's asked about
+  // a name. If the browser won't let us remember, it's never the first time, so nobody sits
+  // through the same thing on every page. (theme.js reads "played-terminal" too.)
+  function firstTime(name) {
+    try {
+      if (sessionStorage.getItem("played-" + name)) return false;
+      sessionStorage.setItem("played-" + name, "1");
+      return true;
+    } catch (e) { return false; }
   }
 
   // A colour from the palette at the top of style.css, like cssColour("--day-4").
@@ -138,7 +180,8 @@
   // the screen. A scan line then clears the green away, and the screen it dove into is
   // the terminal window, which then plays its session.
   //
-  // - The full show plays on every visit to the terminal page; it is the show.
+  // - The full show plays the first time in a visit. After that the page opens on the
+  //   finished session (theme.js takes the cover away before the page is first painted). "Run it again" plays the session whenever it's asked for.
   // - People who've asked for less motion get one still frame of the squirrel and the
   //   solved cube, which fades away by itself.
   // - Scrolling or a key press hurries it along; a click, Tab or Escape hurries it most.
@@ -153,9 +196,16 @@
     if (introPlaying) afterIntroQueue.push(fn);
     else fn();
   }
+  var playSession = false;
+  if (isTerminal) {
+    var again = location.hash === "#run";
+    playSession = firstTime("terminal") || again;
+    // It was asked for once, so a reload doesn't run it yet again.
+    if (again) history.replaceState(null, "", location.pathname + location.search);
+  }
   if (intro) {
     var lessMotion = window.matchMedia(LESS_MOTION).matches;
-    if (!window.Ascii || location.hash) {
+    if (!window.Ascii || !playSession || again || location.hash) {
       intro.remove();
     } else {
       introPlaying = true;
@@ -449,7 +499,6 @@
       window.removeEventListener("resize", onResize);
       intro.remove();
       root.classList.remove("ascii-intro-lock");
-      if (ScrollTrigger) ScrollTrigger.refresh();
       introPlaying = false;
       afterIntroQueue.splice(0).forEach(function (fn) { fn(); });
     }
@@ -481,7 +530,14 @@
       clock.textContent = pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
     };
     showTime();
-    setInterval(showTime, 1000);
+    var ticking = setInterval(showTime, 1000);
+    // Nobody can see it in a tab that's in the background.
+    document.addEventListener("visibilitychange", function () {
+      clearInterval(ticking);
+      if (document.hidden) return;
+      showTime();
+      ticking = setInterval(showTime, 1000);
+    });
   }
 
   // ===== Everyone: view toggles ("Projects: List Grid", "Graph: 3D 2D") =====
@@ -501,8 +557,6 @@
       buttons.forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.view === view)); });
       apply(view);
       if (keep) remember("view-" + name, view);
-      // The page's height changes, so the scroll-linked bits re-measure.
-      if (ScrollTrigger) ScrollTrigger.refresh();
     };
     buttons.forEach(function (b) {
       b.addEventListener("click", function () { choose(b.dataset.view, true); });
@@ -603,7 +657,9 @@
         label: $("title", c).textContent
       };
     });
+    var DIM;
     function pickColours() {
+      DIM = cssColour("--nv-dim");
       bars.forEach(function (b) {
         var colour = b.n ? getComputedStyle(b.cell).getPropertyValue("--bar").trim() : cssColour("--day-0");
         b.top = darken(colour, 1);
@@ -632,6 +688,8 @@
     var yaw = -0.55, pitch = 0.5;
     var reach = Math.hypot(cols / 2, rows / 2) + 0.4; // how far the corners get as it turns
     var drawn = [], queued = false, turned = [];
+    var near = false; // until it's drawn (see soon), it only takes up its space
+    soon(wrap, function () { near = true; render(); });
 
     function render() {
       queued = false;
@@ -640,6 +698,7 @@
       var H = Math.round(Math.max(250, Math.min(420, W * 0.6)));
       var dpr = Math.min(2, window.devicePixelRatio || 1);
       canvas.style.height = H + "px";
+      if (!near) return;
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -673,7 +732,7 @@
       paintBlocks(ctx, drawn);
 
       // The months, along whichever long edge is nearest.
-      ctx.fillStyle = cssColour("--nv-dim");
+      ctx.fillStyle = DIM;
       ctx.font = '13px "IBM Plex Mono", ui-monospace, Menlo, monospace';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -796,8 +855,9 @@
 
     // The flat graph's own colours (style.css, --day-); the sides are the same in shade.
     // INK is for the ASCII view: characters are thin, so they're a little brighter.
-    var TOPS, FRONT, SIDE, INK;
+    var TOPS, FRONT, SIDE, INK, DIM;
     function pickColours() {
+      DIM = cssColour("--nv-dim");
       TOPS = [0, 1, 2, 3, 4].map(function (level) { return cssColour("--day-" + level); });
       FRONT = TOPS.map(function (c) { return darken(c, 0.62); });
       SIDE = TOPS.map(function (c) { return darken(c, 0.8); });
@@ -847,6 +907,8 @@
     });
 
     var showing = false; // false, "3d" or "ascii"
+    var near = false;    // until it's drawn (see soon), it only takes up its space
+    soon(wrap, function () { near = true; if (showing) render(); });
 
     // Where each day was last drawn, back to front, so the one under the cursor can be found.
     var drawn = [];
@@ -886,6 +948,7 @@
       var top = Math.round(lineH * 1.6), left = 8 + cw * 4.5;
       var H = Math.ceil(top + rows * lineH + 12);
       canvas.style.height = H + "px";
+      if (!near) return;
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -893,7 +956,7 @@
       ctx.font = fs + "px " + MONO;
       ctx.textBaseline = "top";
 
-      ctx.fillStyle = cssColour("--nv-dim");
+      ctx.fillStyle = DIM;
       monthLabels.forEach(function (m) { ctx.fillText(m.text, left + m.col * perWeek * cw, 4); });
       dayLabels.forEach(function (d) { ctx.fillText(d.text, 8, top + d.row * lineH); });
 
@@ -928,6 +991,7 @@
       var scale = (W - PAD * 2) / (box.x1 - box.x0);
       var H = Math.max(120, Math.round((box.y1 - box.y0) * scale + PAD * 2));
       canvas.style.height = H + "px";
+      if (!near) return;
       var dpr = Math.min(2, window.devicePixelRatio || 1);
       var ctx = canvas.getContext("2d");
       canvas.width = Math.round(W * dpr);
@@ -1001,6 +1065,9 @@
 
   // ===== Full motion =====
 
+  var decodeHeadings = !!window.Ascii && isIde && !isTerminal &&
+    window.matchMedia(MOTION_OK).matches && firstTime("headings");
+
   mm.add(MOTION_OK, function () {
     document.documentElement.classList.add("gsap-motion");
     var activityCleanup = null;
@@ -1013,7 +1080,8 @@
 
       // Each heading decodes from scrambled code glyphs the first time it comes
       // into view, an echo of the intro (ascii.js, decode). The letters keep their places.
-      if (window.Ascii) {
+      // Only on the first page of a visit: on the others the headings are just there.
+      if (decodeHeadings) {
         afterIntro(function () {
           $$("main h1, main h2:not(.visually-hidden)").forEach(function (h) {
             onFirstView(h, function () { window.Ascii.decode(h, 0.9); }, 24);
@@ -1028,12 +1096,9 @@
       // Only their size animates, so the CSS twinkle (which uses opacity) carries on.
       var graph = $(".github-panel .contrib:not(.overview):not(.activity):not(.projects) svg");
       if (graph) {
-        var days = $$("rect", graph);
-        var xs = days.map(function (d) { return parseFloat(d.getAttribute("x")) || 0; });
-        var minX = Math.min.apply(null, xs);
-        var spanX = Math.max.apply(null, xs) - minX || 1;
-        gsap.set(days, { scale: 0, transformOrigin: "50% 50%" });
+        var days, xs, minX, spanX;
         onFirstView(graph, function () {
+          if (!days) return;
           gsap.to(days, {
             scale: 1,
             // About 3 seconds from January to today, so the sweep is easy to follow.
@@ -1041,7 +1106,15 @@
             ease: "back.out(2)",
             delay: function (i) { return ((xs[i] - minX) / spanX) * 3 + (i % 7) * 0.03; }
           });
-        }, 60);
+        }, 60, function () {
+          // The 3D and ASCII views cover the squares, so there'd be nothing to see.
+          if (yearFigure.classList.contains("is-3d")) return;
+          days = $$("rect", graph);
+          xs = days.map(function (d) { return parseFloat(d.getAttribute("x")) || 0; });
+          minX = Math.min.apply(null, xs);
+          spanX = Math.max.apply(null, xs) - minX || 1;
+          gsap.set(days, { scale: 0, transformOrigin: "50% 50%" });
+        });
       }
 
       // Tool chips hop when you point at one.
@@ -1060,7 +1133,13 @@
       // ripple and a "+N" that floats off. When the sweep ends, the shading fills in and
       // today's dot keeps a slow pulse.
       var activity = $(".contrib.activity svg");
-      if (activity) activityCleanup = playActivity(activity);
+      if (activity) {
+        var sweep;
+        onFirstView(activity, function () { if (sweep) sweep.play(); }, 60, function () {
+          sweep = playActivity(activity);
+          if (sweep) activityCleanup = sweep.undo;
+        });
+      }
 
       // Activity overview: the cross grows out from the middle, then the shape and its
       // dots spring out to their values.
@@ -1069,34 +1148,21 @@
         var arms = $$(".overview-arm", overview);
         var shape = $(".overview-shape", overview);
         var points = $$(".overview-dot", overview);
-        gsap.set(arms, { scale: 0, svgOrigin: "180 125" });
-        if (shape) gsap.set(shape, { scale: 0, svgOrigin: "180 125" });
-        gsap.set(points, { scale: 0, transformOrigin: "50% 50%" });
         onFirstView(overview, function () {
           gsap.timeline()
             .to(arms, { scale: 1, duration: 0.6, ease: ARRIVE, stagger: 0.06 })
             .to(shape, { scale: 1, duration: 0.7, ease: "back.out(1.6)" }, 0.3)
             .to(points, { scale: 1, duration: 0.4, ease: "back.out(3)", stagger: 0.06 }, 0.6);
-        }, 60);
+        }, 60, function () {
+          gsap.set(arms, { scale: 0, svgOrigin: "180 125" });
+          if (shape) gsap.set(shape, { scale: 0, svgOrigin: "180 125" });
+          gsap.set(points, { scale: 0, transformOrigin: "50% 50%" });
+        });
       }
 
     }
 
-    // The rasta glow behind the page drifts as you scroll, each colour at its own depth,
-    // so the background feels alive instead of painted on.
-    var glow = isIde ? null : makeGlow(); // the editor pages have no glow
-    if (glow && ScrollTrigger) {
-      glow.blobs.forEach(function (blob, i) {
-        gsap.to(blob, {
-          yPercent: [-14, 10, -8][i],
-          xPercent: [4, -6, 3][i],
-          ease: "none",
-          scrollTrigger: { start: 0, end: "max", scrub: 1 }
-        });
-      });
-    }
-
-    if (isTerminal) {
+    if (playSession) {
       // Once the ASCII intro has cleared (straight away if there isn't one), the code area
       // rises into focus and the session plays. Until then it waits, hidden, so it doesn't
       // start unseen.
@@ -1113,7 +1179,6 @@
 
     return function () {
       document.documentElement.classList.remove("gsap-motion");
-      if (glow) glow.remove();
       if (activityCleanup) activityCleanup();
       if (terminalCleanup) terminalCleanup();
     };
@@ -1147,24 +1212,6 @@
         gsap.to(button, { scale: 1, duration: 0.2, ease: "back.out(3)" });
       });
     });
-
-    // The glow behind the page leans gently toward the cursor.
-    var glowLayer = $(".glow-layer");
-    if (glowLayer) {
-      var depth = [26, 18, 34];
-      var movers = $$(".glow-layer span").map(function (blob, i) {
-        return {
-          x: gsap.quickTo(blob, "x", { duration: 1.6, ease: "power3.out" }),
-          y: gsap.quickTo(blob, "y", { duration: 1.6, ease: "power3.out" }),
-          d: depth[i]
-        };
-      });
-      window.addEventListener("pointermove", function (e) {
-        var nx = e.clientX / window.innerWidth - 0.5;
-        var ny = e.clientY / window.innerHeight - 0.5;
-        movers.forEach(function (m) { m.x(nx * m.d); m.y(ny * m.d); });
-      }, { passive: true });
-    }
 
     // A soft light follows the cursor across the cards and the dark panels. It's a patch of
     // light that slides (a transform), trimmed to the panel; style.css fades it in and out.
@@ -1332,25 +1379,6 @@
       tip.remove();
     };
   });
-
-  // ===== The background glow =====
-  // The page's glow is normally painted by body::before in style.css. For it to move, it
-  // has to be real elements, so this swaps in a layer with the same three colour blobs.
-  function makeGlow() {
-    var layer = document.createElement("div");
-    layer.className = "glow-layer";
-    layer.setAttribute("aria-hidden", "true");
-    layer.innerHTML = '<span class="glow-green"></span><span class="glow-red"></span><span class="glow-gold"></span>';
-    document.body.insertBefore(layer, document.body.firstChild);
-    document.documentElement.classList.add("glow-live");
-    return {
-      blobs: $$("span", layer),
-      remove: function () {
-        document.documentElement.classList.remove("glow-live");
-        layer.remove();
-      }
-    };
-  }
 
   // ===== Terminal page: the nvim session =====
   //
@@ -1754,7 +1782,8 @@
     return stop;
   }
 
-  // The activity graph's sweep (see "Full motion"). Returns a function that undoes it.
+  // The activity graph's sweep (see "Full motion"): gets it ready, waiting at the start.
+  // Returns { play, undo }.
   function playActivity(svg) {
     var NS = "http://www.w3.org/2000/svg";
     var line = $(".activity-line", svg);
@@ -1849,8 +1878,6 @@
     var scan = { x: x0 };
     var tl = gsap.timeline({ paused: true, onUpdate: redraw });
     tweens.push(tl);
-    onFirstView(svg, function () { tl.play(); }, 60);
-
     tl.to([beam, halo, head], { opacity: 1, duration: 0.25 }, 0)
       .to(scan, {
         x: x1, duration: sweep, ease: "none",
@@ -1897,14 +1924,14 @@
       if (area) area.removeAttribute("clip-path");
     });
 
-    return function () {
+    return { play: function () { tl.play(); }, undo: function () {
       tweens.forEach(function (t) { t.kill(); });
       made.forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
       line.setAttribute("d", lineD);
       line.removeAttribute("clip-path");
       if (area) { area.setAttribute("d", areaD); area.removeAttribute("clip-path"); gsap.set(area, { clearProps: "opacity" }); }
       dots.forEach(function (dot, i) { dot.setAttribute("r", 3); dot.setAttribute("cy", pts[i].y); });
-    };
+    } };
   }
 
   // ===== The nvim session =====
@@ -2263,19 +2290,45 @@
     });
 
     // ----- Gutter, cursorline, scrollbar and statusline, as you scroll -----
+    // measure() reads where everything is, only when something has changed size. place() runs
+    // as you scroll: it works from those numbers and only moves things (transforms), so the
+    // browser never has to lay the page out again in the middle of a scroll. It gives back how
+    // far down the page is, because asking the browser again after moving things is slow.
     var thumb = document.createElement("div");
     thumb.className = "scrollthumb";
     thumb.setAttribute("aria-hidden", "true");
+    thumb.style.top = "0";
     document.body.appendChild(thumb);
     document.documentElement.classList.add("has-gutter");
 
-    var lastLine = -1;
+    var cursorEl = $(".cursorline", editor);
+    if (cursorEl) cursorEl.style.top = "0";
     var lastSection = null;
+    var at = null;      // what measure() found
+    var shown = {};     // what's on screen now, so nothing is written twice
+
+    // The line numbers count away from the cursor's line: 3 2 1 [12] 1 2 3. So it's one long
+    // strip, counting down to the middle and up again, that slides to put its middle on the
+    // cursor's line. Only the number in the middle ever changes.
+    var strip = null, middle = null, stripLines = 0;
+    function numberLines(lines) {
+      if (!gutter || lines === stripLines) return;
+      stripLines = lines;
+      var up = document.createElement("div"), down = document.createElement("div"), all = [];
+      for (var i = 1; i <= lines; i++) all.push(i);
+      up.textContent = all.join("\n");
+      down.textContent = all.reverse().join("\n");
+      middle = document.createElement("b");
+      strip = document.createElement("div");
+      strip.className = "numbers";
+      strip.append(down, middle, up);
+      gutter.replaceChildren(strip);
+      shown.line = shown.strip = null;
+    }
 
     // The terminal page: the cursor sits on the line being typed (playTerminal tells it
     // which), not a third of the way down, and the code is kept on the gutter's grid so
     // every line of it has its own number.
-    var cursorEl = $(".cursorline", editor);
     var code = isTerminal ? $(".term-screen", editor) : null;
     var cursorTarget = null;
     function snapCode() {
@@ -2292,77 +2345,88 @@
       return Math.max(0, Math.round((el.getBoundingClientRect().top - editor.getBoundingClientRect().top) / LINE));
     }
     if (isTerminal) {
-      window.__ideCursor = function (el) { cursorTarget = el; lastLine = -1; update(); };
+      window.__ideCursor = function (el) { cursorTarget = el; refresh(); };
     }
-    var tabH = function () { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tab-h")) || 34; };
-    function paneBottom() {
-      var term = $("#term");
-      var ll = $(".lualine");
+    function measure() {
+      var y = window.scrollY, win = window.innerHeight;
+      var tab = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tab-h")) || 34;
+      var term = $("#term"), ll = $(".lualine");
       var bottom = ll ? ll.offsetHeight : 0;
-      if (term && getComputedStyle(term).position === "fixed" && getComputedStyle(term).display !== "none" && window.innerWidth >= 900) bottom += term.offsetHeight;
-      return bottom;
+      if (term && window.innerWidth >= 900) {
+        var look = getComputedStyle(term);
+        if (look.position === "fixed" && look.display !== "none") bottom += term.offsetHeight;
+      }
+      snapCode();                     // the heading can settle after load; stay on the grid
+      var all = document.documentElement.scrollHeight;
+      var area = win - tab - bottom;
+      at = {
+        top: editor.getBoundingClientRect().top + y,
+        lines: Math.ceil(editor.offsetHeight / LINE),
+        cursor: tab + win * 0.33,     // how far down the window the cursor's line is
+        row: isTerminal ? cursorRow() : 0,
+        max: all - win,
+        tab: tab,
+        area: area,
+        thumb: Math.max(24, area * win / all),
+        sections: SECTIONS.map(function (s) { return $("#" + s.id).getBoundingClientRect().top + y; })
+      };
+      numberLines(at.lines);
     }
-    function update() {
+    function slide(el, name, y) {
+      if (!el || shown[name] === y) return;
+      shown[name] = y;
+      el.style.transform = "translateY(" + y + "px)";
+    }
+    function place() {
       var y = window.scrollY;
-      var top = editor.getBoundingClientRect().top + y;
-      var lines = Math.ceil(editor.offsetHeight / LINE);
-      var cursorY = tabH() + window.innerHeight * 0.33;
-      var cur = Math.max(1, Math.min(lines, Math.floor((y + cursorY - top) / LINE) + 1));
-      if (isTerminal) {
-        snapCode();                   // the heading can settle after load; stay on the grid
-        cur = Math.min(lines, cursorRow() + 1);
-        if (cursorEl) cursorEl.style.top = (cur - 1) * LINE + "px";
-      } else if (cursorEl) {
-        // The band sits on the current line's row, so it lines up with its number. (Left
-        // at a fixed height it drifts off the numbers by up to a line as the page scrolls.)
-        cursorEl.style.top = (top - y + (cur - 1) * LINE) + "px";
-      }
-      if (cur !== lastLine && gutter) {
-        lastLine = cur;
-        var out = [];
-        for (var i = 1; i <= lines; i++) out.push(i === cur ? "<b>" + i + "</b>" : String(Math.abs(i - cur)));
-        gutter.innerHTML = out.join("\n");
-      }
+      var cur = isTerminal ? Math.min(at.lines, at.row + 1)
+        : Math.max(1, Math.min(at.lines, Math.floor((y + at.cursor - at.top) / LINE) + 1));
+      // The band sits on the current line's row, so it lines up with its number. (Left at a
+      // fixed height it drifts off the numbers by up to a line as the page scrolls.)
+      slide(cursorEl, "band", (isTerminal ? 0 : at.top - y) + (cur - 1) * LINE);
+      slide(strip, "strip", (cur - 1 - stripLines) * LINE);
+      if (middle && shown.line !== cur) { shown.line = cur; middle.textContent = cur; }
 
       // Which section: the last one whose top is above the cursorline. Its command runs the
       // first time you get there. (The terminal page has none, so it skips this.)
       var section = SECTIONS[0];
-      SECTIONS.forEach(function (s) {
-        if ($("#" + s.id).getBoundingClientRect().top <= cursorY) section = s;
-      });
+      SECTIONS.forEach(function (s, i) { if (at.sections[i] - y <= at.cursor) section = s; });
       if (section && section !== lastSection) {
         lastSection = section;
         if (heroStarted || !isHome || !window.matchMedia(MOTION_OK).matches) run(section.run);
       }
 
-      var max = document.documentElement.scrollHeight - window.innerHeight;
-      var pct = max > 0 ? Math.round(y / max * 100) : 0;
-      if (posEl && !isTerminal) posEl.textContent = (y <= 2 ? "Top" : y >= max - 2 ? "Bot" : pct + "%") + "  " + cur + ":1";
+      var pos = (y <= 2 ? "Top" : y >= at.max - 2 ? "Bot" : Math.round(y / at.max * 100) + "%") + "  " + cur + ":1";
+      if (posEl && !isTerminal && shown.pos !== pos) posEl.textContent = shown.pos = pos;
 
       // The scrollbar: its size is how much of the page you can see.
-      var area = window.innerHeight - tabH() - paneBottom();
-      var h = Math.max(24, area * window.innerHeight / document.documentElement.scrollHeight);
-      thumb.style.height = h + "px";
-      thumb.style.top = (tabH() + (max > 0 ? y / max : 0) * (area - h)) + "px";
+      if (shown.thumb !== at.thumb) { shown.thumb = at.thumb; thumb.style.height = at.thumb + "px"; }
+      slide(thumb, "bar", at.tab + (at.max > 0 ? y / at.max : 0) * (at.area - at.thumb));
+      return y;
     }
-    var queued = false;
-    function onScroll() {
-      if (queued) return;
-      queued = true;
-      requestAnimationFrame(function () { queued = false; update(); });
-    }
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", function () { snapCode(); lastLine = -1; onScroll(); });
-    // The graph and fonts settle the page's height after load.
-    window.addEventListener("load", function () { snapCode(); lastLine = -1; update(); });
-    if (document.fonts) document.fonts.ready.then(function () { snapCode(); lastLine = -1; update(); });
-    snapCode();
-    update();
+    function refresh() { measure(); place(); }
 
-    // ----- The agent's opening, replayed once the page shows -----
+    // (Browsers send this once a frame, just before drawing it.)
+    window.addEventListener("scroll", function () {
+      if (place() >= at.max - 1) playTheRest();
+    }, { passive: true });
+    window.addEventListener("resize", refresh);
+    window.addEventListener("load", function () { refresh(); if (at.max <= 1) playTheRest(); });
+    if (document.fonts) document.fonts.ready.then(refresh);
+    // The graphs, the project views and late pictures change the page's height.
+    if ("ResizeObserver" in window) {
+      var sizes = new ResizeObserver(refresh);
+      sizes.observe(editor);
+      sizes.observe(document.body);
+    }
+    refresh();
+
+    // ----- The agent's opening, typed out the first time in a visit -----
     var introDone = false;
     function intro() {
       if (introDone || reduce) return;
+      // (The terminal page only gets here after its own show, which is once a visit already.)
+      if (!isTerminal && !firstTime("agent")) return;
       introDone = true;
       var still = $$(".agent-log > *", agent).map(function (el) { return { cls: el.className, html: el.innerHTML, text: el.textContent }; });
       log.innerHTML = "";

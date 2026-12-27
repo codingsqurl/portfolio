@@ -10,6 +10,10 @@
 //
 // It runs only when asked (window.Ascii does nothing by itself) and works without GSAP,
 // since the 404 page doesn't load it.
+//
+// The home page's cube is drawn by a second copy of this file, running as a worker: a script
+// off to the side that can't hold up the page. A worker has no page, so anything here that
+// it uses goes through "page" and makeCanvas below.
 
 (function () {
   // Characters from emptiest to fullest. A space for black, "@" for the brightest.
@@ -19,8 +23,13 @@
   var NOISE = "01<>/\\|{}[]=+*#%$&?!;:";
   var FONT = '"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace';
 
-  var script = document.currentScript;
-  var SQUIRREL = new URL("squirrel.png", script ? script.src : location.href).href;
+  var page = typeof document !== "undefined"; // false in the worker
+  var ME = (page && document.currentScript ? document.currentScript.src : "") || location.href;
+  var SQUIRREL = new URL("squirrel.png", ME).href;
+
+  function makeCanvas() {
+    return page ? document.createElement("canvas") : new OffscreenCanvas(1, 1);
+  }
 
   // Where things are in squirrel.png, as fractions of its width and height (0 to 1).
   // If the picture is swapped for one framed differently, these are what to adjust.
@@ -41,8 +50,9 @@
     if (!/^#[0-9a-f]{6}$/i.test(hex)) return null;
     return [1, 3, 5].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); });
   }
-  var TINT = cssColour("--ascii-tint");
-  window.addEventListener("colorscheme", function () { TINT = cssColour("--ascii-tint"); });
+  // The worker is told its colours by the page (see cubeColours).
+  var TINT = page ? cssColour("--ascii-tint") : null;
+  if (page) window.addEventListener("colorscheme", function () { TINT = cssColour("--ascii-tint"); });
 
   var FUR = "#b4521c"; // the squirrel's face, for painting the eyelids shut
 
@@ -85,7 +95,7 @@
     var key = font + "|" + cw.toFixed(2) + "|" + ch;
     if (glyphCache[key]) return glyphCache[key];
     var W = Math.max(1, Math.round(cw)), H = Math.max(1, Math.round(ch));
-    var c = document.createElement("canvas");
+    var c = makeCanvas();
     c.width = W;
     c.height = H;
     var x = c.getContext("2d", { willReadFrequently: true });
@@ -140,23 +150,29 @@
   }
 
   // font(width, height) picks the character size for the canvas's size on screen.
-  function Grid(canvas, font, maxDpr) {
+  // measure() says how big the canvas looks on the page: { W, H, dpr }. The worker is told.
+  function measured(canvas) {
+    return { W: canvas.clientWidth, H: canvas.clientHeight, dpr: window.devicePixelRatio || 1 };
+  }
+  function Grid(canvas, font, maxDpr, measure) {
     var ctx = canvas.getContext("2d");
-    var small = document.createElement("canvas");
+    var small = makeCanvas();
     var sctx = small.getContext("2d", { willReadFrequently: true });
     var g = { canvas: canvas, ctx: ctx, cols: 0, rows: 0, cw: 0, ch: 0, W: 0, H: 0, glyphs: null, maxDpr: maxDpr || 2 };
 
     g.resize = function () {
-      var W = canvas.clientWidth, H = canvas.clientHeight;
+      var room = measure ? measure() : measured(canvas);
+      var W = room.W, H = room.H;
       if (!W || !H) return false;
       var fs = typeof font === "function" ? font(W, H) : font;
-      var dpr = Math.min(g.maxDpr, window.devicePixelRatio || 1);
+      var dpr = Math.min(g.maxDpr, room.dpr);
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.font = fs + "px " + FONT;
       ctx.font = g.font;
       ctx.textBaseline = "top";
+      if (!page) ctx.textRendering = rendering;
       g.cw = ctx.measureText("M").width;
       g.ch = Math.round(fs * 1.22 * 100) / 100;
       g.cols = Math.ceil(W / g.cw);
@@ -186,7 +202,6 @@
     //   shimmer  true: a few characters flicker, so a still picture still feels live
     //   boot     0..1, the picture resolving out of noise, top to bottom
     //   wipe     0..1, the picture clearing away top to bottom with a bright scan line
-    //   tint     [r, g, b]: draw everything in one colour instead of the scene's own
     //   bg       a colour to fill behind the characters (the part not wiped yet)
     var sub = new Float32Array(SX * SY);
     var q = new Int32Array(SX * SY);
@@ -199,7 +214,6 @@
       var amb = fx.ambient || 0;
       var boot = fx.boot == null ? 1 : fx.boot;
       var wipeRow = fx.wipe == null ? -1 : fx.wipe * (rows + 10) - 4;
-      var tint = fx.tint;
       var glyphs = g.glyphs;
 
       // Neighbours in the same colour are drawn as one piece of text. The font is monospace,
@@ -289,12 +303,8 @@
             if (chr === " ") continue;
             // Brighten the colour so thin characters on black still carry it.
             var kk = (0.58 + 0.42 * Math.pow(lum, 0.45)) * 255;
-            if (tint) {
-              R = tint[0] * kk / 255; G = tint[1] * kk / 255; B = tint[2] * kk / 255;
-            } else {
-              var m = Math.max(sr, sg, sb, 1);
-              R = sr * kk / m; G = sg * kk / m; B = sb * kk / m;
-            }
+            var m = Math.max(sr, sg, sb, 1);
+            R = sr * kk / m; G = sg * kk / m; B = sb * kk / m;
           }
 
           // The site's palette is green, gold and red, so blue never gets to lead: a blue or
@@ -331,10 +341,10 @@
     // Bloom: a soft glow round the characters, like light from a CRT screen. The frame
     // is copied small, then laid back over itself blurred and added on. Working small
     // keeps it cheap. Browsers that can't blur a canvas skip it.
-    var bloomCanvas = document.createElement("canvas");
+    var bloomCanvas = makeCanvas();
     var bctx = bloomCanvas.getContext("2d");
     var canBlur = (function () {
-      var probe = document.createElement("canvas").getContext("2d");
+      var probe = makeCanvas().getContext("2d");
       probe.filter = "blur(2px)";
       return probe.filter === "blur(2px)";
     })();
@@ -541,7 +551,7 @@
     // stretched (the darkest few percent go black, the brightest few go full) along an
     // S-curve, and its colours made a little richer. That sinks the dim room behind and
     // makes the squirrel stand out once it's turned into characters.
-    var src = document.createElement("canvas");
+    var src = makeCanvas();
     src.width = src.height = SIZE;
     var sx = src.getContext("2d", { willReadFrequently: true });
     sx.imageSmoothingQuality = "high";
@@ -574,7 +584,7 @@
     // which deepens every edge. The picture is small and soft, and the characters are
     // chosen by the edges they find, so this is what gives the outlines their crispness.
     // (Browsers that can't blur a canvas just skip this; it's only a nicety.)
-    var soft = document.createElement("canvas");
+    var soft = makeCanvas();
     soft.width = soft.height = SIZE;
     var fx = soft.getContext("2d", { willReadFrequently: true });
     fx.filter = "blur(5px)";
@@ -592,7 +602,7 @@
     }
 
     function layer() {
-      var c = document.createElement("canvas");
+      var c = makeCanvas();
       c.width = c.height = SIZE;
       var x = c.getContext("2d");
       x.drawImage(src, 0, 0);
@@ -759,30 +769,21 @@
   // logo: GitHub doesn't allow its logo to be altered or combined with other designs.
   //
   // levels: one number per day, 0 (no contributions) to 4 (busiest).
-  // Returns { stop } to end it. Less motion: one still frame.
-  // The graph's colours (style.css, --day-), brightened for ASCII: quiet days are a dim grey
-  // so the cube still reads as a solid shape, and busy days glow.
-  var SHINE = [150, 190, 225, 250, 255]; // how bright each level's strongest channel is
-  function heroCube(canvas, levels) {
-    var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    var GH;
-    function pickColours() {
-      GH = SHINE.map(function (most, level) {
-        var c = cssColour("--day-" + level) || [27, 165, 75];
-        return c.map(function (v) { return v * most / Math.max.apply(null, c); });
-      });
-    }
-    pickColours();
+  // Less motion: one still frame.
+  //
+  // This part draws it, on the page or in the worker. go(true) turns it and go(false) holds
+  // it still; it carries on from the angle it stopped at.
+  function cubeDrawing(canvas, levels, colours, measure) {
     var N = Math.max(4, Math.ceil(Math.sqrt(levels.length / 6))); // squares along each edge
     var faces = SIDES.map(function (side, f) {
       var a = side.n[0] ? [0, 1, 0] : [1, 0, 0];
       var b = [side.n[1] * a[2] - side.n[2] * a[1], side.n[2] * a[0] - side.n[0] * a[2], side.n[0] * a[1] - side.n[1] * a[0]];
       return { n: side.n, a: a, b: b, cells: levels.slice(f * N * N, (f + 1) * N * N) };
     });
-    var grid = Grid(canvas, function (W) { return 7; }, 2);
+    var grid = Grid(canvas, function (W) { return 7; }, 2, measure);
     grid.bloom = 0.55;
     var angle = { rx: -24, ry: 30 };
-    var running = false, visible = true, raf = 0, last = 0, start = 0;
+    var timer = 0, last = 0, turned = 0; // turned: how long it has been turning, in seconds
 
     function rgb(c, f) {
       return "rgb(" + Math.round(c[0] * f) + "," + Math.round(c[1] * f) + "," + Math.round(c[2] * f) + ")";
@@ -828,7 +829,7 @@
             var s0 = -0.5 + (i + 0.1) / N, s1 = -0.5 + (i + 0.9) / N;
             var t0 = -0.5 + (j + 0.1) / N, t1 = -0.5 + (j + 0.9) / N;
             var p0 = at(s0, t0), p1 = at(s1, t0), p2 = at(s1, t1), p3 = at(s0, t1);
-            ctx.fillStyle = rgb(GH[lv] || GH[0], light);
+            ctx.fillStyle = rgb(colours.days[lv] || colours.days[0], light);
             ctx.beginPath();
             ctx.moveTo(p0[0], p0[1]);
             ctx.lineTo(p1[0], p1[1]);
@@ -841,57 +842,164 @@
       });
     }
 
-    function paint(t) {
-      grid.paint(grid.sample(draw), { t: t, shimmer: !still });
+    function paint(shimmer) {
+      grid.paint(grid.sample(draw), { t: turned, shimmer: shimmer });
     }
 
-    function frame(now) {
-      raf = 0;
-      if (!running || !visible) return;
-      if (!start) start = now;
-      // About 20 frames a second: plenty for a slow turn, and light on the battery.
-      if (now - last >= 50) {
-        last = now;
-        var t = (now - start) / 1000;
-        angle.ry = 30 + t * 14;
-        angle.rx = -24 + Math.sin(t * 0.35) * 10;
-        paint(t);
-      }
-      raf = requestAnimationFrame(frame);
+    // 20 frames a second: plenty for a slow turn, and light on the battery.
+    var EVERY = 50;
+    function frame() {
+      var now = performance.now();
+      turned += Math.min(now - last, 200) / 1000;
+      last = now;
+      angle.ry = 30 + turned * 14;
+      angle.rx = -24 + Math.sin(turned * 0.35) * 10;
+      timer = setTimeout(frame, EVERY);
+      paint(true);
     }
 
-    function resize() {
-      if (!grid.resize()) return;
-      paint(0);
-    }
-    window.addEventListener("resize", resize);
-    function recolour() {
-      pickColours();
-      paint(last && start ? (last - start) / 1000 : 0);
-    }
-    window.addEventListener("colorscheme", recolour);
+    paint(false);
+    return {
+      go: function (on) {
+        if (on === !!timer) return;
+        clearTimeout(timer);
+        timer = 0;
+        if (on) { last = performance.now(); timer = setTimeout(frame, EVERY); }
+      },
+      resize: function () { if (grid.resize()) paint(false); },
+      recolour: function (c) { TINT = c.tint; colours = c; paint(false); }
+    };
+  }
 
-    // It only turns while the hero is on screen.
-    if (!still && "IntersectionObserver" in window) {
+  // The graph's colours (style.css, --day-), brightened for ASCII: quiet days are a dim grey
+  // so the cube still reads as a solid shape, and busy days glow.
+  var SHINE = [150, 190, 225, 250, 255]; // how bright each level's strongest channel is
+  function cubeColours() {
+    return {
+      tint: cssColour("--ascii-tint"),
+      days: SHINE.map(function (most, level) {
+        var c = cssColour("--day-" + level) || [27, 165, 75];
+        return c.map(function (v) { return v * most / Math.max.apply(null, c); });
+      })
+    };
+  }
+
+  // Puts the cube on the page. A worker draws it if this browser can do that, so the page
+  // never waits for it. If not, the page draws it itself. Either way it only turns while it
+  // can be seen and the page isn't being scrolled.
+  function heroCube(canvas, levels) {
+    var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var drawing = null, onScreen = true, scrolling = 0;
+
+    function update() {
+      if (drawing) drawing.go(!still && onScreen && !scrolling && !document.hidden);
+    }
+    cubeWorker(canvas, levels).catch(function () {
+      return cubeDrawing(canvas, levels, cubeColours());
+    }).then(function (made) {
+      drawing = made;
+      update();
+    });
+
+    window.addEventListener("resize", function () { if (drawing) drawing.resize(); });
+    window.addEventListener("colorscheme", function () { if (drawing) drawing.recolour(cubeColours()); });
+    document.addEventListener("visibilitychange", update);
+    window.addEventListener("scroll", function () {
+      clearTimeout(scrolling);
+      scrolling = setTimeout(function () { scrolling = 0; update(); }, 150);
+      update();
+    }, { passive: true });
+    if ("IntersectionObserver" in window) {
       new IntersectionObserver(function (entries) {
-        visible = entries[0].isIntersecting;
-        if (visible && running && !raf) raf = requestAnimationFrame(frame);
+        onScreen = entries[entries.length - 1].isIntersecting;
+        update();
       }).observe(canvas);
     }
+  }
 
-    paint(0);
-    if (!still) {
-      running = true;
-      raf = requestAnimationFrame(frame);
-    }
-    return {
-      stop: function () {
-        running = false;
-        if (raf) cancelAnimationFrame(raf);
-        window.removeEventListener("resize", resize);
-        window.removeEventListener("colorscheme", recolour);
+  // A canvas on the page draws its letters the way style.css says (on a Mac, thin). A worker's
+  // canvas can't see that, and its letters can come out fatter and brighter. So both sides draw
+  // the same few letters and add up the ink. The worker tries each way it knows, and only gets
+  // the job if one of them matches. (On Safari none do, so there the page draws.)
+  var RENDERINGS = ["auto", "geometricPrecision"];
+  var rendering = "auto"; // the one that matched, in the worker
+  function ink(canvas, how) {
+    canvas.width = 120;
+    canvas.height = 10;
+    var ctx = canvas.getContext("2d");
+    ctx.font = "7px " + FONT;
+    ctx.textBaseline = "top";
+    if (how) ctx.textRendering = how;
+    ctx.fillText("+*x=~#%@o+*x=~#%@o", 0, 0);
+    var pixels = ctx.getImageData(0, 0, 120, 10).data, sum = 0;
+    for (var i = 3; i < pixels.length; i += 4) sum += pixels[i];
+    return sum;
+  }
+  function pageInk() {
+    return document.fonts.load("7px " + FONT).then(function () {
+      var test = makeCanvas();
+      document.body.appendChild(test); // it only follows the page's styles while it's in it
+      var sum = ink(test);
+      test.remove();
+      return sum;
+    });
+  }
+
+  // Starts the worker and hands it the canvas. The canvas can't be taken back, so it's only
+  // handed over once the worker says it's ready. Fails if it can't be done here, or takes
+  // too long; then the canvas is still free for the page to draw on.
+  function cubeWorker(canvas, levels) {
+    return new Promise(function (done, fail) {
+      if (!window.Worker || !window.OffscreenCanvas || !canvas.transferControlToOffscreen) throw new Error("no canvas in workers");
+      var worker = new Worker(ME);
+      var giveUp = function () { worker.terminate(); fail(new Error("the cube's worker didn't start")); };
+      var late = setTimeout(giveUp, 3000);
+      worker.onerror = function () { clearTimeout(late); giveUp(); };
+      worker.onmessage = function (e) {
+        clearTimeout(late);
+        worker.onmessage = null;
+        pageInk().then(function (sum) {
+          var match = RENDERINGS.filter(function (how) { return Math.abs(e.data.ink[how] - sum) <= sum * 0.03; })[0];
+          if (match) handOver(match); else giveUp();
+        }).catch(giveUp);
+      };
+      function handOver(how) {
+        worker.onerror = null;
+        var mine = canvas.transferControlToOffscreen();
+        worker.postMessage({ canvas: mine, rendering: how, levels: levels, colours: cubeColours(), room: measured(canvas) }, [mine]);
+        done({
+          go: function (on) { worker.postMessage({ go: on }); },
+          resize: function () { worker.postMessage({ room: measured(canvas) }); },
+          recolour: function (c) { worker.postMessage({ colours: c }); }
+        });
       }
+    });
+  }
+
+  // The worker's side. It fetches the font for itself, since the page's fonts don't reach it.
+  function beWorker() {
+    var drawing = null, room = null;
+    self.onmessage = function (e) {
+      var said = e.data;
+      if (said.room) room = said.room;
+      if (said.canvas) {
+        TINT = said.colours.tint;
+        rendering = said.rendering;
+        drawing = cubeDrawing(said.canvas, said.levels, said.colours, function () { return room; });
+      } else if (said.colours) drawing.recolour(said.colours);
+      else if (said.room) drawing.resize();
+      else drawing.go(said.go);
     };
+    var canDraw = false;
+    try { canDraw = !!makeCanvas().getContext("2d") && !!self.fonts; } catch (e) { /* it can't */ }
+    if (!canDraw) throw new Error("no text on a canvas in this worker");
+    var font = new FontFace("IBM Plex Mono", "url(" + new URL("plex-mono.woff2", ME).href + ")");
+    self.fonts.add(font);
+    font.load().then(function () {
+      var sums = {};
+      RENDERINGS.forEach(function (how) { sums[how] = ink(makeCanvas(), how); });
+      self.postMessage({ ink: sums });
+    });
   }
 
   // ---------- The 404 page ----------
@@ -976,6 +1084,8 @@
       }
     }, function () { /* no picture (or it can't be read): the page is fine without it */ });
   }
+
+  if (!page) { beWorker(); return; }
 
   var page404 = document.querySelector(".squrl404");
   if (page404) play404(page404);
