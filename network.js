@@ -175,7 +175,7 @@
     return stamp;
   }
 
-  // Draws the network into its box. Returns { show(on) }, or null if this browser can't.
+  // Draws the network into its box. Returns { show(on), stop() }, or null if this browser can't.
   window.projectNetwork = function (box) {
     var canvas = el("canvas");
     var ctx = canvas.getContext && canvas.getContext("2d");
@@ -192,7 +192,8 @@
       kinds.forEach(function (k) { stamps[k] = glow(KINDS[k].colour); });
     }
     recolour();
-    window.addEventListener("colorscheme", function () { recolour(); if (ready && W) draw(); });
+    var listening = new AbortController(); // for the listeners outside the box (see stop)
+    window.addEventListener("colorscheme", function () { recolour(); if (ready && W) draw(); }, { signal: listening.signal });
     // Discord's logo, the same drawing as in the links pane.
     var logo = document.querySelector(".links-list .discord-web path");
     var logoPath = logo && window.Path2D ? new Path2D(logo.getAttribute("d")) : null;
@@ -500,7 +501,7 @@
       if (moving) drifting = false; // something else is moving too, so every frame counts
     }
     // Draws the next frame. When nothing's moving it isn't asked for, so it costs nothing.
-    function wake() { if (!frame) frame = requestAnimationFrame(tick); }
+    function wake() { if (!frame && !listening.signal.aborted) frame = requestAnimationFrame(tick); }
 
     function zoomTo(goal, x, y) {
       goal = clamp(goal, 1, MAX_ZOOM);
@@ -628,7 +629,7 @@
       scrolled = 1;
       clearTimeout(scrolling);
       scrolling = setTimeout(function () { scrolling = 0; wake(); }, 150);
-    }, { passive: true });
+    }, { passive: true, signal: listening.signal });
     canvas.addEventListener("wheel", function (e) {
       if (scrolled && !e.ctrlKey) return; // ctrlKey is also how a trackpad pinch arrives
       var goal = clamp(zoomGoal * Math.exp(-clamp(e.deltaY * (e.deltaMode ? 16 : 1), -120, 120) * (e.ctrlKey ? 0.012 : 0.0035)), 1, MAX_ZOOM);
@@ -662,14 +663,16 @@
     });
 
     // ----- When to draw -----
+    var eye = null;
     if ("IntersectionObserver" in window) {
-      new IntersectionObserver(function (entries) {
+      eye = new IntersectionObserver(function (entries) {
         visible = entries[entries.length - 1].isIntersecting;
         if (visible) wake();
-      }).observe(stage);
+      });
+      eye.observe(stage);
     } else visible = true;
-    document.addEventListener("visibilitychange", wake);
-    window.addEventListener("resize", function () { if (showing && size()) wake(); });
+    document.addEventListener("visibilitychange", wake, { signal: listening.signal });
+    window.addEventListener("resize", function () { if (showing && size()) wake(); }, { signal: listening.signal });
     if (document.fonts) document.fonts.ready.then(function () { net.nodes.forEach(function (n) { n.wide = 0; }); wake(); });
     function motionChanged() {
       still = lessMotion.matches;
@@ -677,7 +680,7 @@
       if (still) grown = 1;
       wake();
     }
-    if (lessMotion.addEventListener) lessMotion.addEventListener("change", motionChanged);
+    if (lessMotion.addEventListener) lessMotion.addEventListener("change", motionChanged, { signal: listening.signal });
     motionChanged();
 
     function begin() {
@@ -687,6 +690,15 @@
     }
     arrange(net, function () { ready = true; begin(); });
 
-    return { show: function (on) { showing = on; begin(); } };
+    return {
+      show: function (on) { showing = on; begin(); },
+      stop: function () {
+        showing = false;
+        listening.abort();
+        cancelAnimationFrame(frame);
+        clearTimeout(scrolling);
+        if (eye) eye.disconnect();
+      }
+    };
   };
 })();

@@ -1896,6 +1896,10 @@ body.ide::before {
   padding-top: var(--tab-h);
   padding-bottom: var(--ll-h);
 }
+/* The keyboard starts here after a tab is swapped (tabs.js). It's the whole page, so no ring. */
+.editor:focus {
+  outline: none;
+}
 .editor {
   position: relative;
   padding-left: var(--gutter-w);
@@ -2362,6 +2366,13 @@ body.ide::before {
 .agent-input[hidden] {
   display: none;
 }
+/* With scripts it's about to appear, so its room is kept and nothing above it moves. */
+@media (scripting: enabled) {
+  .agent-input[hidden] {
+    display: flex;
+    visibility: hidden;
+  }
+}
 .agent-input:focus-within {
   border-color: var(--c-green);
 }
@@ -2698,6 +2709,16 @@ body.ide::before {
 }
 .lualine .nav-clock:empty {
   display: none;
+}
+@media (scripting: enabled) and (min-width: 900px) {
+  /* Its room is kept until the time is in it, so what's beside it stays put. */
+  .lualine .nav-clock:empty {
+    display: flex;
+  }
+  .lualine .nav-clock:empty::before {
+    content: "00:00:00";
+    visibility: hidden;
+  }
 }
 .ll-sheet {
   display: none;
@@ -3543,6 +3564,15 @@ body.ide::before {
   .network:not(.is-plain) {
     padding-top: 0;
   }
+  /* The key, the buttons and the note come with the drawing, and this is the room they take.
+     Their rows wrap at these widths. */
+  .network:not(.is-plain, .is-drawn) {
+    padding-top: 156px;
+  }
+  @media (min-width: 516px) { .network:not(.is-plain, .is-drawn) { padding-top: 132px; } }
+  @media (min-width: 698px) { .network:not(.is-plain, .is-drawn) { padding-top: 108px; } }
+  @media (min-width: 900px) { .network:not(.is-plain, .is-drawn) { padding-top: 101px; } }
+  @media (min-width: 1024px) { .network:not(.is-plain, .is-drawn) { padding-top: 77px; } }
   .network-hero:has(.network:not(.is-plain)) .network-words {
     height: var(--network-h);
   }

@@ -10,6 +10,10 @@ home page, `/work`, `/activity`, `/resume`, `/contact` and `/terminal`. Each is 
 the frame round them (tabs, terminal, links, statusline) is repeated in each, so change it
 in all of them; a test fails if they stop matching.
 
+Going from one tab to another swaps only the page's content (`tabs.js`), so nothing loads again. Code
+that runs on a page has to clean up when the page is swapped out: see `startPage(life)` in
+`motion.js`. Every page still works on its own, and without JavaScript the tabs are plain links.
+
 ## What the server does
 
 This is the Java server, which runs on my computer. The live site is only the files it builds, so

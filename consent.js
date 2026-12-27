@@ -139,14 +139,21 @@
     if (saved === "granted") loadAnalytics();
     else if (saved !== "denied") showBanner(false);
 
-    // Any element with data-cookie-settings reopens the banner.
-    document.querySelectorAll("[data-cookie-settings]").forEach(function (el) {
-      el.hidden = false;
-      el.addEventListener("click", function (event) {
-        event.preventDefault();
-        showBanner(true);
-      });
+    // Any element with data-cookie-settings reopens the banner. The footer they're in is
+    // swapped with the page (tabs.js), so new ones are shown too. The banner itself and the
+    // answer stay as they are. Google Analytics counts the new page by itself, from the
+    // address changing (its "enhanced measurement"), so nothing is sent from here.
+    showSettingsLinks();
+    window.addEventListener("tabchange", showSettingsLinks);
+    document.addEventListener("click", function (event) {
+      if (!event.target.closest("[data-cookie-settings]")) return;
+      event.preventDefault();
+      showBanner(true);
     });
+  }
+
+  function showSettingsLinks() {
+    document.querySelectorAll("[data-cookie-settings]").forEach(function (el) { el.hidden = false; });
   }
 
   if (document.readyState === "loading") {

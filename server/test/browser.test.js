@@ -4,6 +4,7 @@
 //   was the stylesheet that hid it on phones.
 // - the two colour schemes: the switch, and that the choice is remembered (theme.js).
 // - the shows that play once a visit, and that the page rests when there's nothing to draw.
+// - the instant tabs (tabs.js), and that nothing piles up however many times you use them.
 // Node talks to Chrome directly, so there's nothing to install. No Chrome: these are skipped.
 const { test, before, after } = require("node:test");
 const assert = require("node:assert");
@@ -353,4 +354,156 @@ test("the line numbers, the cursor's line and the scrollbar follow the page", { 
   const later = await look();
   for (const at of [top, later]) assert.ok(at.off < 2, "the number is on the cursor's line, not " + at.off + "px away");
   assert.ok(later.line > top.line && later.bar > top.bar);
+});
+
+// ===== Instant tabs =====
+const click = (selector) => run(`document.querySelector(${JSON.stringify(selector)}).click()`);
+const tab = (href) => click(`.tabline .nav-links a[href="${href}"]`);
+// Waits for a page to be the one showing, and says whether it came without a full load.
+const arrived = (page) => run(`(async () => {
+  for (let i = 0; i < 200 && !(document.body && document.body.dataset.page === "${page}" && document.readyState === "complete"); i++) await new Promise((r) => setTimeout(r, 20));
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  return { page: document.body.dataset.page, instant: window.same === true };
+})()`);
+const HREFS = { home: "./", work: "work", activity: "activity", resume: "resume", contact: "contact" };
+
+test("a tab swaps the page in place, and everything about it follows", { skip: SKIP }, async () => {
+  await open("/", 1440);
+  await run("window.same = true");
+  for (const page of ["work", "activity", "resume", "contact", "home"]) {
+    await tab(HREFS[page]);
+    assert.deepStrictEqual(await arrived(page), { page, instant: true });
+    const now = await run(`(async () => {
+      const real = new DOMParser().parseFromString(await (await fetch(location.pathname)).text(), "text/html");
+      const say = (doc) => [doc.title, doc.querySelector('meta[name="description"]').content, doc.querySelector('link[rel="canonical"]').href,
+        doc.querySelector("#editor h1").textContent, !!doc.querySelector("#term"), doc.querySelector(".ll-file").textContent,
+        doc.querySelector('.tabline [aria-current="page"]').getAttribute("href")];
+      return { path: location.pathname, same: JSON.stringify(say(document)) === JSON.stringify(say(real)), title: document.title,
+        focus: document.activeElement.id, said: [...document.querySelectorAll('[role="status"]')].map((el) => el.textContent), top: scrollY,
+        lines: Number(document.querySelector(".gutter b").textContent) > 0, thumbs: document.querySelectorAll(".scrollthumb").length };
+    })()`);
+    assert.strictEqual(now.path, page === "home" ? "/" : "/" + page);
+    assert.ok(now.same, page + " says what its own address says");
+    assert.strictEqual(now.focus, "editor");
+    assert.ok(now.said.includes(now.title), "the new title is announced");
+    assert.deepStrictEqual([now.top, now.lines, now.thumbs], [0, true, 1]);
+  }
+});
+
+test("back and forward return to the page and the place on it", { skip: SKIP }, async () => {
+  const place = "Math.round(scrollY)";
+  await open("/work", 1440);
+  await run("window.same = true; scrollTo({ top: 900, behavior: 'instant' })");
+  await tab("activity");
+  await arrived("activity");
+  await run("scrollTo({ top: 400, behavior: 'instant' })");
+  await tab("contact");
+  await arrived("contact");
+  await run("history.back()");
+  assert.deepStrictEqual(await arrived("activity"), { page: "activity", instant: true });
+  assert.strictEqual(await run(place), 400);
+  await run("history.back()");
+  assert.deepStrictEqual(await arrived("work"), { page: "work", instant: true });
+  assert.strictEqual(await run(place), 900);
+  await run("history.go(2)");
+  assert.deepStrictEqual(await arrived("contact"), { page: "contact", instant: true });
+  await run("history.go(-1)");
+  await arrived("activity");
+  assert.strictEqual(await run(place), 400);
+  // A reload stays where it was too.
+  await run("window.same = false; location.reload()");
+  await run("new Promise((r) => setTimeout(r, 300))").catch(() => {});
+  assert.deepStrictEqual(await arrived("activity"), { page: "activity", instant: false });
+  assert.strictEqual(await run(place), 400);
+});
+
+test("a new tab, another button or a held key is left to the browser", { skip: SKIP }, async () => {
+  await open("/", 1440);
+  const left = await run(`[{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { button: 1 }].map((how) => {
+    let stopped;
+    const look = (e) => { stopped = e.defaultPrevented; e.preventDefault(); };
+    window.addEventListener("click", look, { once: true });
+    document.querySelector('.tabline a[href="work"]').dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...how }));
+    return stopped;
+  })`);
+  assert.deepStrictEqual(left, [false, false, false, false]);
+  assert.strictEqual(await run("location.pathname"), "/");
+});
+
+test("if a page can't be fetched, or it's from a newer site, it's a full load", { skip: SKIP }, async () => {
+  const newer = `window.fetch = ((real) => async (...ask) => new Response((await (await real(...ask)).text()).replace('src="motion.js"', 'src="motion.js?v=new"'), { status: 200 }))(window.fetch)`;
+  for (const broken of [`window.fetch = () => Promise.reject(new Error("offline"))`, newer]) {
+    const { identifier } = await send("Page.addScriptToEvaluateOnNewDocument", { source: broken });
+    await open("/contact", 1440);
+    await send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+    await run("window.same = true");
+    await tab("work");
+    await run("new Promise((r) => setTimeout(r, 300))").catch(() => {}); // the page it ran on has gone
+    assert.deepStrictEqual(await arrived("work"), { page: "work", instant: false });
+  }
+});
+
+test("the colour switches all work after a tab change", { skip: SKIP }, async () => {
+  await open("/", 1440);
+  await run("localStorage.clear(); window.same = true");
+  await tab("work");
+  await arrived("work");
+  await click(".ll-scheme");
+  assert.deepStrictEqual(await run(SCHEME), QUIET);
+  await run(`document.querySelector(".agent-input input").value = ":colorscheme rasta"; document.querySelector(".agent-input").requestSubmit()`);
+  assert.deepStrictEqual(await run(SCHEME), RASTA);
+  await click('.scheme [data-scheme="quiet"]');
+  await tab("activity");
+  await arrived("activity");
+  assert.deepStrictEqual(await run(SCHEME), QUIET);
+  await click('.scheme [data-scheme="rasta"]');
+  assert.deepStrictEqual(await run(SCHEME), RASTA);
+  assert.strictEqual(await run("window.same"), true);
+});
+
+// Counts what's running: everything that would pile up if a page didn't stop cleanly.
+const COUNT = `(() => {
+  window.live = { timers: new Set(), workers: 0, eyes: 0 };
+  const { setInterval: every, clearInterval: stop } = window;
+  window.setInterval = (...a) => { const id = every(...a); live.timers.add(id); return id; };
+  window.clearInterval = (id) => { live.timers.delete(id); stop(id); };
+  const end = Worker.prototype.terminate;
+  window.Worker = class extends Worker { constructor(...a) { super(...a); live.workers++; } terminate() { live.workers--; end.call(this); } };
+  for (const name of ["IntersectionObserver", "ResizeObserver"]) {
+    window[name] = class extends window[name] {
+      observe(...a) { if (!this.on) { this.on = true; live.eyes++; } super.observe(...a); }
+      disconnect() { if (this.on) { this.on = false; live.eyes--; } super.disconnect(); }
+    };
+  }
+})()`;
+test("fifty tab changes leave nothing behind", { skip: SKIP }, async () => {
+  const { identifier } = await send("Page.addScriptToEvaluateOnNewDocument", { source: COUNT });
+  try {
+    await open("/", 1440);
+    await run("window.same = true");
+    const lap = async () => {
+      for (const page of ["work", "activity", "resume", "contact", "home"]) { await tab(HREFS[page]); await arrived(page); }
+    };
+    const count = async () => {
+      await run("new Promise((r) => setTimeout(r, 1200))"); // the cube's worker needs a moment to start
+      await send("HeapProfiler.collectGarbage");
+      const { nodes, jsEventListeners } = await send("Memory.getDOMCounters");
+      const { usedSize } = await send("Runtime.getHeapUsage");
+      return { ...(await run(`({ timers: live.timers.size, workers: live.workers, eyes: live.eyes, canvases: document.querySelectorAll("canvas").length })`)),
+        nodes, listeners: jsEventListeners, megabytes: usedSize / 1e6 };
+    };
+    await lap();
+    const first = await count();
+    for (let i = 0; i < 10; i++) await lap();
+    const last = await count();
+    assert.strictEqual(await run("window.same"), true, "without a full load");
+    for (const what of ["timers", "workers", "canvases"]) assert.strictEqual(last[what], first[what], what);
+    assert.ok(last.eyes <= first.eyes + 2, `observers: ${first.eyes}, then ${last.eyes}`);
+    assert.ok(last.listeners <= first.listeners * 1.1, `listeners: ${first.listeners}, then ${last.listeners}`);
+    assert.ok(last.nodes <= first.nodes * 1.1, `nodes: ${first.nodes}, then ${last.nodes}`);
+    assert.ok(last.megabytes <= first.megabytes * 1.15 + 0.5, `memory: ${first.megabytes} MB, then ${last.megabytes} MB`);
+    if (process.env.SHOW) console.log(first, last);
+  } finally {
+    await send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+  }
 });

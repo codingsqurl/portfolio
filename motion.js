@@ -8,7 +8,14 @@
 // - Pointer effects (buttons leaning toward the cursor, the light on the panels) only
 //   run on computers with a mouse, since phones have no cursor to follow.
 
-(function () {
+// startPage sets up the page that's open. Clicking a tab swaps in another page without a full
+// load (tabs.js), and then this runs again for the new one. So whatever outlives the page's own
+// elements has to stop with it: "life" is for that (see the end of this file).
+function startPage(life) {
+  // Listens like addEventListener, until the page is swapped. For the window, the document and
+  // the parts that stay when a tab is swapped: what's inside the page goes with the page.
+  var listen = life.listen;
+
   // The site used to be one long page, so links to its sections are still out there. These
   // go to the page that section is on now. (About and strengths are still on the home page.)
   var MOVED = { "#work": "work", "#activity": "activity", "#contact": "contact" };
@@ -97,7 +104,8 @@
     one.look();
     return one;
   }
-  window.addEventListener("resize", function () {
+  life.atEnd(function () { waiting.splice(0).forEach(function (one) { one.eye.disconnect(); }); });
+  listen(window, "resize", function () {
     line = null;
     waiting.forEach(function (one) { one.look(); });
   });
@@ -138,20 +146,10 @@
   var here = document.body.getAttribute("data-page");
 
   // Gets a page of this site to read things from: the open one straight away, another by
-  // fetching it (once; after that it's kept). The hero's cube and the agent use this, so
-  // what they show always comes from the real page.
-  var fetched = {};
+  // fetching it (Page.read, below). The hero's cube and the agent use this, so what they show
+  // always comes from the real page.
   function readPage(name) {
-    if (name === here) return Promise.resolve(document);
-    if (!fetched[name]) {
-      fetched[name] = fetch(PAGES[name].href).then(function (res) {
-        if (!res.ok) throw new Error(name + " page: " + res.status);
-        return res.text();
-      }).then(function (html) { return new DOMParser().parseFromString(html, "text/html"); });
-      // If it didn't work, forget it, so the next question tries again.
-      fetched[name].catch(function () { delete fetched[name]; });
-    }
-    return fetched[name];
+    return name === here ? Promise.resolve(document) : window.Page.read(PAGES[name].href);
   }
 
   // On the terminal page the open buffer, :terminal, is the last tab; on a phone the tab
@@ -516,6 +514,7 @@
       }
     }, { threshold: 0.33 });
     chipWatch.observe(chipList);
+    life.atEnd(function () { chipWatch.disconnect(); });
   }
 
   // ===== Everyone: the info bar's clock and counter =====
@@ -532,7 +531,8 @@
     showTime();
     var ticking = setInterval(showTime, 1000);
     // Nobody can see it in a tab that's in the background.
-    document.addEventListener("visibilitychange", function () {
+    life.atEnd(function () { clearInterval(ticking); });
+    listen(document, "visibilitychange", function () {
       clearInterval(ticking);
       if (document.hidden) return;
       showTime();
@@ -585,7 +585,8 @@
         return Number(((r.getAttribute("class") || "").match(/contrib-l(\d)/) || [0, 0])[1]);
       });
       if (!dayLevels.length) throw new Error("no days in the graph");
-      window.Ascii.heroCube(cubeCanvas, dayLevels);
+      if (life.over) return;
+      life.atEnd(window.Ascii.heroCube(cubeCanvas, dayLevels).stop);
     }).catch(function () { cubeCanvas.remove(); });
   }
   var sky = yearFigure && skyline(yearFigure);
@@ -784,8 +785,8 @@
       turn(by[0], by[1]);
     });
     if (window.matchMedia("(pointer: coarse)").matches) hint.textContent = "Swipe to turn it. Tap a bar for its count.";
-    window.addEventListener("resize", redraw);
-    window.addEventListener("colorscheme", function () { pickColours(); render(); });
+    listen(window, "resize", redraw);
+    listen(window, "colorscheme", function () { pickColours(); render(); });
     if (document.fonts) document.fonts.ready.then(redraw);
 
     return {
@@ -806,15 +807,22 @@
   // drawing closes up and its list of links is still there.
   var networkBox = $(".network");
   if (networkBox) {
-    var networkScript = document.createElement("script");
     var noNetwork = function () { networkBox.classList.add("is-plain"); };
-    networkScript.src = networkBox.dataset.src;
-    networkScript.onload = function () {
+    var drawNetwork = function () {
+      if (life.over) return;
       var network = window.projectNetwork(networkBox);
-      if (network) network.show(true); else noNetwork();
+      if (!network) { noNetwork(); return; }
+      life.atEnd(network.stop);
+      network.show(true);
     };
-    networkScript.onerror = noNetwork;
-    document.head.appendChild(networkScript);
+    if (window.projectNetwork) drawNetwork(); // it's here from an earlier look at this page
+    else {
+      var networkScript = document.createElement("script");
+      networkScript.src = networkBox.dataset.src;
+      networkScript.onload = drawNetwork;
+      networkScript.onerror = noNetwork;
+      document.head.appendChild(networkScript);
+    }
   }
 
   // ===== The contribution graph as a 3D skyline =====
@@ -1019,10 +1027,10 @@
 
     var booting = null;
 
-    window.addEventListener("resize", function () {
+    listen(window, "resize", function () {
       if (showing) render();
     });
-    window.addEventListener("colorscheme", function () {
+    listen(window, "colorscheme", function () {
       pickColours();
       if (showing) render();
     });
@@ -1061,6 +1069,7 @@
       });
     });
     $$(".github-panel .contrib, .chips").forEach(function (el) { restWatch.observe(el); });
+    life.atEnd(function () { restWatch.disconnect(); });
   }
 
   // ===== Full motion =====
@@ -1248,7 +1257,7 @@
   });
 
   // iPhones only show a pressed state (:active, in style.css) if the page listens for touches.
-  document.addEventListener("touchstart", function () {}, { passive: true });
+  listen(document, "touchstart", function () {}, { passive: true });
 
   // The graphs: point at a day and it stands out, with a tooltip that's there at once. Less
   // motion gets the same, without the movement.
@@ -1968,7 +1977,10 @@
 
     var text = function (el) { return el ? el.textContent.replace(/\s+/g, " ").trim() : ""; };
     var texts = function (sel, doc) { return $$(sel, doc).map(text); };
-    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, reduce ? 0 : ms); }); };
+    // (Once the page has been swapped, whatever was waiting never goes on.)
+    var wait = function (ms) {
+      return new Promise(function (r) { setTimeout(function () { if (!life.over) r(); }, reduce ? 0 : ms); });
+    };
 
     // ----- What the terminal runs for each section -----
     // Each is given the page to read from ("doc").
@@ -2087,6 +2099,7 @@
       var frames = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
       var i = 0;
       var timer = setInterval(function () { el.textContent = frames[i++ % frames.length] + " thinking"; }, 80);
+      life.atEnd(function () { clearInterval(timer); });
       return { stop: function () { clearInterval(timer); el.remove(); } };
     }
 
@@ -2281,13 +2294,14 @@
     });
     $$(".sheet-close").forEach(function (b) {
       b.hidden = false;
-      b.addEventListener("click", closeSheets);
+      listen(b, "click", closeSheets);
     });
     // The statusline's links go somewhere else, so an open sheet gets out of the way.
     $$(".ll-link").forEach(function (a) { a.addEventListener("click", closeSheets); });
-    document.addEventListener("keydown", function (e) {
+    listen(document, "keydown", function (e) {
       if (e.key === "Escape") closeSheets();
     });
+    life.atEnd(closeSheets);
 
     // ----- Gutter, cursorline, scrollbar and statusline, as you scroll -----
     // measure() reads where everything is, only when something has changed size. place() runs
@@ -2299,6 +2313,7 @@
     thumb.setAttribute("aria-hidden", "true");
     thumb.style.top = "0";
     document.body.appendChild(thumb);
+    life.atEnd(function () { thumb.remove(); });
     document.documentElement.classList.add("has-gutter");
 
     var cursorEl = $(".cursorline", editor);
@@ -2407,17 +2422,20 @@
     function refresh() { measure(); place(); }
 
     // (Browsers send this once a frame, just before drawing it.)
-    window.addEventListener("scroll", function () {
+    listen(window, "scroll", function () {
       if (place() >= at.max - 1) playTheRest();
     }, { passive: true });
-    window.addEventListener("resize", refresh);
-    window.addEventListener("load", function () { refresh(); if (at.max <= 1) playTheRest(); });
+    listen(window, "resize", refresh);
+    var settled = function () { refresh(); if (at.max <= 1) playTheRest(); };
+    if (document.readyState === "complete") requestAnimationFrame(settled);
+    else listen(window, "load", settled);
     if (document.fonts) document.fonts.ready.then(refresh);
     // The graphs, the project views and late pictures change the page's height.
     if ("ResizeObserver" in window) {
       var sizes = new ResizeObserver(refresh);
       sizes.observe(editor);
       sizes.observe(document.body);
+      life.atEnd(function () { sizes.disconnect(); });
     }
     refresh();
 
@@ -2455,4 +2473,52 @@
     else ideIntroWanted = true;
   }
 
+  life.atEnd(function () { mm.revert(); });
+}
+
+// ===== Starting and stopping =====
+// Page.start() sets up the page that's open, and Page.stop() ends everything it started.
+// Page.read(address) gets another page of this site, parsed. It's kept for five minutes, so a
+// tab you've pointed at, or the page the cube reads its days from, is there straight away.
+(function () {
+  function newLife() {
+    var listening = new AbortController();
+    var endings = [];
+    return {
+      over: false,
+      listen: function (target, type, fn, options) {
+        target.addEventListener(type, fn, Object.assign({ signal: listening.signal }, options));
+      },
+      atEnd: function (fn) { endings.push(fn); },
+      end: function () {
+        this.over = true;
+        listening.abort();
+        endings.forEach(function (fn) { fn(); });
+      }
+    };
+  }
+
+  var FRESH = 5 * 60 * 1000;
+  var kept = {};
+  function read(address) {
+    var url = new URL(address, location.href);
+    var key = url.origin + url.pathname;
+    if (kept[key] && Date.now() - kept[key].at < FRESH) return kept[key].page;
+    var page = fetch(key).then(function (res) {
+      if (!res.ok) throw new Error(key + ": " + res.status);
+      return res.text();
+    }).then(function (html) { return new DOMParser().parseFromString(html, "text/html"); });
+    var mine = kept[key] = { at: Date.now(), page: page };
+    // If it didn't work, forget it, so the next try starts again.
+    page.catch(function () { if (kept[key] === mine) delete kept[key]; });
+    return page;
+  }
+
+  var life = null;
+  window.Page = {
+    read: read,
+    start: function () { life = newLife(); startPage(life); },
+    stop: function () { life.end(); }
+  };
+  window.Page.start();
 })();
