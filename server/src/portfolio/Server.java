@@ -57,6 +57,7 @@ public final class Server {
             // file). These times are for any other address, like the 404 page's ascii.js.
             Map.entry("consent.js", 60 * 60),          // 1 hour, so fixes reach visitors quickly
             Map.entry("motion.js", 60 * 60),           // 1 hour
+            Map.entry("tabs.js", 60 * 60),             // 1 hour (the instant tabs)
             Map.entry("ascii.js", 60 * 60),            // 1 hour (the ASCII art)
             Map.entry("brain.js", 60 * 60),            // 1 hour (the agent's answers)
             Map.entry("network.js", 60 * 60),          // 1 hour (the project network)
@@ -560,7 +561,7 @@ public final class Server {
     }
 
     static final String[] SCRIPTS =
-            {"gsap.min.js", "motion.js", "ascii.js", "brain.js", "consent.js", "network.js"};
+            {"gsap.min.js", "motion.js", "tabs.js", "ascii.js", "brain.js", "consent.js", "network.js"};
 
     /** A short code that changes whenever the contents do. */
     static String fingerprint(byte[] body) {

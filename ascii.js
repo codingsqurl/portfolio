@@ -866,6 +866,7 @@
         timer = 0;
         if (on) { last = performance.now(); timer = setTimeout(frame, EVERY); }
       },
+      stop: function () { clearTimeout(timer); },
       resize: function () { if (grid.resize()) paint(false); },
       recolour: function (c) { TINT = c.tint; colours = c; paint(false); }
     };
@@ -886,35 +887,48 @@
 
   // Puts the cube on the page. A worker draws it if this browser can do that, so the page
   // never waits for it. If not, the page draws it itself. Either way it only turns while it
-  // can be seen and the page isn't being scrolled.
+  // can be seen and the page isn't being scrolled. Returns { stop } to end it.
   function heroCube(canvas, levels) {
     var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    var drawing = null, onScreen = true, scrolling = 0;
+    var drawing = null, onScreen = true, scrolling = 0, stopped = false;
+    var listening = new AbortController(), eye = null;
 
     function update() {
       if (drawing) drawing.go(!still && onScreen && !scrolling && !document.hidden);
     }
     cubeWorker(canvas, levels).catch(function () {
-      return cubeDrawing(canvas, levels, cubeColours());
+      return stopped ? null : cubeDrawing(canvas, levels, cubeColours());
     }).then(function (made) {
+      if (stopped) { if (made) made.stop(); return; }
       drawing = made;
       update();
     });
 
-    window.addEventListener("resize", function () { if (drawing) drawing.resize(); });
-    window.addEventListener("colorscheme", function () { if (drawing) drawing.recolour(cubeColours()); });
-    document.addEventListener("visibilitychange", update);
+    window.addEventListener("resize", function () { if (drawing) drawing.resize(); }, { signal: listening.signal });
+    window.addEventListener("colorscheme", function () { if (drawing) drawing.recolour(cubeColours()); }, { signal: listening.signal });
+    document.addEventListener("visibilitychange", update, { signal: listening.signal });
     window.addEventListener("scroll", function () {
       clearTimeout(scrolling);
       scrolling = setTimeout(function () { scrolling = 0; update(); }, 150);
       update();
-    }, { passive: true });
+    }, { passive: true, signal: listening.signal });
     if ("IntersectionObserver" in window) {
-      new IntersectionObserver(function (entries) {
+      eye = new IntersectionObserver(function (entries) {
         onScreen = entries[entries.length - 1].isIntersecting;
         update();
-      }).observe(canvas);
+      });
+      eye.observe(canvas);
     }
+    return {
+      stop: function () {
+        stopped = true;
+        listening.abort();
+        clearTimeout(scrolling);
+        if (eye) eye.disconnect();
+        if (drawing) drawing.stop();
+        drawing = null;
+      }
+    };
   }
 
   // A canvas on the page draws its letters the way style.css says (on a Mac, thin). A worker's
@@ -969,6 +983,7 @@
         worker.postMessage({ canvas: mine, rendering: how, levels: levels, colours: cubeColours(), room: measured(canvas) }, [mine]);
         done({
           go: function (on) { worker.postMessage({ go: on }); },
+          stop: function () { worker.terminate(); },
           resize: function () { worker.postMessage({ room: measured(canvas) }); },
           recolour: function (c) { worker.postMessage({ colours: c }); }
         });
