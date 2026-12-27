@@ -172,7 +172,7 @@
       g.font = fs + "px " + FONT;
       ctx.font = g.font;
       ctx.textBaseline = "top";
-      if (!page) ctx.textRendering = THIN;
+      if (!page) ctx.textRendering = rendering;
       g.cw = ctx.measureText("M").width;
       g.ch = Math.round(fs * 1.22 * 100) / 100;
       g.cols = Math.ceil(W / g.cw);
@@ -917,18 +917,19 @@
     }
   }
 
-  // On a Mac the site's letters are drawn thin (style.css, font-smoothing). A canvas on the
-  // page follows that, but a worker's can't, and its letters come out fat and bright. THIN
-  // fixes that in Chrome. To be sure, both sides draw the same few letters and add up the ink:
-  // the worker only gets the job if they match. (Safari's don't, so there the page draws.)
-  var THIN = "geometricPrecision";
-  function ink(canvas) {
+  // A canvas on the page draws its letters the way style.css says (on a Mac, thin). A worker's
+  // canvas can't see that, and its letters can come out fatter and brighter. So both sides draw
+  // the same few letters and add up the ink. The worker tries each way it knows, and only gets
+  // the job if one of them matches. (On Safari none do, so there the page draws.)
+  var RENDERINGS = ["auto", "geometricPrecision"];
+  var rendering = "auto"; // the one that matched, in the worker
+  function ink(canvas, how) {
     canvas.width = 120;
     canvas.height = 10;
     var ctx = canvas.getContext("2d");
     ctx.font = "7px " + FONT;
     ctx.textBaseline = "top";
-    if (!page) ctx.textRendering = THIN;
+    if (how) ctx.textRendering = how;
     ctx.fillText("+*x=~#%@o+*x=~#%@o", 0, 0);
     var pixels = ctx.getImageData(0, 0, 120, 10).data, sum = 0;
     for (var i = 3; i < pixels.length; i += 4) sum += pixels[i];
@@ -958,13 +959,14 @@
         clearTimeout(late);
         worker.onmessage = null;
         pageInk().then(function (sum) {
-          if (Math.abs(e.data.ink - sum) > sum * 0.03) giveUp(); else handOver();
+          var match = RENDERINGS.filter(function (how) { return Math.abs(e.data.ink[how] - sum) <= sum * 0.03; })[0];
+          if (match) handOver(match); else giveUp();
         }).catch(giveUp);
       };
-      function handOver() {
+      function handOver(how) {
         worker.onerror = null;
         var mine = canvas.transferControlToOffscreen();
-        worker.postMessage({ canvas: mine, levels: levels, colours: cubeColours(), room: measured(canvas) }, [mine]);
+        worker.postMessage({ canvas: mine, rendering: how, levels: levels, colours: cubeColours(), room: measured(canvas) }, [mine]);
         done({
           go: function (on) { worker.postMessage({ go: on }); },
           resize: function () { worker.postMessage({ room: measured(canvas) }); },
@@ -982,6 +984,7 @@
       if (said.room) room = said.room;
       if (said.canvas) {
         TINT = said.colours.tint;
+        rendering = said.rendering;
         drawing = cubeDrawing(said.canvas, said.levels, said.colours, function () { return room; });
       } else if (said.colours) drawing.recolour(said.colours);
       else if (said.room) drawing.resize();
@@ -992,7 +995,11 @@
     if (!canDraw) throw new Error("no text on a canvas in this worker");
     var font = new FontFace("IBM Plex Mono", "url(" + new URL("plex-mono.woff2", ME).href + ")");
     self.fonts.add(font);
-    font.load().then(function () { self.postMessage({ ink: ink(makeCanvas()) }); });
+    font.load().then(function () {
+      var sums = {};
+      RENDERINGS.forEach(function (how) { sums[how] = ink(makeCanvas(), how); });
+      self.postMessage({ ink: sums });
+    });
   }
 
   // ---------- The 404 page ----------
