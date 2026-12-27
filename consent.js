@@ -99,13 +99,16 @@ if (!gaConfigured) return;
 var saved = readCookie(CONSENT_COOKIE);
 if (saved === "granted") loadAnalytics();
 else if (saved !== "denied") showBanner(false);
-document.querySelectorAll("[data-cookie-settings]").forEach(function (el) {
-el.hidden = false;
-el.addEventListener("click", function (event) {
+showSettingsLinks();
+window.addEventListener("tabchange", showSettingsLinks);
+document.addEventListener("click", function (event) {
+if (!event.target.closest("[data-cookie-settings]")) return;
 event.preventDefault();
 showBanner(true);
 });
-});
+}
+function showSettingsLinks() {
+document.querySelectorAll("[data-cookie-settings]").forEach(function (el) { el.hidden = false; });
 }
 if (document.readyState === "loading") {
 document.addEventListener("DOMContentLoaded", start);

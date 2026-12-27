@@ -3,8 +3,12 @@ var RAMP = " .'`,:;-~=+*xoO#%@";
 var RL = RAMP.length;
 var NOISE = "01<>/\\|{}[]=+*#%$&?!;:";
 var FONT = '"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace';
-var script = document.currentScript;
-var SQUIRREL = new URL("squirrel.png", script ? script.src : location.href).href;
+var page = typeof document !== "undefined";
+var ME = (page && document.currentScript ? document.currentScript.src : "") || location.href;
+var SQUIRREL = new URL("squirrel.png", ME).href;
+function makeCanvas() {
+return page ? document.createElement("canvas") : new OffscreenCanvas(1, 1);
+}
 var SPOT = {
 head: { x: 0.575, y: 0.27, rx: 0.25, ry: 0.25 },
 pawL: { x: 0.335, y: 0.635, rx: 0.085, ry: 0.055 },
@@ -20,8 +24,8 @@ var hex = getComputedStyle(document.documentElement).getPropertyValue(name).trim
 if (!/^#[0-9a-f]{6}$/i.test(hex)) return null;
 return [1, 3, 5].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); });
 }
-var TINT = cssColour("--ascii-tint");
-window.addEventListener("colorscheme", function () { TINT = cssColour("--ascii-tint"); });
+var TINT = page ? cssColour("--ascii-tint") : null;
+if (page) window.addEventListener("colorscheme", function () { TINT = cssColour("--ascii-tint"); });
 var FUR = "#b4521c";
 function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 function hash(x, y, n) {
@@ -45,7 +49,7 @@ function glyphTable(font, cw, ch) {
 var key = font + "|" + cw.toFixed(2) + "|" + ch;
 if (glyphCache[key]) return glyphCache[key];
 var W = Math.max(1, Math.round(cw)), H = Math.max(1, Math.round(ch));
-var c = document.createElement("canvas");
+var c = makeCanvas();
 c.width = W;
 c.height = H;
 var x = c.getContext("2d", { willReadFrequently: true });
@@ -95,22 +99,27 @@ if (dist < bestD) { bestD = dist; best = i; }
 t.table[key] = best;
 return best;
 }
-function Grid(canvas, font, maxDpr) {
+function measured(canvas) {
+return { W: canvas.clientWidth, H: canvas.clientHeight, dpr: window.devicePixelRatio || 1 };
+}
+function Grid(canvas, font, maxDpr, measure) {
 var ctx = canvas.getContext("2d");
-var small = document.createElement("canvas");
+var small = makeCanvas();
 var sctx = small.getContext("2d", { willReadFrequently: true });
 var g = { canvas: canvas, ctx: ctx, cols: 0, rows: 0, cw: 0, ch: 0, W: 0, H: 0, glyphs: null, maxDpr: maxDpr || 2 };
 g.resize = function () {
-var W = canvas.clientWidth, H = canvas.clientHeight;
+var room = measure ? measure() : measured(canvas);
+var W = room.W, H = room.H;
 if (!W || !H) return false;
 var fs = typeof font === "function" ? font(W, H) : font;
-var dpr = Math.min(g.maxDpr, window.devicePixelRatio || 1);
+var dpr = Math.min(g.maxDpr, room.dpr);
 canvas.width = Math.round(W * dpr);
 canvas.height = Math.round(H * dpr);
 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 g.font = fs + "px " + FONT;
 ctx.font = g.font;
 ctx.textBaseline = "top";
+if (!page) ctx.textRendering = rendering;
 g.cw = ctx.measureText("M").width;
 g.ch = Math.round(fs * 1.22 * 100) / 100;
 g.cols = Math.ceil(W / g.cw);
@@ -141,7 +150,6 @@ var tick = Math.floor(t * 12);
 var amb = fx.ambient || 0;
 var boot = fx.boot == null ? 1 : fx.boot;
 var wipeRow = fx.wipe == null ? -1 : fx.wipe * (rows + 10) - 4;
-var tint = fx.tint;
 var glyphs = g.glyphs;
 var last = -1, run = "", runX = 0, runY = 0, runEnd = -1;
 function flush() {
@@ -215,12 +223,8 @@ chr = RAMP[idx];
 }
 if (chr === " ") continue;
 var kk = (0.58 + 0.42 * Math.pow(lum, 0.45)) * 255;
-if (tint) {
-R = tint[0] * kk / 255; G = tint[1] * kk / 255; B = tint[2] * kk / 255;
-} else {
 var m = Math.max(sr, sg, sb, 1);
 R = sr * kk / m; G = sg * kk / m; B = sb * kk / m;
-}
 }
 if (TINT) {
 var shine = Math.max(R, G, B) / 255;
@@ -246,10 +250,10 @@ runEnd = x + 1;
 flush();
 if (g.bloom) glow();
 };
-var bloomCanvas = document.createElement("canvas");
+var bloomCanvas = makeCanvas();
 var bctx = bloomCanvas.getContext("2d");
 var canBlur = (function () {
-var probe = document.createElement("canvas").getContext("2d");
+var probe = makeCanvas().getContext("2d");
 probe.filter = "blur(2px)";
 return probe.filter === "blur(2px)";
 })();
@@ -419,7 +423,7 @@ return squirrelPromise;
 }
 function buildSquirrel(img) {
 var SIZE = 512;
-var src = document.createElement("canvas");
+var src = makeCanvas();
 src.width = src.height = SIZE;
 var sx = src.getContext("2d", { willReadFrequently: true });
 sx.imageSmoothingQuality = "high";
@@ -446,7 +450,7 @@ d[i + 1] = clamp(grey + (g * k - grey) * 1.35, 0, 255);
 d[i + 2] = clamp(grey + (b * k - grey) * 1.35, 0, 255);
 }
 sx.putImageData(px, 0, 0);
-var soft = document.createElement("canvas");
+var soft = makeCanvas();
 soft.width = soft.height = SIZE;
 var fx = soft.getContext("2d", { willReadFrequently: true });
 fx.filter = "blur(5px)";
@@ -463,7 +467,7 @@ sd[i + 2] = clamp(sd[i + 2] + (sd[i + 2] - blur[i + 2]) * 1.1, 0, 255);
 sx.putImageData(sharp, 0, 0);
 }
 function layer() {
-var c = document.createElement("canvas");
+var c = makeCanvas();
 c.width = c.height = SIZE;
 var x = c.getContext("2d");
 x.drawImage(src, 0, 0);
@@ -593,27 +597,17 @@ delete el.dataset.decoding;
 }
 })(start);
 }
-var SHINE = [150, 190, 225, 250, 255];
-function heroCube(canvas, levels) {
-var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-var GH;
-function pickColours() {
-GH = SHINE.map(function (most, level) {
-var c = cssColour("--day-" + level) || [27, 165, 75];
-return c.map(function (v) { return v * most / Math.max.apply(null, c); });
-});
-}
-pickColours();
+function cubeDrawing(canvas, levels, colours, measure) {
 var N = Math.max(4, Math.ceil(Math.sqrt(levels.length / 6)));
 var faces = SIDES.map(function (side, f) {
 var a = side.n[0] ? [0, 1, 0] : [1, 0, 0];
 var b = [side.n[1] * a[2] - side.n[2] * a[1], side.n[2] * a[0] - side.n[0] * a[2], side.n[0] * a[1] - side.n[1] * a[0]];
 return { n: side.n, a: a, b: b, cells: levels.slice(f * N * N, (f + 1) * N * N) };
 });
-var grid = Grid(canvas, function (W) { return 7; }, 2);
+var grid = Grid(canvas, function (W) { return 7; }, 2, measure);
 grid.bloom = 0.55;
 var angle = { rx: -24, ry: 30 };
-var running = false, visible = true, raf = 0, last = 0, start = 0;
+var timer = 0, last = 0, turned = 0;
 function rgb(c, f) {
 return "rgb(" + Math.round(c[0] * f) + "," + Math.round(c[1] * f) + "," + Math.round(c[2] * f) + ")";
 }
@@ -653,7 +647,7 @@ if (lv == null) continue;
 var s0 = -0.5 + (i + 0.1) / N, s1 = -0.5 + (i + 0.9) / N;
 var t0 = -0.5 + (j + 0.1) / N, t1 = -0.5 + (j + 0.9) / N;
 var p0 = at(s0, t0), p1 = at(s1, t0), p2 = at(s1, t1), p3 = at(s0, t1);
-ctx.fillStyle = rgb(GH[lv] || GH[0], light);
+ctx.fillStyle = rgb(colours.days[lv] || colours.days[0], light);
 ctx.beginPath();
 ctx.moveTo(p0[0], p0[1]);
 ctx.lineTo(p1[0], p1[1]);
@@ -665,51 +659,156 @@ ctx.fill();
 }
 });
 }
-function paint(t) {
-grid.paint(grid.sample(draw), { t: t, shimmer: !still });
+function paint(shimmer) {
+grid.paint(grid.sample(draw), { t: turned, shimmer: shimmer });
 }
-function frame(now) {
-raf = 0;
-if (!running || !visible) return;
-if (!start) start = now;
-if (now - last >= 50) {
+var EVERY = 50;
+function frame() {
+var now = performance.now();
+turned += Math.min(now - last, 200) / 1000;
 last = now;
-var t = (now - start) / 1000;
-angle.ry = 30 + t * 14;
-angle.rx = -24 + Math.sin(t * 0.35) * 10;
-paint(t);
+angle.ry = 30 + turned * 14;
+angle.rx = -24 + Math.sin(turned * 0.35) * 10;
+timer = setTimeout(frame, EVERY);
+paint(true);
 }
-raf = requestAnimationFrame(frame);
+paint(false);
+return {
+go: function (on) {
+if (on === !!timer) return;
+clearTimeout(timer);
+timer = 0;
+if (on) { last = performance.now(); timer = setTimeout(frame, EVERY); }
+},
+stop: function () { clearTimeout(timer); },
+resize: function () { if (grid.resize()) paint(false); },
+recolour: function (c) { TINT = c.tint; colours = c; paint(false); }
+};
 }
-function resize() {
-if (!grid.resize()) return;
-paint(0);
+var SHINE = [150, 190, 225, 250, 255];
+function cubeColours() {
+return {
+tint: cssColour("--ascii-tint"),
+days: SHINE.map(function (most, level) {
+var c = cssColour("--day-" + level) || [27, 165, 75];
+return c.map(function (v) { return v * most / Math.max.apply(null, c); });
+})
+};
 }
-window.addEventListener("resize", resize);
-function recolour() {
-pickColours();
-paint(last && start ? (last - start) / 1000 : 0);
+function heroCube(canvas, levels) {
+var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+var drawing = null, onScreen = true, scrolling = 0, stopped = false;
+var listening = new AbortController(), eye = null;
+function update() {
+if (drawing) drawing.go(!still && onScreen && !scrolling && !document.hidden);
 }
-window.addEventListener("colorscheme", recolour);
-if (!still && "IntersectionObserver" in window) {
-new IntersectionObserver(function (entries) {
-visible = entries[0].isIntersecting;
-if (visible && running && !raf) raf = requestAnimationFrame(frame);
-}).observe(canvas);
-}
-paint(0);
-if (!still) {
-running = true;
-raf = requestAnimationFrame(frame);
+cubeWorker(canvas, levels).catch(function () {
+return stopped ? null : cubeDrawing(canvas, levels, cubeColours());
+}).then(function (made) {
+if (stopped) { if (made) made.stop(); return; }
+drawing = made;
+update();
+});
+window.addEventListener("resize", function () { if (drawing) drawing.resize(); }, { signal: listening.signal });
+window.addEventListener("colorscheme", function () { if (drawing) drawing.recolour(cubeColours()); }, { signal: listening.signal });
+document.addEventListener("visibilitychange", update, { signal: listening.signal });
+window.addEventListener("scroll", function () {
+clearTimeout(scrolling);
+scrolling = setTimeout(function () { scrolling = 0; update(); }, 150);
+update();
+}, { passive: true, signal: listening.signal });
+if ("IntersectionObserver" in window) {
+eye = new IntersectionObserver(function (entries) {
+onScreen = entries[entries.length - 1].isIntersecting;
+update();
+});
+eye.observe(canvas);
 }
 return {
 stop: function () {
-running = false;
-if (raf) cancelAnimationFrame(raf);
-window.removeEventListener("resize", resize);
-window.removeEventListener("colorscheme", recolour);
+stopped = true;
+listening.abort();
+clearTimeout(scrolling);
+if (eye) eye.disconnect();
+if (drawing) drawing.stop();
+drawing = null;
 }
 };
+}
+var RENDERINGS = ["auto", "geometricPrecision"];
+var rendering = "auto";
+function ink(canvas, how) {
+canvas.width = 120;
+canvas.height = 10;
+var ctx = canvas.getContext("2d");
+ctx.font = "7px " + FONT;
+ctx.textBaseline = "top";
+if (how) ctx.textRendering = how;
+ctx.fillText("+*x=~#%@o+*x=~#%@o", 0, 0);
+var pixels = ctx.getImageData(0, 0, 120, 10).data, sum = 0;
+for (var i = 3; i < pixels.length; i += 4) sum += pixels[i];
+return sum;
+}
+function pageInk() {
+return document.fonts.load("7px " + FONT).then(function () {
+var test = makeCanvas();
+document.body.appendChild(test);
+var sum = ink(test);
+test.remove();
+return sum;
+});
+}
+function cubeWorker(canvas, levels) {
+return new Promise(function (done, fail) {
+if (!window.Worker || !window.OffscreenCanvas || !canvas.transferControlToOffscreen) throw new Error("no canvas in workers");
+var worker = new Worker(ME);
+var giveUp = function () { worker.terminate(); fail(new Error("the cube's worker didn't start")); };
+var late = setTimeout(giveUp, 3000);
+worker.onerror = function () { clearTimeout(late); giveUp(); };
+worker.onmessage = function (e) {
+clearTimeout(late);
+worker.onmessage = null;
+pageInk().then(function (sum) {
+var match = RENDERINGS.filter(function (how) { return Math.abs(e.data.ink[how] - sum) <= sum * 0.03; })[0];
+if (match) handOver(match); else giveUp();
+}).catch(giveUp);
+};
+function handOver(how) {
+worker.onerror = null;
+var mine = canvas.transferControlToOffscreen();
+worker.postMessage({ canvas: mine, rendering: how, levels: levels, colours: cubeColours(), room: measured(canvas) }, [mine]);
+done({
+go: function (on) { worker.postMessage({ go: on }); },
+stop: function () { worker.terminate(); },
+resize: function () { worker.postMessage({ room: measured(canvas) }); },
+recolour: function (c) { worker.postMessage({ colours: c }); }
+});
+}
+});
+}
+function beWorker() {
+var drawing = null, room = null;
+self.onmessage = function (e) {
+var said = e.data;
+if (said.room) room = said.room;
+if (said.canvas) {
+TINT = said.colours.tint;
+rendering = said.rendering;
+drawing = cubeDrawing(said.canvas, said.levels, said.colours, function () { return room; });
+} else if (said.colours) drawing.recolour(said.colours);
+else if (said.room) drawing.resize();
+else drawing.go(said.go);
+};
+var canDraw = false;
+try { canDraw = !!makeCanvas().getContext("2d") && !!self.fonts; } catch (e) { }
+if (!canDraw) throw new Error("no text on a canvas in this worker");
+var font = new FontFace("IBM Plex Mono", "url(" + new URL("plex-mono.woff2", ME).href + ")");
+self.fonts.add(font);
+font.load().then(function () {
+var sums = {};
+RENDERINGS.forEach(function (how) { sums[how] = ink(makeCanvas(), how); });
+self.postMessage({ ink: sums });
+});
 }
 function play404(canvas) {
 var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -782,6 +881,7 @@ requestAnimationFrame(frame);
 }
 }, function () { });
 }
+if (!page) { beWorker(); return; }
 var page404 = document.querySelector(".squrl404");
 if (page404) play404(page404);
 window.Ascii = {
