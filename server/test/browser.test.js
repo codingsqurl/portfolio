@@ -342,6 +342,21 @@ test("the cube is drawn off the page, and stops while you scroll or can't see it
   assert.strictEqual(await run("seen.cube.at(-1)"), false, "it's off screen");
 }));
 
+test("a line number past 99 isn't cut off on a phone", { skip: SKIP }, async () => {
+  await open("/activity", 390);
+  const cut = await run(`(async () => {
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+    await new Promise((r) => setTimeout(r, 300));
+    const number = document.querySelector(".gutter b"), text = document.createRange();
+    number.textContent = "188"; // however long the page is in this test
+    text.selectNodeContents(number);
+    const end = text.getBoundingClientRect().right, contain = getComputedStyle(number).contain;
+    const clips = /strict|content|paint/.test(contain) || getComputedStyle(number).overflowX !== "visible";
+    return { cut: clips && end > number.getBoundingClientRect().right, offEdge: end > document.querySelector(".gutter").getBoundingClientRect().right };
+  })()`);
+  assert.deepStrictEqual(cut, { cut: false, offEdge: false });
+});
+
 test("the line numbers, the cursor's line and the scrollbar follow the page", { skip: SKIP }, async () => {
   await open("/work", 1440);
   const look = () => run(`(async () => {

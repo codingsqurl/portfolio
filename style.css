@@ -2025,7 +2025,7 @@ body.ide::before {
 .gutter b {
   display: block;
   height: var(--line-h);
-  contain: strict;
+  contain: size layout; /* not "strict": that cuts off a number past 99 on phones */
   font-weight: 400;
   color: var(--c-gold);
 }
