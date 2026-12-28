@@ -4,6 +4,7 @@
 //   was the stylesheet that hid it on phones.
 // - the two colour schemes: the switch, and that the choice is remembered (theme.js).
 // - the shows that play once a visit, and that the page rests when there's nothing to draw.
+// - the network on the activity page: that a drag turns it every way, and phones can scroll past.
 // - the instant tabs (tabs.js), and that nothing piles up however many times you use them.
 // Node talks to Chrome directly, so there's nothing to install. No Chrome: these are skipped.
 const { test, before, after } = require("node:test");
@@ -522,3 +523,156 @@ test("fifty tab changes leave nothing behind", { skip: SKIP }, async () => {
     await send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
   }
 });
+
+// ===== Turning the network =====
+// Notes where each node is drawn, and how many frames there have been. The links are always drawn
+// in the same order, so the end of link 3 is the same node in every frame. The circles are drawn
+// far to near, so the last is the one in front.
+const DRAWN = `(() => {
+  const real = CanvasRenderingContext2D.prototype, was = {};
+  const seen = window.net = { frames: 0, ends: [], circles: [] };
+  const note = {
+    clearRect() { seen.frames++; seen.ends = []; seen.circles = []; },
+    lineTo(x, y) { seen.ends.push({ x, y }); },
+    arc(x, y, r) { seen.circles.push({ x, y, r }); }
+  };
+  for (const name in note) {
+    was[name] = real[name];
+    real[name] = function (...all) {
+      if (this.canvas.closest(".network-stage")) note[name](...all);
+      return was[name].apply(this, all);
+    };
+  }
+})()`;
+const frames = "await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));";
+// Opens the activity page with the network drawn. With less motion it only moves when it's moved.
+async function network(width, test) {
+  const { identifier } = await send("Page.addScriptToEvaluateOnNewDocument", { source: DRAWN });
+  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  await send("Emulation.setTouchEmulationEnabled", { enabled: width < 900, maxTouchPoints: 5 });
+  try {
+    await open("/activity", width);
+    await networkDrawn();
+    await test();
+  } finally {
+    await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await send("Emulation.setEmulatedMedia", { features: [] });
+    await send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+  }
+}
+const networkDrawn = () => run(`(async () => { while (!net.circles.length || !document.querySelector(".network.is-drawn")) await new Promise((r) => setTimeout(r, 20)); ${frames} })()`);
+// The node nearest to you that a link ends at, and where it is now.
+const inFront = () => run(`(() => {
+  const near = net.circles.slice(-6).map((c) => ({ x: c.x, y: c.y, link: net.ends.findIndex((e) => Math.hypot(e.x - c.x, e.y - c.y) < 0.01) }));
+  return near.reverse().find((c) => c.link >= 0);
+})()`);
+const nodeNow = (link) => run(`(async () => { ${frames} return { ...net.ends[${link}], scrolled: scrollY }; })()`);
+// A real drag, by Chrome's own mouse or finger, so the page scrolls if a person's would.
+async function drag(how, from, x, y) {
+  const steps = 4;
+  for (let i = 0; i <= steps + 1; i++) {
+    const at = { x: from.x + x * Math.min(i, steps) / steps, y: from.y + y * Math.min(i, steps) / steps };
+    if (how === "mouse") await send("Input.dispatchMouseEvent", { type: i ? i > steps ? "mouseReleased" : "mouseMoved" : "mousePressed", button: "left", buttons: i > steps ? 0 : 1, clickCount: 1, ...at });
+    else await send("Input.dispatchTouchEvent", { type: i ? i > steps ? "touchEnd" : "touchMove" : "touchStart", touchPoints: i > steps ? [] : [at] });
+    await run(`(async () => { ${frames} })()`);
+  }
+}
+// The middle of the network (beside the logo, so a drag starts on the space between nodes too).
+const middle = () => run(`(() => {
+  const box = document.querySelector(".network-stage canvas").getBoundingClientRect(), title = document.querySelector(".network-words .lead").getBoundingClientRect().bottom;
+  return { x: box.left + box.width / 2 + 25, y: (title + box.top + box.height * 0.94) / 2 + 25, left: box.left, right: box.right, title };
+})()`);
+
+for (const [how, width] of [["mouse", 1440], ["touch", 320], ["touch", 390], ["touch", 430]]) {
+  test(`dragging the network turns it every way, following the ${how}, ${width}px wide`, { skip: SKIP }, () => network(width, async () => {
+    const from = await middle();
+    for (const [x, y] of [[0, 60], [0, -60], [60, 0], [-60, 0], [60, 60], [-60, -60], [60, -60]]) {
+      const was = await inFront();
+      await drag(how, from, x, y);
+      const now = await nodeNow(was.link);
+      const went = `dragged ${x}, ${y}: the front went ${Math.round(now.x - was.x)}, ${Math.round(now.y - was.y)}`;
+      if (x) assert.ok((now.x - was.x) * Math.sign(x) > 5, went);
+      if (y) assert.ok((now.y - was.y) * Math.sign(y) > 5, went);
+      assert.strictEqual(now.scrolled, 0, "the page stays where it is");
+    }
+  }));
+
+  test(`the network can be seen from right above and right below, ${how}, ${width}px wide`, { skip: SKIP }, () => network(width, async () => {
+    // Looking straight down (or up), turning it sideways brings nothing nearer: every node stays
+    // the size it is. Dragging on doesn't turn it over.
+    const from = await middle(), sizes = () => run("net.circles.map((c) => c.r.toFixed(3)).sort().join()");
+    for (const way of [1, -1]) {
+      for (let i = 0; i < 3; i++) await drag(how, { x: from.x, y: from.y - way * 120 }, 0, way * 240);
+      const there = await sizes();
+      await drag(how, from, 60, 0);
+      assert.strictEqual(await sizes(), there, way > 0 ? "from above" : "from below");
+      await drag(how, from, 0, way * 60);
+      assert.strictEqual(await sizes(), there, "it stops there");
+    }
+  }));
+}
+
+for (const width of [320, 360, 390, 430]) {
+  test(`a phone can always scroll past the network, ${width}px wide`, { skip: SKIP }, () => network(width, async () => {
+    const at = await middle();
+    const looks = () => run("JSON.stringify(net.ends)");
+    const was = await looks();
+    for (const [where, from] of [["the title", { x: at.x, y: at.title - 10 }], ["the left", { x: at.left + 22, y: at.y }], ["the right", { x: at.right - 22, y: at.y }]]) {
+      await drag("touch", from, 0, -120);
+      assert.ok(await run("scrollY") > 60, "a swipe up from " + where + " scrolls");
+      assert.strictEqual(await looks(), was, "and doesn't turn it");
+      await run("scrollTo({ top: 0, behavior: 'instant' }); new Promise((r) => setTimeout(r, 250))");
+    }
+    // Someone swiping again before the page has stopped is scrolling past, not grabbing it.
+    await drag("touch", { x: at.right - 22, y: at.y }, 0, -60);
+    const first = await run("scrollY");
+    await drag("touch", at, 0, -60);
+    assert.ok(await run("scrollY") > first + 20, "a second swipe carries on");
+  }));
+}
+
+test("a tap still lights a node, and two fingers still zoom", { skip: SKIP }, () => network(390, async () => {
+  const hint = await run(`document.querySelector(".network-note").textContent`);
+  const box = await middle();
+  const node = await run(`(() => {
+    const hub = net.circles.find((c) => net.circles.every((d) => d.r <= c.r));
+    const far = net.circles.filter((c) => c !== hub).sort((a, b) => b.r - a.r)[0], box = document.querySelector(".network-stage canvas").getBoundingClientRect();
+    return { x: far.x + box.left, y: far.y + box.top };
+  })()`);
+  await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [node] });
+  await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await run("new Promise((r) => setTimeout(r, 400))");
+  assert.notStrictEqual(await run(`document.querySelector(".network-note").textContent`), hint, "the note is about the node");
+
+  const spread = () => run("Math.max(...net.ends.map((e) => e.x)) - Math.min(...net.ends.map((e) => e.x))");
+  const was = await spread();
+  const two = (gap) => [{ x: box.x - gap, y: box.y, id: 0 }, { x: box.x + gap, y: box.y, id: 1 }];
+  await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: two(30) });
+  for (let gap = 35; gap <= 60; gap += 5) await send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: two(gap) });
+  await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await run(`(async () => { ${frames} })()`);
+  assert.ok(await spread() > was * 1.5, "it's bigger");
+  assert.deepStrictEqual(await run("[scrollY, visualViewport.scale]"), [0, 1], "and the page isn't");
+}));
+
+test("the arrow keys turn the network the way they point, then it rests, after a tab change too", { skip: SKIP }, () => network(1440, async () => {
+  await tab(HREFS.work);
+  await arrived("work");
+  await run("net.circles = []");
+  await tab(HREFS.activity);
+  await arrived("activity");
+  await networkDrawn();
+  for (const [key, x, y] of [["ArrowUp", 0, -1], ["ArrowDown", 0, 1], ["ArrowLeft", -1, 0], ["ArrowRight", 1, 0]]) {
+    const was = await inFront();
+    await run(`document.querySelector(".network-stage canvas").dispatchEvent(new KeyboardEvent("keydown", { key: "${key}", bubbles: true, cancelable: true }))`);
+    const now = await nodeNow(was.link);
+    assert.ok((now.x - was.x) * x + (now.y - was.y) * y > 5, `${key}: ${Math.round(now.x - was.x)}, ${Math.round(now.y - was.y)}`);
+  }
+  const was = await inFront();
+  await drag("mouse", await middle(), 0, 60);
+  assert.ok((await nodeNow(was.link)).y > was.y + 5, "dragging works after a tab change");
+  await run("new Promise((r) => setTimeout(r, 300))");
+  const drawn = await run("net.frames");
+  await run("new Promise((r) => setTimeout(r, 500))");
+  assert.strictEqual(await run("net.frames"), drawn, "nothing is drawn when nothing moves");
+}));

@@ -3582,7 +3582,7 @@ body.ide::before {
   width: 100%;
   height: 100%;
   cursor: grab;
-  touch-action: pan-y; /* a finger turns it sideways and still scrolls the page up and down */
+  touch-action: pan-y; /* a finger beside the network scrolls the page; network.js keeps one that's on it */
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
