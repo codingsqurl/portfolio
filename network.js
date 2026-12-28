@@ -8,9 +8,12 @@
 //
 // - Drag to turn it, scroll or pinch to zoom, point at (or tap) a node to light up what it's
 //   connected to. Clicking a project opens its GitHub page; clicking the middle opens Discord.
-// - It fills most of the first screen, so it never holds on to the page's scrolling: on a
-//   phone, swiping up or down scrolls and swiping sideways turns it. With a mouse, the wheel
-//   only zooms in from the top of the page, and scrolls down as usual unless you've zoomed.
+// - What's in front follows the pointer or finger, in every direction, as far as looking
+//   straight down on it or straight up at it, and it stops there rather than turning over.
+// - It fills most of the first screen, so there's always a way past it. On a phone, a swipe
+//   that starts on the network turns it, and one that starts on the title or in the clear space
+//   round it scrolls the page (see onNetwork). With a mouse, the wheel only zooms in from the
+//   top of the page, and scrolls down as usual unless you've zoomed.
 // - Projects that share a language, tool or topic are pulled together, because both are
 //   pulled toward it.
 // - Every link is also in the list underneath, for keyboards and screen readers. Moving to
@@ -41,6 +44,8 @@
   var MONO = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
   var MAX_ZOOM = 5;
   var TILT = 0.28; // looking down on it a little, in radians
+  var STEEPEST = Math.PI / 2; // straight down on it, or straight up at it
+  var CLEAR = 44; // at least this much at each side always scrolls the page, in pixels
   var DRIFT = 0.07; // how fast it turns by itself, in radians a second
 
   function el(tag, className, text) {
@@ -203,7 +208,7 @@
     canvas.tabIndex = 0;
     canvas.setAttribute("role", "img");
     canvas.setAttribute("aria-label", "My projects as a 3D network, with the languages, tools and topics they share. " +
-      "The arrow keys turn it, and plus and minus zoom. The links are listed below.");
+      "The arrow keys turn it every way, and plus and minus zoom. The links are listed below.");
     stage.appendChild(canvas);
     var tools = el("div", "network-tools");
     function button(text, label, press) {
@@ -231,7 +236,7 @@
     });
     var note = el("p", "network-note");
     note.setAttribute("aria-live", "polite");
-    var HINT = touch ? "Swipe to turn it, pinch to zoom. Tap a project to see what it's made with, and again to open it."
+    var HINT = touch ? "Swipe it to turn it, or beside it to scroll. Pinch to zoom. Tap a project, and again to open it."
       : "Drag to turn it, scroll to zoom. Click a project to open it.";
     note.textContent = HINT;
     var list = box.querySelector(".network-list");
@@ -246,6 +251,7 @@
     // ----- Turning, zooming and drawing -----
     var W = 0, H = 0;
     var top = 0, foot = 0, midY = 0, scale = 1;       // where the title ends, the middle, and how big nodes are
+    var wide = 0, tall = 0;                 // how many pixels the network's 1 is, across and up
     var yaw = 0.5, pitch = TILT, zoom = 1, panX = 0, panY = 0;
     var zoomGoal = 1, aim = { x: 0, y: 0 }; // where the zoom is heading, and the spot it keeps still
     var spinX = 0, spinY = 0;               // what's left of a flick
@@ -277,8 +283,8 @@
       var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
       // As wide as the box allows and as tall as it allows, so it's never a small ball in a
       // wide box. The room at the sides is for the names.
-      var tall = ((foot - top) / 2 - 30) / net.high;
-      var wide = Math.min((W / 2 - Math.min(110, W * 0.13)) / net.across, tall * 1.9);
+      tall = ((foot - top) / 2 - 30) / net.high;
+      wide = Math.min((W / 2 - Math.min(110, W * 0.13)) / net.across, tall * 1.9);
       var open = 1 - Math.pow(1 - grown, 3);
       net.nodes.forEach(function (n, i) {
         // Each node bobs a little on its own, so it floats rather than spins like a globe.
@@ -297,14 +303,28 @@
       });
     }
 
+    // Turns it so that what's in front moves right and down by these, in radians.
+    function turn(right, down) {
+      yaw -= right;
+      pitch = clamp(pitch - down, -STEEPEST, STEEPEST);
+    }
+
+    // Whether a finger here is on the network, rather than on the title or in the clear space
+    // round it. It's the oval the network turns in, so it's the same whichever way it's turned.
+    function onNetwork(at) {
+      var x = (at.x - W / 2) / Math.min(W / 2 - CLEAR, wide * net.across + 24);
+      var y = (at.y - midY) / ((foot - top) / 2 - 16);
+      return x * x + y * y < 1;
+    }
+
     // Starts from the side where the projects and the middle are furthest apart on screen, so
     // the first look isn't of one hiding another.
     function bestSide() {
       var main = net.nodes.filter(function (n) { return n.link; }), best = yaw, most = -1;
       var full = grown;
       grown = 1;
-      for (var turn = 0; turn < Math.PI * 2; turn += 0.2) {
-        yaw = turn;
+      for (var side = 0; side < Math.PI * 2; side += 0.2) {
+        yaw = side;
         place();
         var least = Infinity;
         main.forEach(function (a, i) {
@@ -312,7 +332,7 @@
             least = Math.min(least, Math.hypot(a.sx - b.sx, (a.sy - b.sy) * 1.5) - a.sr - b.sr);
           });
         });
-        if (least > most) { most = least; best = turn; }
+        if (least > most) { most = least; best = side; }
       }
       grown = full;
       yaw = best - DRIFT; // it turns into the best view as it opens
@@ -471,8 +491,7 @@
       }
       if (grown < 1) { grown = Math.min(1, grown + dt / 1.3); moving = true; }
       if (!fingers.length && (Math.abs(spinX) > 0.02 || Math.abs(spinY) > 0.02) && !still) {
-        yaw += spinX * dt;
-        pitch = clamp(pitch + spinY * dt, -1.3, 1.3);
+        turn(spinX * dt, spinY * dt);
         spinX *= Math.exp(-3.5 * dt);
         spinY *= Math.exp(-3.5 * dt);
         moving = true;
@@ -552,15 +571,20 @@
     // ----- Mouse and fingers -----
     var fingers = []; // the ones on the canvas now: { id, x, y }
     var moved = 0, pinch = 0, last = 0, scrolled = 0;
+    var held = false; // the network has this drag, so it turns every way and the page stays put
     function finger(id) { return fingers.filter(function (f) { return f.id === id; })[0]; }
     function gap() { return Math.hypot(fingers[0].x - fingers[1].x, fingers[0].y - fingers[1].y); }
 
     canvas.addEventListener("pointerdown", function (e) {
       if (e.button) return;
       var at = spot(e);
-      if (!fingers.length) moved = 0;
+      if (!fingers.length) {
+        moved = 0;
+        // A swipe while the page is still moving is someone scrolling past, so it carries on.
+        held = e.pointerType === "mouse" || (!scrolling && onNetwork(at));
+      }
       fingers.push({ id: e.pointerId, x: at.x, y: at.y });
-      if (fingers.length === 2) { pinch = gap(); moved = 99; }
+      if (fingers.length === 2) { pinch = gap(); moved = 99; held = true; }
       spinX = spinY = 0;
       last = e.timeStamp;
       canvas.setPointerCapture(e.pointerId);
@@ -589,11 +613,9 @@
         pinch = now;
       } else if (fingers.length === 1 && moved > 5) {
         // Zoomed in, a drag turns it more gently.
-        var turnX = -dx * 0.007 / Math.sqrt(zoom), turnY = dy * 0.006 / Math.sqrt(zoom);
-        // Up and down is the page's scroll on a phone.
-        if (e.pointerType === "touch") turnY = 0;
-        yaw += turnX;
-        pitch = clamp(pitch + turnY, -1.3, 1.3);
+        var turnX = dx * 0.007 / Math.sqrt(zoom), turnY = dy * 0.006 / Math.sqrt(zoom);
+        if (!held) turnY = 0; // up and down is the page's scroll
+        turn(turnX, turnY);
         var took = Math.max(8, e.timeStamp - last) / 1000;
         spinX = clamp(turnX / took, -4, 4);
         spinY = clamp(turnY / took, -4, 4);
@@ -639,16 +661,21 @@
       var at = spot(e);
       zoomTo(goal, at.x, at.y);
     }, { passive: false });
-    // Two fingers are for the graph, so the page doesn't zoom or scroll as well.
-    ["touchstart", "touchmove"].forEach(function (type) {
-      canvas.addEventListener(type, function (e) { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
-    });
+    // Two fingers are for the graph, so the page doesn't zoom or scroll as well. One that has hold
+    // of the network keeps the page still too, from its first move: any later and the page would
+    // already be scrolling. (Not from its touchstart, or a tap would never become a click.)
+    canvas.addEventListener("touchstart", function (e) { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
+    canvas.addEventListener("touchmove", function (e) {
+      if (!held && e.touches.length < 2) return;
+      if (e.cancelable) e.preventDefault();
+      else held = false; // the page is already scrolling
+    }, { passive: false });
 
     // ----- Keyboard -----
     canvas.addEventListener("keydown", function (e) {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      var turn = { ArrowLeft: [0.15, 0], ArrowRight: [-0.15, 0], ArrowUp: [0, -0.12], ArrowDown: [0, 0.12] }[e.key];
-      if (turn) { yaw += turn[0]; pitch = clamp(pitch + turn[1], -1.3, 1.3); wake(); }
+      var way = { ArrowLeft: [-0.15, 0], ArrowRight: [0.15, 0], ArrowUp: [0, -0.12], ArrowDown: [0, 0.12] }[e.key];
+      if (way) { turn(way[0], way[1]); wake(); }
       else if (e.key === "+" || e.key === "=") zoomTo(zoomGoal * 1.3);
       else if (e.key === "-") zoomTo(zoomGoal / 1.3);
       else return;
