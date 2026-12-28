@@ -19,6 +19,8 @@ Object.keys(KINDS).forEach(function (k) { KINDS[k].colour = cssColour("--net-" +
 var MONO = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
 var MAX_ZOOM = 5;
 var TILT = 0.28;
+var STEEPEST = Math.PI / 2;
+var CLEAR = 44;
 var DRIFT = 0.07;
 function el(tag, className, text) {
 var made = document.createElement(tag);
@@ -155,7 +157,7 @@ var stage = el("div", "network-stage");
 canvas.tabIndex = 0;
 canvas.setAttribute("role", "img");
 canvas.setAttribute("aria-label", "My projects as a 3D network, with the languages, tools and topics they share. " +
-"The arrow keys turn it, and plus and minus zoom. The links are listed below.");
+"The arrow keys turn it every way, and plus and minus zoom. The links are listed below.");
 stage.appendChild(canvas);
 var tools = el("div", "network-tools");
 function button(text, label, press) {
@@ -183,7 +185,7 @@ key.appendChild(item);
 });
 var note = el("p", "network-note");
 note.setAttribute("aria-live", "polite");
-var HINT = touch ? "Swipe to turn it, pinch to zoom. Tap a project to see what it's made with, and again to open it."
+var HINT = touch ? "Swipe it to turn it, or beside it to scroll. Pinch to zoom. Tap a project, and again to open it."
 : "Drag to turn it, scroll to zoom. Click a project to open it.";
 note.textContent = HINT;
 var list = box.querySelector(".network-list");
@@ -196,6 +198,7 @@ box.insertBefore(note, list);
 box.classList.add("is-drawn");
 var W = 0, H = 0;
 var top = 0, foot = 0, midY = 0, scale = 1;
+var wide = 0, tall = 0;
 var yaw = 0.5, pitch = TILT, zoom = 1, panX = 0, panY = 0;
 var zoomGoal = 1, aim = { x: 0, y: 0 };
 var spinX = 0, spinY = 0;
@@ -221,8 +224,8 @@ return true;
 }
 function place() {
 var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
-var tall = ((foot - top) / 2 - 30) / net.high;
-var wide = Math.min((W / 2 - Math.min(110, W * 0.13)) / net.across, tall * 1.9);
+tall = ((foot - top) / 2 - 30) / net.high;
+wide = Math.min((W / 2 - Math.min(110, W * 0.13)) / net.across, tall * 1.9);
 var open = 1 - Math.pow(1 - grown, 3);
 net.nodes.forEach(function (n, i) {
 var bob = n === net.hub || still ? 0 : 0.012;
@@ -239,12 +242,21 @@ n.depth = near;
 n.sr = n.r * (0.72 + 0.42 * n.near01) * Math.pow(zoom, 0.6) * (0.4 + 0.6 * open) * scale;
 });
 }
+function turn(right, down) {
+yaw -= right;
+pitch = clamp(pitch - down, -STEEPEST, STEEPEST);
+}
+function onNetwork(at) {
+var x = (at.x - W / 2) / Math.min(W / 2 - CLEAR, wide * net.across + 24);
+var y = (at.y - midY) / ((foot - top) / 2 - 16);
+return x * x + y * y < 1;
+}
 function bestSide() {
 var main = net.nodes.filter(function (n) { return n.link; }), best = yaw, most = -1;
 var full = grown;
 grown = 1;
-for (var turn = 0; turn < Math.PI * 2; turn += 0.2) {
-yaw = turn;
+for (var side = 0; side < Math.PI * 2; side += 0.2) {
+yaw = side;
 place();
 var least = Infinity;
 main.forEach(function (a, i) {
@@ -252,7 +264,7 @@ main.slice(i + 1).forEach(function (b) {
 least = Math.min(least, Math.hypot(a.sx - b.sx, (a.sy - b.sy) * 1.5) - a.sr - b.sr);
 });
 });
-if (least > most) { most = least; best = turn; }
+if (least > most) { most = least; best = side; }
 }
 grown = full;
 yaw = best - DRIFT;
@@ -386,8 +398,7 @@ yaw += DRIFT * dt;
 }
 if (grown < 1) { grown = Math.min(1, grown + dt / 1.3); moving = true; }
 if (!fingers.length && (Math.abs(spinX) > 0.02 || Math.abs(spinY) > 0.02) && !still) {
-yaw += spinX * dt;
-pitch = clamp(pitch + spinY * dt, -1.3, 1.3);
+turn(spinX * dt, spinY * dt);
 spinX *= Math.exp(-3.5 * dt);
 spinY *= Math.exp(-3.5 * dt);
 moving = true;
@@ -457,14 +468,18 @@ return { x: e.clientX - r.left, y: e.clientY - r.top };
 }
 var fingers = [];
 var moved = 0, pinch = 0, last = 0, scrolled = 0;
+var held = false;
 function finger(id) { return fingers.filter(function (f) { return f.id === id; })[0]; }
 function gap() { return Math.hypot(fingers[0].x - fingers[1].x, fingers[0].y - fingers[1].y); }
 canvas.addEventListener("pointerdown", function (e) {
 if (e.button) return;
 var at = spot(e);
-if (!fingers.length) moved = 0;
+if (!fingers.length) {
+moved = 0;
+held = e.pointerType === "mouse" || (!scrolling && onNetwork(at));
+}
 fingers.push({ id: e.pointerId, x: at.x, y: at.y });
-if (fingers.length === 2) { pinch = gap(); moved = 99; }
+if (fingers.length === 2) { pinch = gap(); moved = 99; held = true; }
 spinX = spinY = 0;
 last = e.timeStamp;
 canvas.setPointerCapture(e.pointerId);
@@ -492,10 +507,9 @@ keepInside();
 }
 pinch = now;
 } else if (fingers.length === 1 && moved > 5) {
-var turnX = -dx * 0.007 / Math.sqrt(zoom), turnY = dy * 0.006 / Math.sqrt(zoom);
-if (e.pointerType === "touch") turnY = 0;
-yaw += turnX;
-pitch = clamp(pitch + turnY, -1.3, 1.3);
+var turnX = dx * 0.007 / Math.sqrt(zoom), turnY = dy * 0.006 / Math.sqrt(zoom);
+if (!held) turnY = 0;
+turn(turnX, turnY);
 var took = Math.max(8, e.timeStamp - last) / 1000;
 spinX = clamp(turnX / took, -4, 4);
 spinY = clamp(turnY / took, -4, 4);
@@ -534,13 +548,16 @@ e.preventDefault();
 var at = spot(e);
 zoomTo(goal, at.x, at.y);
 }, { passive: false });
-["touchstart", "touchmove"].forEach(function (type) {
-canvas.addEventListener(type, function (e) { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
-});
+canvas.addEventListener("touchstart", function (e) { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
+canvas.addEventListener("touchmove", function (e) {
+if (!held && e.touches.length < 2) return;
+if (e.cancelable) e.preventDefault();
+else held = false;
+}, { passive: false });
 canvas.addEventListener("keydown", function (e) {
 if (e.ctrlKey || e.metaKey || e.altKey) return;
-var turn = { ArrowLeft: [0.15, 0], ArrowRight: [-0.15, 0], ArrowUp: [0, -0.12], ArrowDown: [0, 0.12] }[e.key];
-if (turn) { yaw += turn[0]; pitch = clamp(pitch + turn[1], -1.3, 1.3); wake(); }
+var way = { ArrowLeft: [-0.15, 0], ArrowRight: [0.15, 0], ArrowUp: [0, -0.12], ArrowDown: [0, 0.12] }[e.key];
+if (way) { turn(way[0], way[1]); wake(); }
 else if (e.key === "+" || e.key === "=") zoomTo(zoomGoal * 1.3);
 else if (e.key === "-") zoomTo(zoomGoal / 1.3);
 else return;
