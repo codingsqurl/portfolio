@@ -236,7 +236,7 @@
     });
     var note = el("p", "network-note");
     note.setAttribute("aria-live", "polite");
-    var HINT = touch ? "Swipe it to turn it, or beside it to scroll. Pinch to zoom. Tap a project to see what it's made with, and again to open it."
+    var HINT = touch ? "Swipe it to turn it, or beside it to scroll. Pinch to zoom. Tap a project, and again to open it."
       : "Drag to turn it, scroll to zoom. Click a project to open it.";
     note.textContent = HINT;
     var list = box.querySelector(".network-list");
