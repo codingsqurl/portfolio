@@ -238,7 +238,7 @@
         </div>
       </section>
 
-      <!-- ===== LATEST WORK: one hand-written entry, then the two newest projects that have a description. The rest are on the work page. =====
+      <!-- ===== LATEST WORK: the three newest projects that have a description. The rest are on the work page. =====
            It keeps the id "work" so an old link to /#work still lands on projects without
            the script; with it, motion.js forwards those links to the work page. -->
       <section class="band band-dark" id="work">
@@ -248,37 +248,16 @@
 
           <!-- The grid puts these cards side by side on wide screens and stacks them on phones. -->
           <div class="card-grid is-list">
-            <!-- A hand-written entry, kept above the cards from GitHub so a refresh never replaces
-                 it. Its repo is private: no link to the code, no build to play, only what's below.
-                 Say only what the game really does; the pictures are screenshots of it running. -->
-            <article class="card card-feature" aria-labelledby="qp-name">
-              <p class="card-label">JavaScript, three.js · Updated Nov 2026</p>
-              <h3 id="qp-name">Quiet Professional</h3>
-              <p class="card-status">Private project, in progress</p>
-              <p class="card-summary">A tactical first-person shooter I'm building to run in the web browser, drawn in 3D with three.js, with nothing to install. You pick a mission and a loadout, then work through the map against computer-controlled opponents. It isn't finished yet.</p>
-              <div class="card-shots">
-                <img src="qp-day.webp" width="1600" height="900" loading="lazy" decoding="async"
-                     alt="Quiet Professional in daylight, seen over a rifle with a red-dot sight: sandbag walls, low mud-brick buildings and a parked pickup inside a walled compound at low sun.">
-                <img src="qp-night.webp" width="960" height="540" loading="lazy" decoding="async"
-                     alt="The night mission through night-vision goggles: a grainy green view of a village house under the stars, with a thin infrared laser line from the rifle.">
-                <img src="qp-gunsmith.webp" width="960" height="540" loading="lazy" decoding="async"
-                     alt="The loadout screen: a Mk18 carbine fitted with a 1–6× scope, a suppressor and a vertical grip, with menus for each attachment and bars for damage, recoil, aim speed and loudness.">
-              </div>
-              <div class="card-done">
-                <p class="card-done-title">Working so far</p>
-                <ul>
-                  <li>Three missions, each with its own map and light: a walled compound at low sun, a port at dawn and a village at night.</li>
-                  <li>Night vision, with an infrared laser that only shows through the goggles.</li>
-                  <li>A loadout screen where scopes, suppressors and grips change the rifle's stats.</li>
-                  <li>Opponents that spot you and fight back.</li>
-                  <li>Every texture and sound is made in code, so it loads no image or audio files.</li>
-                </ul>
-              </div>
-            </article>
             <!-- Cards between these two comments come from your public GitHub repos.
                  Don't edit them by hand: the server (Server.java) rewrites them every 10 minutes.
                  To change a card, change the repo's description on GitHub. -->
             <!-- GITHUB-PROJECTS -->
+            <article class="card">
+              <p class="card-label">JavaScript · Updated Dec 2026</p>
+              <h3>portfolio</h3>
+              <p>This site: hand-written HTML, CSS and a little JavaScript, plus a Java server I wrote with no framework.</p>
+              <p class="card-links"><a href="https://github.com/codingsqurl/portfolio">View code<span class="visually-hidden"> for portfolio</span> →</a></p>
+            </article>
             <article class="card">
               <p class="card-label">TypeScript · Updated Dec 2026</p>
               <h3>floorburn</h3>

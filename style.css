@@ -4300,6 +4300,13 @@ body.ide::before {
   height: auto;
   border: 1px solid var(--nv-split);
 }
+/* A case study with more than one picture: the main one, then the others side by side. */
+.case-shots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
 .case .qa {
   margin-top: 1.4rem;
 }
@@ -4411,8 +4418,12 @@ body.ide::before {
 
 @media (min-width: 900px) {
   /* Case studies step like the other blocks: the picture left, the panel right. */
-  .case-shot {
+  .case-shot,
+  .case-shots {
     width: calc(100% - 2 * var(--shift));
+  }
+  .case-shots .case-shot {
+    width: 100%;
   }
   .ide .case .qa,
   .case-links {
@@ -4524,128 +4535,5 @@ body.ide::before {
 @media (min-width: 900px) and (max-width: 1019.98px) {
   .tabline .ext {
     display: none; /* makes room for my name */
-  }
-}
-
-/* ----- A hand-written project in Latest work (Quiet Professional) -----
-   The same row as the cards from GitHub, with more in it: a status, a summary, what works
-   so far and screenshots. The usual row rules cut a description to one or two lines; these
-   undo that here, so everything shows in full. */
-#work .card-grid.is-list > .card.card-feature {
-  grid-template-areas:
-    "num name"
-    ". label"
-    ". status"
-    ". summary"
-    ". shots"
-    ". done";
-  grid-template-columns: 3.2ch minmax(0, 1fr);
-  align-items: start;
-  row-gap: 8px;
-}
-.ide #work .card-grid.is-list > .card.card-feature {
-  grid-template-columns: 10.5ch minmax(0, 1fr);
-}
-/* The :not()s match the row rule they override, so these win over it. */
-#work .card-grid.is-list .card.card-feature > .card-label { grid-area: label; }
-#work .card-grid.is-list .card.card-feature > p.card-status:not(.card-label):not(.card-links) { grid-area: status; }
-#work .card-grid.is-list .card.card-feature > p.card-summary:not(.card-label):not(.card-links) { grid-area: summary; }
-#work .card-grid.is-list .card.card-feature > .card-done { grid-area: done; }
-#work .card-grid.is-list .card.card-feature > .card-shots { grid-area: shots; }
-#work .card-grid.is-list .card.card-feature p:not(.card-label):not(.card-links) {
-  display: block;
-  -webkit-line-clamp: none;
-  white-space: normal;
-  overflow: visible;
-}
-#work .card-grid.is-list .card.card-feature > p.card-status:not(.card-label):not(.card-links) {
-  justify-self: start;
-  margin: 2px 0 4px;
-  padding: 2px 1ch;
-  border: 1px solid var(--nv-split);
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.03em;
-  color: var(--c-ink);
-}
-.card-feature .card-summary {
-  max-width: 68ch;
-  line-height: 1.6;
-}
-#work .card-grid.is-list .card-feature .card-done-title {
-  margin: 6px 0 6px;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.03em;
-  color: var(--accent);
-}
-.card-feature .card-done ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  max-width: 68ch;
-}
-.card-feature .card-done li {
-  position: relative;
-  padding-left: 2.4ch;
-  color: var(--text-muted);
-  font-size: 0.95rem;
-  line-height: 1.55;
-}
-.card-feature .card-done li + li {
-  margin-top: 0.35em;
-}
-.card-feature .card-done li::before {
-  content: "-";
-  position: absolute;
-  left: 0;
-  color: var(--c-green);
-}
-/* The screenshots: the daylight one wide, the other two side by side under it. */
-.card-feature .card-shots {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 8px;
-}
-.card-feature .card-shots img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border: 1px solid var(--nv-split);
-  background: var(--nv-float);
-}
-.card-feature .card-shots img:first-child {
-  grid-column: 1 / -1;
-}
-/* Small phones: the rows from GitHub drop their number column here, so this does too. */
-@media (max-width: 480px) {
-  .ide #work .card-grid.is-list > .card.card-feature {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "name" "label" "status" "summary" "shots" "done";
-  }
-}
-/* Laptops and up: every row is its own panel. On wide ones, the summary sits beside the
-   pictures and what works runs under both. */
-@media (min-width: 900px) {
-  .ide #work .card-grid.is-list > .card.card-feature {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "name" "label" "status" "summary" "shots" "done";
-  }
-}
-@media (min-width: 1200px) {
-  .ide #work .card-grid.is-list > .card.card-feature {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-    grid-template-rows: auto auto auto 1fr auto;
-    grid-template-areas:
-      "name shots"
-      "label shots"
-      "status shots"
-      "summary shots"
-      "done done";
-    column-gap: clamp(20px, 2.5vw, 36px);
-  }
-  #work .card-grid.is-list .card-feature .card-shots {
-    margin-top: 0;
   }
 }

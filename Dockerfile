@@ -24,7 +24,7 @@ COPY --from=build /build/classes/ classes/
 COPY index.html work.html activity.html resume.html contact.html terminal.html 404.html 500.html ./
 COPY style.css theme.js consent.js motion.js tabs.js ascii.js brain.js network.js gsap.min.js ./
 COPY favicon.svg favicon.ico apple-touch-icon.png icon-192.png icon-512.png site.webmanifest ./
-COPY case-woodchuckers.webp case-eande.webp case-portfolio.webp qp-day.webp qp-night.webp qp-gunsmith.webp resume.pdf ./
+COPY case-woodchuckers.webp case-eande.webp qp-day.webp qp-night.webp qp-gunsmith.webp resume.pdf ./
 COPY og-image.png squirrel.png plex-mono.woff2 robots.txt sitemap.xml ./
 
 # Run as a regular user rather than root, so a bug in the server can't take over the container.
