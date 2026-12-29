@@ -72,6 +72,9 @@ public final class Server {
             Map.entry("case-woodchuckers.webp", 60 * 60 * 24), // 1 day (the case studies' pictures)
             Map.entry("case-eande.webp", 60 * 60 * 24),
             Map.entry("case-portfolio.webp", 60 * 60 * 24),
+            Map.entry("qp-day.webp", 60 * 60 * 24),       // 1 day (Quiet Professional's screenshots)
+            Map.entry("qp-night.webp", 60 * 60 * 24),
+            Map.entry("qp-gunsmith.webp", 60 * 60 * 24),
             Map.entry("resume.pdf", 60 * 60),          // 1 hour, so a new one reaches people quickly
             Map.entry("squirrel.png", 60 * 60 * 24),   // 1 day (the intro's squirrel)
             Map.entry("robots.txt", 60 * 60 * 24),     // 1 day

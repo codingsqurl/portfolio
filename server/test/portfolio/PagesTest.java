@@ -141,6 +141,52 @@ final class PagesTest {
             equal(6, Server.withCards("work.html", empty, repos).split("<article", -1).length);
         });
 
+        test("this site's own repo stays off the home page, but not off the work page", () -> {
+            String json = "[{\"name\": \"portfolio\", \"description\": \"This site\", \"html_url\": \"https://x.example\", \"pushed_at\": \"2026-01-09T00:00:00Z\"},"
+                    + "{\"name\": \"r1\", \"description\": \"Something\", \"html_url\": \"https://x.example\", \"pushed_at\": \"2026-01-01T00:00:00Z\"}]";
+            var repos = Projects.parseRepos(json);
+            String empty = Projects.START + Projects.END;
+            isTrue(!Server.withCards("index.html", empty, repos).contains("<h3>portfolio</h3>"), "portfolio is on the home page");
+            contains(Server.withCards("index.html", empty, repos), "<h3>r1</h3>");
+            contains(Server.withCards("work.html", empty, repos), "<h3>portfolio</h3>");
+        });
+
+        test("the home page starts with Quiet Professional, and a refresh can't replace it", () -> {
+            String home = Client.get("/").text();
+            String latest = between(home, "id=\"work\"", "</section>");
+            String entry = between(latest, "<article class=\"card card-feature\"", "</article>");
+            isTrue(latest.indexOf("card-feature") < latest.indexOf("<article class=\"card\">"), "it comes first");
+            contains(entry, "<h3 id=\"qp-name\">Quiet Professional</h3>");
+            contains(entry, "Private project, in progress");
+            // It sits outside the markers, so the cards from GitHub are swapped in round it.
+            String page = Files.readString(Path.of("index.html"));
+            String withFresh = Projects.insertCards(page, List.of());
+            contains(withFresh, "<h3 id=\"qp-name\">Quiet Professional</h3>");
+            // Its repo is private: no link of any kind, only words and screenshots.
+            isTrue(!entry.contains("<a "), "the entry has a link in it");
+            String[] pictures = entry.split("<img ", -1);
+            equal(4, pictures.length); // what's before the first, then three
+            for (int i = 1; i < pictures.length; i++) {
+                String img = pictures[i].substring(0, pictures[i].indexOf('>'));
+                for (String part : List.of(" width=\"", " height=\"", " loading=\"lazy\"", " alt=\"")) contains(img, part);
+                String picture = between(img, "src=\"", "\"");
+                Client.Reply reply = Client.get("/" + picture);
+                equal(200, reply.status());
+                equal("image/webp", reply.header("Content-Type"));
+                isTrue(Files.size(Path.of(picture)) < 150_000, picture + " is over 150 KB");
+            }
+        });
+
+        test("the private game's repo is never linked anywhere a visitor can reach", () -> {
+            var reachable = new java.util.ArrayList<String>(Server.PAGES.values());
+            reachable.addAll(List.of("terminal.html", "404.html", "500.html", "sitemap.xml", "robots.txt", "site.webmanifest", "brain.js", "motion.js"));
+            for (String file : reachable) {
+                // Any GitHub address with the game's name in it, however it's written.
+                isTrue(!java.util.regex.Pattern.compile("github\\.com/[^\"'\\s<>]*quiet", java.util.regex.Pattern.CASE_INSENSITIVE)
+                        .matcher(Files.readString(Path.of(file))).find(), file + " links to the game's private repo");
+            }
+        });
+
         test("client proposals and previews never get a card", () -> {
             String json = "[{\"name\": \"proposals\", \"pushed_at\": \"2026-01-01T00:00:00Z\"},"
                     + "{\"name\": \"stash-and-ship-preview\", \"pushed_at\": \"2026-01-01T00:00:00Z\"}]";
