@@ -22,6 +22,9 @@
   var MAX = 200; // letters of a question that are read
   var EMAIL = "squrl@codingsqurl.com";
   var MAIL = { text: EMAIL, href: "mailto:" + EMAIL };
+  // My real name and town, as the home and contact pages say them. Nothing more exact than that.
+  var WHO = "I'm Abel Garcia, aka \"coding_squrl\", a web developer in Colorado Springs.";
+  var TOWN = "Colorado Springs";
 
   // ----- Reading a question -----
 
@@ -85,11 +88,15 @@
     /\b(weather|forecast|horoscope|lottery|recipe|homework|president|election|politic\w*|religion|god|football|soccer|basketball|nba|nfl|bitcoin|crypto|stocks?|capital of|population of|meaning of life|movie|celebrity|chatgpt|openai|gemini|trump|biden)\b/
   ];
 
+  // My name, and where I'm based: the site says both, so they get a straight answer.
+  var NAME_Q = /\b(real|full|first|last|legal|actual|given) name\b|\bsurname\b|\b(what('?s| is)|tell me) (your|his|their|coding.?squrl'?s?) name\b|\bwho is abel\b|\babel\b|\bgarcia\b/;
+  var TOWN_Q = /\b(where (do|does|are|is) (you|they|he|she|coding.?squrl)\b.{0,12}(live|based|located|from)?|home town|hometown|which (city|country|state)|what (city|country|state)|time ?zone|location)\b/;
+
   // Things a visitor may fairly wonder that the site doesn't answer. (The email is the answer.)
   var NOT_SAID = [
     [/\b(phone|(mobile|cell) (phone|number|no)|whatsapp|telephone|call you|text you|number to call)\b/, "There's no phone number on this site."],
-    [/\b(address|street|zip|postcode|where (do|does|are|is) (you|they|he|she|coding.?squrl)\b.{0,12}(live|based|located|from)?|home town|hometown|which (city|country|state)|what (city|country|state)|time ?zone|location)\b/, "This site doesn't say where I'm based."],
-    [/\b(how old|age|birthday|born|married|wife|husband|girlfriend|boyfriend|kids|family|religio\w+|gender|real name|full name|last name|surname)\b/, "That's personal, and it isn't on this site."],
+    [/\b(address|street|zip|postcode)\b/, "This site says " + TOWN + ", and nothing more exact."],
+    [/\b(how old|age|birthday|born|married|wife|husband|girlfriend|boyfriend|kids|family|religio\w+|gender)\b/, "That's personal, and it isn't on this site."],
     [/\b(price|prices|pricing|cost|costs|rate|rates|charge|charges|fee|fees|quote|budget|salary|how much (do|does|would|is|for|to))\b/, "There are no prices on this site, so I won't guess."],
     [/\b(how (many|much) (years|experience)|years of|how long have|since when|degree|university|college|school|certificat\w+|diploma|graduat\w+)\b/, "This site says self-taught, and nothing about years or schools."],
     [/\b(references?|testimonials?|reviews?)\b/, "There aren't any on this site yet."],
@@ -342,6 +349,8 @@
 
     var p = named(text, words, f.projects);
     if (!p && has(OFFTOPIC)) return refuse("That's outside what I do here.");
+    if (NAME_Q.test(text)) return reply("answer", "about", [WHO]);
+    if (TOWN_Q.test(text) && !/\b(address|street|zip|postcode)\b/.test(text)) return reply("answer", "about", ["I'm in " + TOWN + ". To talk, email me: ", MAIL, "."]);
     for (var i = 0; i < NOT_SAID.length; i++) if (NOT_SAID[i][0].test(text)) return unknown(NOT_SAID[i][1]);
 
     // "What's in your portfolio?" means all of it, not the repo that happens to have that name.

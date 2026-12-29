@@ -17,7 +17,7 @@ Both arrive cold, usually from a shared link, GitHub or LinkedIn, and decide wit
 
 ## Product Purpose
 
-A personal portfolio for coding squrl (coding_squrl), a self-taught full-stack developer who builds websites, web apps and tools for small businesses and also works in the terminal. It exists to make people remember the person behind the work and to send them to the work itself.
+A personal portfolio for Abel Garcia, aka "coding_squrl", a self-taught full-stack developer who builds websites, web apps and tools for small businesses and also works in the terminal. It exists to make people remember the person behind the work and to send them to the work itself.
 
 Success, as confirmed:
 
@@ -49,7 +49,7 @@ The whole site is a working demonstration of the person's craft. It's laid out a
 
 ## Brand Commitments
 
-- **Name:** coding squrl, written `coding_squrl` in the UI.
+- **Name:** Abel Garcia, aka "coding_squrl". `coding_squrl` is the brand in the logo, tabs and page titles; the real name is in the home hero, the About answer, the contact page, the resume heading, the structured data and meta author. Nothing more personal than that (no phone, address or other email).
 - **Identity (binding):** the terminal/Neovim coding-session concept and the squirrel persona (`squirrel.png`: a hacker squirrel with headphones at a laptop) are the site's identity. Future work keeps them.
 - **Voice:** plain, direct, first person, honest about weaknesses ("Knowing when to stop polishing"). It reads like someone who'd rather ship than talk about it.
 - **Code comments (binding):** plain-English comments that explain the why, readable by a beginner, in HTML, CSS, JS and Java alike. New code follows the same style.

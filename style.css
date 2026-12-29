@@ -3298,6 +3298,23 @@ body.ide::before {
   }
 }
 
+/* On a phone the status is two lines: where I am, then "Open to work". The dot becomes the
+   line break, so neither line starts or ends with a stray "·", and the light sits by the first. */
+@media (max-width: 479.98px) {
+  .ide .hero-status {
+    align-items: flex-start;
+  }
+  .ide .hero-status .status-dot {
+    flex: none;
+    margin-top: 0.55em;
+  }
+  .ide .hero-status .status-sep {
+    display: block;
+    height: 0;
+    overflow: hidden;
+  }
+}
+
 /* The cross shrinks to about 70% on a phone, so its labels need more. */
 @media (max-width: 480px) {
   .overview text {

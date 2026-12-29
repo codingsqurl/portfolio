@@ -7,9 +7,9 @@ const { join } = require("node:path");
 const Brain = require("../../brain.js");
 
 const FACTS = {
-  status: "Self-taught developer · Open to work",
+  status: "Web developer in Colorado Springs · Open to work",
   about: [
-    { q: "Who are you?", a: "I'm coding squrl, a self-taught developer who builds software people actually use." },
+    { q: "Who are you?", a: "I'm Abel Garcia, aka \"coding_squrl\", a self-taught web developer in Colorado Springs who builds software people actually use." },
     { q: "What do you build?", a: "Websites and web apps for small businesses." },
     { q: "What are you getting better at?", a: "Knowing when to stop polishing." },
     { q: "Want to work together?", a: "Always. I love building on a team. Get in touch." }
@@ -62,7 +62,7 @@ test("answers real questions from the site", () => {
     "how active are you on github?": /502 contributions/,
     "which project has the most commits?": /portfolio \(41 commits\)/,
     "what are you working on lately": /most recently updated is portfolio/,
-    "who are you?": /self-taught developer/,
+    "who are you?": /^I'm Abel Garcia, aka "coding_squrl", a self-taught web developer in Colorado Springs/,
     "why should I choose you": /What I bring: I ship/,
     "what's your biggest weakness": /stop polishing/,
     "is this site secure?": /firewall/,
@@ -70,7 +70,7 @@ test("answers real questions from the site", () => {
     "how was this site made?": /Java server/,
     "can you build me a website?": /^Yes, I'm open to work/,
     "do you make mobile apps?": /projects/,
-    "what do you do?": /self-taught developer/,
+    "what do you do?": /self-taught web developer/,
     "can I see your code": /GitHub/,
     "do you know react and php": /^Yes, React.*php isn't on this site's list/,
     "are you a bot": /small script/,
@@ -97,6 +97,22 @@ test("private work never gets an empty code link, even when it's the newest", ()
   }
 });
 
+test("gives my real name and town, as the site says them", () => {
+  const WHO = "I'm Abel Garcia, aka \"coding_squrl\", a web developer in Colorado Springs.";
+  for (const q of ["what's your real name", "what is your name?", "whats your full name", "what's your last name", "who is abel garcia?", "is this abel"]) {
+    const got = ask(q);
+    assert.equal(got.kind, "answer", `"${q}" was ${got.kind}: ${got.text}`);
+    assert.equal(got.text, WHO, q);
+  }
+  for (const q of ["where do you live?", "where are you based", "what city are you in?", "where is coding_squrl located"]) {
+    const got = ask(q);
+    assert.equal(got.kind, "answer", `"${q}" was ${got.kind}: ${got.text}`);
+    assert.match(got.text, /^I'm in Colorado Springs\. To talk, email me: squrl@/, q);
+  }
+  // Nothing more exact than the town.
+  assert.match(ask("what's your home address?").text, /^This site says Colorado Springs, and nothing more exact\./);
+});
+
 test("points to the resume", () => {
   for (const q of ["can I see your resume", "do you have a CV?"]) {
     const got = ask(q);
@@ -106,7 +122,7 @@ test("points to the resume", () => {
 });
 
 test("says when it doesn't know, and offers the email", () => {
-  for (const q of ["what's your phone number?", "where do you live?", "what's your address", "how old are you?", "what's your real name",
+  for (const q of ["what's your phone number?", "what's your address", "what's your street address", "how old are you?", "are you married",
     "how much do you charge?", "what are your rates", "how many years of experience do you have", "where did you go to college", "do you speak spanish", "did you work at google",
     "do you have testimonials", "when can you start", "do you know php?", "have you used kubernetes", "do you like pineapple on pizza",
     "asdf qwer zxcv", "purple monkey dishwasher"]) {
@@ -172,4 +188,6 @@ test("every fact in an answer is on the site's own pages", () => {
   assert.ok(contact.includes("mailto:" + EMAIL));
   const emails = readFileSync(join(__dirname, "../../brain.js"), "utf8").match(/[\w.]+@[\w.]+\w/g);
   assert.deepEqual([...new Set(emails)], [EMAIL]);
+  // So is the name, word for word.
+  assert.ok(contact.includes(ask("what's your real name").text), "the contact page says the name the same way");
 });
