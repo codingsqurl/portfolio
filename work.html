@@ -99,7 +99,8 @@
     <main id="main">
 
       <!-- ===== CASE STUDIES: three projects, explained =====
-           For each: the problem, what I did, the choices I made and how it turned out. Everything
+           For each finished one: the problem, what I did, the choices I made and how it turned out.
+           The one still being built says what it is, what works so far and where it is. Everything
            here comes from the code, its history or a test anyone can run. What I can't show yet
            is marked TODO rather than guessed. -->
       <section class="band band-dark" id="case-studies">
@@ -172,37 +173,42 @@
             </dl>
             <p class="case-links card-links"><a href="https://codingsqurl.github.io/EandE/">Visit preview site<span class="visually-hidden"> for E&amp;E</span> →</a> <a href="https://github.com/codingsqurl/EandE">View code<span class="visually-hidden"> for E&amp;E</span> →</a></p>
           </article>
-          <article class="case" id="this-site">
-            <h2>This site.</h2>
-            <p class="case-meta">coding_squrl · HTML, CSS, JavaScript, Java · Live</p>
-            <img class="case-shot" src="case-portfolio.webp" width="1200" height="750" loading="lazy" decoding="async"
-                 alt="This site's home page, laid out like a code editor: file tabs on top, line numbers down the side, an agent pane on the right and a terminal below.">
-            <!-- TODO: anything it led to (interviews, enquiries). -->
+          <article class="case" id="game">
+            <h2>A tactical shooter for the web browser.</h2>
+            <p class="case-meta">Quiet Professional · JavaScript, three.js · Private project, in progress</p>
+            <img class="case-shot" src="qp-day.webp" width="1600" height="900" loading="lazy" decoding="async"
+                 alt="Quiet Professional in daylight, seen over a rifle with a red-dot sight: sandbag walls, low mud-brick buildings and a parked pickup inside a walled compound at low sun.">
+            <div class="case-shots">
+              <img class="case-shot" src="qp-night.webp" width="960" height="540" loading="lazy" decoding="async"
+                   alt="The night mission through night-vision goggles: a grainy green view of a village house under the stars, with a thin infrared laser line from the rifle.">
+              <img class="case-shot" src="qp-gunsmith.webp" width="960" height="540" loading="lazy" decoding="async"
+                   alt="The loadout screen: a Mk18 carbine fitted with a 1–6× scope, a suppressor and a vertical grip, with menus for each attachment and bars for damage, recoil, aim speed and loudness.">
+            </div>
+            <!-- Its repo is private: no link to the code and no build to play. Everything here was
+                 checked in the code or by running it, and the pictures are screenshots of it running.
+                 Say only what the game really does. -->
             <dl class="qa">
               <div class="qa-item">
-                <dt>The problem</dt>
-                <dd>I'm self-taught, so a list of skills isn't worth much on its own. The site had to be the proof.</dd>
+                <dt>What it is</dt>
+                <dd>A tactical first-person shooter I'm building to run in the web browser, drawn in 3D with three.js, with nothing to install. You pick a mission and a loadout, then work through the map against computer-controlled opponents.</dd>
               </div>
               <div class="qa-item">
-                <dt>My role</dt>
-                <dd>All of it: the idea, the design, the code and the server.</dd>
-              </div>
-              <div class="qa-item">
-                <dt>Decisions</dt>
+                <dt>Working so far</dt>
                 <dd>
                   <ul>
-                    <li>Write it by hand, with no framework. The one library is GSAP, for the animations, and every page still works with JavaScript off.</li>
-                    <li>Keep the agent honest. It isn't an AI: it looks answers up in this site's own pages, and says so when it doesn't know.</li>
-                    <li>Never make the first screen wait. The headline and buttons arrive with the first paint, and nothing may hide them to animate them in.</li>
+                    <li>Three missions, each with its own map and light: a walled compound at low sun, a port at dawn and a village at night.</li>
+                    <li>Night vision, with an infrared laser that only shows through the goggles.</li>
+                    <li>A loadout screen where scopes, suppressors and grips change the rifle's stats.</li>
+                    <li>Opponents that spot you and fight back.</li>
+                    <li>Every texture and sound is made in code, so it loads no image or audio files.</li>
                   </ul>
                 </dd>
               </div>
               <div class="qa-item">
-                <dt>The result</dt>
-                <dd>On a simulated slow phone, the first paint went from 2.0 seconds to 0.9 in December 2026. Tests run on every change. The live pages are a static copy built by the Java server's code.</dd>
+                <dt>Where it is</dt>
+                <dd>It isn't finished yet. It's a private project, so there's no code or build to share.</dd>
               </div>
             </dl>
-            <p class="case-links card-links"><a href="https://github.com/codingsqurl/portfolio">View code<span class="visually-hidden"> for this site</span> →</a></p>
           </article>
         </div>
       </section>

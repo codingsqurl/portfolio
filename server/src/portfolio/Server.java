@@ -71,7 +71,6 @@ public final class Server {
             Map.entry("og-image.png", 60 * 60 * 24),   // 1 day
             Map.entry("case-woodchuckers.webp", 60 * 60 * 24), // 1 day (the case studies' pictures)
             Map.entry("case-eande.webp", 60 * 60 * 24),
-            Map.entry("case-portfolio.webp", 60 * 60 * 24),
             Map.entry("qp-day.webp", 60 * 60 * 24),       // 1 day (Quiet Professional's screenshots)
             Map.entry("qp-night.webp", 60 * 60 * 24),
             Map.entry("qp-gunsmith.webp", 60 * 60 * 24),
