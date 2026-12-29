@@ -20,7 +20,7 @@ This is the Java server, which runs on my computer. The live site is only the fi
 the firewall, the headers and the 10-minute refresh aren't part of it.
 
 - Serves the pages, plus an explicit list of public files. Nothing else in the repo is reachable.
-- Fills the work page with cards for my public GitHub repos, plus client work whose repo is private (`PRIVATE` in `Projects.java`; no link to the code) (the home page gets the newest three), refreshed every 10 minutes.
+- Fills the work page with cards for my public GitHub repos, plus client work whose repo is private (`PRIVATE` in `Projects.java`; no link to the code) (the home page gets a hand-written entry for Quiet Professional, a private game with screenshots and no link, then the newest two, never this site's own repo: `NOT_ON_HOME`), refreshed every 10 minutes.
 - Draws my GitHub contribution graph for the current year (January to December, like picking the year on my GitHub profile) in the site's own green, refreshed every 10 minutes. With a `GITHUB_TOKEN` that has the `read:user` permission it includes private work, so it matches my profile exactly. `./run.sh` uses my `gh` login for that automatically; on Fly.io, set it with `fly secrets set GITHUB_TOKEN=...` (a classic token with only `read:user`).
 - Runs every request through a firewall (`server/src/portfolio/Firewall.java`) that blocks floods, scanners and anything that isn't a plain page visit.
 - Never makes a visitor wait for GitHub: they get the copy there is, and a fresh one is made in the background.

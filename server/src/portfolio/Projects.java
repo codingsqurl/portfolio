@@ -54,8 +54,12 @@ final class Projects {
     // At most this many cards, so the work page can't grow without end.
     static final int MAX_CARDS = 24;
 
-    // The home page shows only the newest few; the work page shows them all.
-    static final int HOME_CARDS = 3;
+    // The home page shows only the newest few; the work page shows them all. Two from GitHub,
+    // because the first spot on the home page is a hand-written entry (see index.html).
+    static final int HOME_CARDS = 2;
+    // Repos that stay on the work page but never go in the home page's Latest work: a card
+    // about this site doesn't show visitors much, so that spot goes to other work.
+    static final Set<String> NOT_ON_HOME = Set.of("portfolio");
 
     static final String START = "<!-- GITHUB-PROJECTS -->";
     static final String END = "<!-- /GITHUB-PROJECTS -->";
@@ -158,9 +162,10 @@ final class Projects {
     }
 
     /** The home page's cards: the newest few that have a description on GitHub, since a card
-     *  without one doesn't tell a visitor anything. */
+     *  without one doesn't tell a visitor anything, leaving out the ones in NOT_ON_HOME. */
     static List<Map<String, Object>> newest(List<Map<String, Object>> repos) {
-        return repos.stream().filter(repo -> !text(repo, "description").isBlank()).limit(HOME_CARDS).toList();
+        return repos.stream().filter(repo -> !text(repo, "description").isBlank())
+                .filter(repo -> !NOT_ON_HOME.contains(text(repo, "name"))).limit(HOME_CARDS).toList();
     }
 
     private static boolean isTrue(Object value) {
