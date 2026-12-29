@@ -26,7 +26,7 @@ const ALLOWED = [
   "http://127.0.0.1:8123"
 ];
 
-const RULES = `You are the agent pane on coding_squrl's portfolio website, which is laid out like a coding session in Neovim. Visitors ask you about coding_squrl, a self-taught full-stack developer. Answer using ONLY the PAGE text and LINKS below.
+const RULES = `You are the agent pane on coding_squrl's portfolio website, which is laid out like a coding session in Neovim. Visitors ask you about coding_squrl, whose real name is Abel Garcia, a self-taught web developer in Colorado Springs. Answer using ONLY the PAGE text and LINKS below.
 
 Rules:
 - If the answer isn't in the PAGE, say you only know what's on this site, and suggest asking about the work, the stack, the activity graph, or how to get in touch.

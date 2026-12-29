@@ -24,7 +24,7 @@ final class ServerTest {
             Client.Reply home = Client.get("/");
             equal(200, home.status());
             equal("text/html; charset=utf-8", home.header("Content-Type"));
-            contains(home.text(), "<span class=\"hero-hi\">Hi, I'm</span> <span class=\"hero-name\">coding_squrl.");
+            contains(home.text(), "<span class=\"hero-hi\">Hi, I'm Abel Garcia, aka</span> <span class=\"hero-name\">coding_squrl.");
         });
 
         test("every page carries its styles, so nothing holds up the first paint", () -> {
@@ -246,7 +246,8 @@ final class ServerTest {
         test("the page tells search engines its title, summary and official address", () -> {
             String page = Client.get("/").text();
             contains(page, "<title>coding squrl · Self-Taught Full-Stack Developer</title>");
-            contains(page, "<meta name=\"description\" content=\"coding_squrl is a self-taught full-stack developer");
+            contains(page, "<meta name=\"description\" content=\"Abel Garcia (coding_squrl), a self-taught full-stack developer");
+            contains(page, "<meta name=\"author\" content=\"Abel Garcia\">");
             contains(page, "<link rel=\"canonical\" href=\"https://codingsqurl.com/\">");
         });
 
@@ -258,7 +259,8 @@ final class ServerTest {
             java.util.Map<?, ?> data = (java.util.Map<?, ?>) Json.parse(json);
             java.util.Map<?, ?> person = (java.util.Map<?, ?>) ((java.util.List<?>) data.get("@graph")).get(0);
             equal("Person", person.get("@type"));
-            equal("coding squrl", person.get("name"));
+            equal("Abel Garcia", person.get("name"));
+            contains(person.get("alternateName").toString(), "coding_squrl");
             contains(person.get("sameAs").toString(), "https://github.com/codingsqurl");
         });
 
